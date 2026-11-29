@@ -53,10 +53,22 @@ jobs:
               - 'docs/**'
               - 'branding/**'
 
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the integration version
+        run: |
+          VERSION=$(python3 -c 'import json; print(json.load(open("custom_components/meross_local_cloud/manifest.json"))["version"])')
+          test -n "$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_STEP_SUMMARY"
+
   tests:
     name: Tests
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -156,6 +168,7 @@ jobs:
 
   feature_tests:
     name: Feature tests
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -183,6 +196,7 @@ jobs:
     name: CI
     needs:
       - changes
+      - version
       - tests
       - feature_tests
       - hacs
@@ -195,6 +209,7 @@ jobs:
         run: |
           for result in \
             "${{ needs.changes.result }}" \
+            "${{ needs.version.result }}" \
             "${{ needs.tests.result }}" \
             "${{ needs.feature_tests.result }}" \
             "${{ needs.hacs.result }}" \
@@ -207,7 +222,9 @@ jobs:
           done
 
           if [ "${{ needs.changes.result }}" != "success" ] || \
-             [ "${{ needs.feature_tests.result }}" != "success" ]; then
-            echo "The change selector or feature gate did not run." >&2
+             [ "${{ needs.version.result }}" != "success" ] || \
+             { [ "${{ github.event_name }}" = "pull_request" ] && \
+               [ "${{ needs.feature_tests.result }}" != "success" ]; }; then
+            echo "The change selector, version check or feature gate did not run." >&2
             exit 1
           fi
