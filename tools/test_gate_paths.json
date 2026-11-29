@@ -1,0 +1,22 @@
+{
+  "rules": [
+    {
+      "name": "integration-code",
+      "include": ["custom_components/meross_local_cloud/*"],
+      "exclude": [
+        "custom_components/meross_local_cloud/vendor/*",
+        "custom_components/meross_local_cloud/version.py",
+        "custom_components/meross_local_cloud/*.json"
+      ],
+      "unit": true,
+      "functional": true
+    }
+  ],
+  "unit_tests": {
+    "include": ["tests/*"],
+    "exclude": ["tests/functional/*"]
+  },
+  "functional_tests": {
+    "include": ["tests/functional/*"]
+  }
+}
