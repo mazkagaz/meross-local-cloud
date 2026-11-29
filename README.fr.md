@@ -20,7 +20,7 @@ les chemins de payload, les entités et les commandes, et le broker publie le
 catalogue signé. Ajouter une famille d'appareils ne demande donc plus de
 release de l'intégration, seulement un profil côté broker.
 
-Familles actuellement décrites : MRS100, MSS310, multiprises MSS425/MSP844,
+Familles actuellement décrites : MRS100, **MSS110**, MSS310, multiprises MSS425/MSP844,
 MSH300 avec sous-appareils MS100/MS130/MTS100/MS200/MS400/GS559/MST,
 MTS200/MTS300/MTS9, MS600, lumières MSL, prises MSS, variateur MSS5,
 diffuseurs MOD/MSXH0, purificateur MAP100, compteurs EM/EM06, garages MSG/RSG
@@ -35,10 +35,11 @@ et HP110.
 
 ## Appareils et testeurs recherchés
 
-Le **MRS100** est l'appareil de référence du montage. Les autres familles du
-catalogue (multiprises, capteurs, GS559, garage, purificateur, MST, compteurs
-d'énergie, MSXH0, HP110, MTS9, etc.) sont décrites à partir du protocole et de
-traces, mais **ont besoin de testeurs sur matériel réel**. Ouvrez une
+Le **MRS100** est l'appareil de référence du montage. La prise **MSS110** est
+validée en firmware **2.2.4** (issue #31). Les autres familles du catalogue
+(multiprises, capteurs, GS559, garage, purificateur, MST, compteurs d'énergie,
+MSXH0, HP110, MTS9, etc.) sont décrites à partir du protocole et de traces,
+mais **ont besoin de testeurs sur matériel réel**. Ouvrez une
 [issue](https://github.com/mazkagaz/meross-local-cloud/issues) en précisant le
 modèle, le firmware et les fonctions qui marchent ou non : c'est ce qui permet
 de valider chaque profil. Le MRS100 n'est pas un prérequis : toute famille du
@@ -46,7 +47,7 @@ catalogue peut être testée.
 
 **Version stable 4.0.8**, compatible avec le broker **1.3.0** (1.4.6
 recommandé pour les icônes MRS100, 1.4.8 pour Position et les durées en champ
-de saisie) et le pairer **2.0.9**.
+de saisie, **1.7.0 pour ToggleX MSS110/MSS310**) et le pairer **2.0.9**.
 
 ## Les trois briques du montage
 
@@ -68,7 +69,7 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 | Brique | Version minimale | Remarques |
 |---|---|---|
 | Meross Local Cloud | 4.0.8 | cette intégration, moteur profils 2.6 |
-| Meross Local Broker | 1.3.0 | catalogue complet ; 1.3.1 volet ; 1.4.6 icônes MRS100 ; 1.4.8 Position ; **1.5.0 pour HA Container** ; **1.6.2 pour MSL610**, **1.6.3 pour la synchro Clock** |
+| Meross Local Broker | 1.3.0 | catalogue complet ; 1.3.1 volet ; 1.4.6 icônes MRS100 ; 1.4.8 Position ; **1.5.0 pour HA Container** ; **1.6.2 pour MSL610**, **1.6.3 pour la synchro Clock**, **1.7.0 pour ToggleX MSS110/MSS310** |
 | Meross Local Pairer | 2.0.9 | HTTPS 2004 uniquement |
 | Home Assistant | 2025.6 | testé avec 2026.10 (harness courant ; 2026.11 en attente de support) |
 
