@@ -38,6 +38,7 @@ indisponibilité et retour.
 | Famille | Vérifications minimales | OK |
 |---|---|---|
 | MRS100 (volets) | position, ouvrir/fermer/stop, durée open/close, boutons de calibration, statut | ☐ |
+| MSS110 (prises) | switch on/off, état après bouton physique | ☑ (firmware 2.2.4) |
 | MSS310 (prises) | switch on/off, puissance, tension, courant | ☐ |
 | MSH300 + MS100/MS130 | hub en ligne, température/humidité, batterie si exposée, `via_device` correct | ☐ |
 | MTS100 (vanne) | température ambiante, consigne, mode chauffage/off | ☐ |
