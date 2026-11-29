@@ -105,10 +105,36 @@ jobs:
       - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@master
 
+  feature_tests:
+    name: Feature tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - name: Test the feature-test gate
+        run: python tools/test_check_feature_tests.py
+      - name: Check feature test coverage for this pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EXCEPTION: ${{ contains(github.event.pull_request.labels.*.name, 'test-gate:exception') }}
+        run: |
+          args=(--base "$BASE_SHA")
+          if [[ "$EXCEPTION" == "true" ]]; then
+            args+=(--exception "label test-gate:exception")
+          fi
+          python tools/check_feature_tests.py "${args[@]}"
+
   gate:
     name: CI
     needs:
       - tests
+      - feature_tests
       - hacs
       - hassfest
     if: always()
