@@ -567,24 +567,6 @@ async def test_shutter_duration_falls_back_when_p3_fails(hass):
     assert entity.native_value == 45.0
 
 
-async def test_calibration_status_names_and_attributes(hass):
-    device = runtime("mrs100")
-    device.entities["calibration_status"].values["value"] = 2
-    adapter = FakeAdapter(device)
-    component = await setup_entities(hass, adapter, HA_SENSOR)
-    entity = next(
-        item for item in component.entities
-        if item._spec.key == "calibration_status")
-
-    assert entity.native_value == "motor_blocked"
-    assert entity.extra_state_attributes == {
-        "status_code": 2, "channel": 0}
-
-    device.entities["calibration_status"].values["value"] = 9
-    assert entity.native_value == "failed_9"
-    device.entities["calibration_status"].values["value"] = True
-    assert entity.native_value is True
-    assert entity.extra_state_attributes["status_code"] is None
 
 
 async def test_button_press(hass):
@@ -599,12 +581,6 @@ async def test_button_press(hass):
 
     assert adapter.sent[-1][3] == {
         "adjust": {"channel": 0, "value": 1}}
-    stop = next(
-        item for item in component.entities
-        if item._spec.key == "stop_calibration")
-    await stop.async_press()
-    assert adapter.sent[-1][3] == {
-        "adjust": {"channel": 0, "value": 2}}
 
 
 async def test_sensor_value_and_entities_are_deduplicated(hass):
@@ -746,11 +722,10 @@ async def test_legacy_classifiers_for_shutter_entities(hass):
         hass, adapter, HA_BUTTON, entry(only=True))
 
     assert sorted(entity.unique_id for entity in numbers.entities) == [
-        "number:#BASE:u1:0:close_timer", "number:#BASE:u1:0:open_timer",
-        "number:#BASE:u1:0:position"]
+        "number:#BASE:u1:0", "number:#BASE:u1:0:close_timer",
+        "number:#BASE:u1:0:open_timer", "number:#BASE:u1:0:position"]
     assert sorted(entity.unique_id for entity in buttons.entities) == [
-        "button:#BASE:u1:0:calibrate",
-        "button:#BASE:u1:0:stop_calibration"]
+        "button:#BASE:u1:0:calibrate"]
 
 
 async def setup_updates(hass, adapter):
@@ -913,29 +888,6 @@ async def test_purifier_fan_uses_single_speed_and_off(hass):
         "fan": [{"channel": 0, "speed": 0}]}
 
 
-async def test_calibration_status_prefers_the_p3_cache(hass):
-    device = runtime("mrs100")
-    adapter = FakeAdapter(device)
-    cache = RollerShutterConfigCache(
-        SimpleNamespace(),
-        fetch=AsyncMock(return_value={
-            "u1": {"adjust": [{"channel": 0, "value": 0}]},
-        }))
-    component = await setup_entities(
-        hass, adapter, HA_SENSOR,
-        extra={SHUTTER_CONFIG_CACHE: cache})
-    entity = next(
-        item for item in component.entities
-        if item._spec.key == "calibration_status")
-
-    assert entity.native_value == "success"
-    assert entity.extra_state_attributes["status_code"] == 0
-
-    device.dispatch("Appliance.RollerShutter.Adjust", "PUSH", {
-        "adjust": [{"channel": 0, "status": 2}]})
-    await hass.async_block_till_done()
-    assert entity.native_value == "motor_blocked"
-    assert cache.cached_channel("u1", 0).adjust == 2
 
 
 async def test_cover_position_prefers_the_p3_cache(hass):
@@ -1013,3 +965,76 @@ async def test_update_entity_ids_are_unique_across_hubs(hass):
     assert len(ids) == 4
     assert len(ids) == len(set(ids))
     assert f"{DOMAIN}:hub2:sub1:update:{first_template.uid}" in ids
+
+
+async def test_mrs100_backlight_switch_pending_and_movement(hass):
+    device = runtime("mrs100")
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_SWITCH)
+    entity = next(
+        item for item in component.entities
+        if item._spec.key == "backlight")
+
+    await entity.async_turn_on()
+    assert adapter.sent[-1] == (
+        "u1", "Appliance.Control.Light", "SET",
+        {"light": {"channel": 0, "onoff": 1,
+                   "luminance": 100, "capacity": 4}})
+    assert entity.is_on is True
+    assert entity.extra_state_attributes["activation_pending"] is True
+    assert entity.extra_state_attributes["physical_state"] == "pending"
+
+    device.dispatch("Appliance.RollerShutter.State", "PUSH", {
+        "state": [{"channel": 0, "state": 1, "stoppedBy": 0}]})
+    await hass.async_block_till_done()
+    assert entity.extra_state_attributes["activation_pending"] is False
+    assert entity.extra_state_attributes["physical_state"] == "on"
+
+    await entity.async_turn_off()
+    assert adapter.sent[-1] == (
+        "u1", "Appliance.Control.Light", "SET",
+        {"light": {"channel": 0, "onoff": 0}})
+    assert entity.is_on is False
+
+
+async def test_mrs100_backlight_level_is_clamped_and_used_on_turn_on(hass):
+    device = runtime("mrs100")
+    adapter = FakeAdapter(device)
+    number_component = await setup_entities(hass, adapter, HA_NUMBER)
+    level = next(
+        item for item in number_component.entities
+        if item._spec.key == "backlight_level")
+    switch_component = await setup_entities(hass, adapter, HA_SWITCH)
+    switch = next(
+        item for item in switch_component.entities
+        if item._spec.key == "backlight")
+
+    assert level.native_value == 100.0
+    await level.async_set_native_value(0)
+    assert level.native_value == 1.0
+    await switch.async_turn_on()
+    assert adapter.sent[-1][3]["light"]["luminance"] == 1
+
+
+async def test_mrs100_cover_exposes_target_and_stop_reason(hass):
+    device = runtime("mrs100")
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_COVER)
+    cover = next(iter(component.entities))
+
+    await cover.async_set_cover_position(position=25)
+    assert cover.extra_state_attributes["target_position"] == 25
+    assert cover.extra_state_attributes["target_source"] == "command"
+
+    device.dispatch("Appliance.RollerShutter.State", "PUSH", {
+        "state": [{"channel": 0, "state": 2, "stoppedBy": 0}]})
+    await hass.async_block_till_done()
+    assert cover.extra_state_attributes["movement"] == "closing"
+    assert cover.extra_state_attributes["target_position"] == 25
+
+    device.dispatch("Appliance.RollerShutter.State", "PUSH", {
+        "state": [{"channel": 0, "state": 0, "stoppedBy": 1}]})
+    await hass.async_block_till_done()
+    assert cover.extra_state_attributes["movement"] == "stopped"
+    assert cover.extra_state_attributes["target_position"] is None
+    assert cover.extra_state_attributes["stop_reason"] == "manual"

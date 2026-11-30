@@ -218,7 +218,7 @@ async def test_runtime_state_is_restored_before_entities():
     compiled = ProfileCompiler().compile(profile)
     source = DeviceRuntime("u1", compiled)
     source.entities["cover"].values["position"] = 0
-    source.entities["calibration_status"].values["value"] = 2
+    source.entities["backlight"].values["onoff"] = 1
 
     instance = adapter()
     instance.runtimes = {"u1": DeviceRuntime("u1", compiled)}
@@ -230,4 +230,4 @@ async def test_runtime_state_is_restored_before_entities():
     assert instance._restored_runtime_entities == 2
     assert instance.runtimes["u1"].entities["cover"].values == {"position": 0}
     assert instance.runtimes["u1"].entities[
-        "calibration_status"].values == {"value": 2}
+        "backlight"].values == {"onoff": 1}

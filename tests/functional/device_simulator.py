@@ -13,6 +13,7 @@ STATE = "Appliance.RollerShutter.State"
 POSITION = "Appliance.RollerShutter.Position"
 CONFIG = "Appliance.RollerShutter.Config"
 ADJUST = "Appliance.RollerShutter.Adjust"
+LIGHT = "Appliance.Control.Light"
 
 MRS100_PAYLOAD = {
     "all": {
@@ -31,6 +32,7 @@ MRS100_PAYLOAD = {
         POSITION: {},
         CONFIG: {},
         ADJUST: {},
+        LIGHT: {},
     },
 }
 
@@ -45,6 +47,7 @@ class MRS100Simulator:
         self.config = {"signalOpen": 45000, "signalClose": 50000}
         self.adjust = 0
         self.adjust_value = 0
+        self.light = {"channel": 0, "onoff": 0, "luminance": 0, "capacity": 4}
         self.bus = None
         self.requests = []
         self.multiples = []
@@ -76,6 +79,8 @@ class MRS100Simulator:
             adjust = payload.get("adjust") or {}
             self.adjust_value = adjust.get("value", 0)
             self.adjust = self.adjust_value
+        elif namespace == LIGHT:
+            self.light.update(payload.get("light") or {})
 
     def _body(self, namespace):
         if namespace == STATE:
@@ -87,6 +92,8 @@ class MRS100Simulator:
                 {"channel": 0, **dict(self.config)}]}
         if namespace == ADJUST:
             return {"adjust": [{"channel": 0, "status": self.adjust}]}
+        if namespace == LIGHT:
+            return {"light": dict(self.light)}
         return {}
 
     async def async_request(self, uuid, namespace, method, payload):

@@ -3,7 +3,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from device_simulator import ADJUST, CONFIG, POSITION, MRS100Simulator
+from device_simulator import ADJUST, CONFIG, LIGHT, POSITION, MRS100Simulator
 from helpers import catalog_entry, wait_for
 
 from custom_components.meross_local_cloud.broker_adapter import BrokerProfileAdapter
@@ -100,24 +100,28 @@ async def test_f3_3_durations_are_set_and_kept(hass):
         await adapter.async_stop()
 
 
-async def test_f3_4_calibration_status(hass):
+
+
+async def test_f3_5_backlight_light_namespace(hass):
     simulator = MRS100Simulator()
     adapter = await start_adapter(hass, simulator)
-    status = adapter.runtimes["u1"].entities["calibration_status"]
+    runtime = adapter.runtimes["u1"]
     try:
-        await adapter.async_send(
-            "u1", ADJUST, "SET",
-            {"adjust": {"channel": 0, "value": 1}})
-        assert status.values["value"] == 1
+        await adapter.async_send("u1", LIGHT, "SET", {
+            "light": {
+                "channel": 0,
+                "onoff": 1,
+                "luminance": 100,
+                "capacity": 4,
+            },
+        })
+        assert simulator.light == {
+            "channel": 0, "onoff": 1, "luminance": 100, "capacity": 4}
 
-        simulator.push(adapter, ADJUST, {
-            "adjust": [{"channel": 0, "status": 2}]})
-        assert status.values["value"] == 2
-
-        await adapter.async_send(
-            "u1", ADJUST, "SET",
-            {"adjust": {"channel": 0, "value": 2}})
-        assert status.values["value"] == 2
+        simulator.push(adapter, LIGHT, {"light": dict(simulator.light)})
+        await asyncio.sleep(0)
+        assert runtime.entities["backlight"].values["onoff"] == 1
+        assert runtime.entities["backlight_level"].values["value"] == 100
     finally:
         await adapter.async_stop()
 

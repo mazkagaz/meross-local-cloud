@@ -855,8 +855,7 @@ def test_lazy_compilation_cache_uses_id_version_and_digest():
 
 @pytest.mark.parametrize("name,expected", [
     ("mrs100", {"cover", "position", "open_duration", "close_duration",
-                "start_calibration", "stop_calibration",
-                "calibration_status"}),
+                "start_calibration", "backlight", "backlight_level"}),
     ("mss310", {"switch", "power", "voltage", "current"}),
     ("msl120", {"light"}),
     ("msh300", {"online"}),
