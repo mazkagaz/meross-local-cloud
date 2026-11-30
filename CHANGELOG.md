@@ -1,3 +1,15 @@
+## 4.0.9 — rétroéclairage et mouvement MRS100
+
+- `switch.backlight` avec état logique et activation physique en attente ;
+- `number.backlight_level` borné **1–100** ;
+- notification indiquant qu’un mouvement du volet est nécessaire ;
+- attributs cover `movement`, `target_position`, `target_source`,
+  `stop_reason` ;
+- exploitation de `stoppedBy` ;
+- suppression des entités `stop_calibration` et `calibration_status` ;
+- profil MRS100 **2026.11.6**, broker **1.7.10** recommandé ;
+- tests : **594 passed** ; HACS et Hassfest verts.
+
 ## 4.0.8 — fiabilité, compatibilité HA et avertissement CA
 
 - Avertissement non bloquant lorsqu’un broker présente un nouveau CA :
