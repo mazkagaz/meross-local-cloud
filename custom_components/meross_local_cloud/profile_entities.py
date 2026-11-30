@@ -6,12 +6,14 @@ unique_id and device-registry identifiers.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
 )
+from homeassistant.components import persistent_notification
 from homeassistant.components.button import ButtonEntity
 from homeassistant.components.climate import (
     ClimateEntity,
@@ -98,6 +100,16 @@ def _as_bool(value: Any) -> bool:
     if isinstance(value, str):
         return value.lower() in ("on", "true", "1")
     return bool(value)
+
+
+def _backlight_store(adapter, device_uuid: str) -> Dict[str, Any]:
+    store = getattr(adapter, "backlight_state", None)
+    if not isinstance(store, dict):
+        store = {}
+        adapter.backlight_state = store
+    return store.setdefault(
+        device_uuid, {"level": 100, "on": False, "pending": False,
+                      "known": False})
 
 
 def _device_info(device_uuid: str, subdevice_id: Optional[str] = None,
@@ -282,15 +294,90 @@ class ProfileBaseEntity(Entity):
 
 
 class ProfileSwitch(ProfileBaseEntity, SwitchEntity):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._backlight = self._spec.key == "backlight"
+
     @property
-    def is_on(self) -> bool:
+    def is_on(self):
+        if self._backlight:
+            store = _backlight_store(self._adapter, self._device_uuid)
+            if store.get("known"):
+                return bool(store.get("on") or store.get("pending"))
         return _as_bool(self._values().get("onoff"))
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._send("turn_on")
+        if not self._backlight:
+            await self._send("turn_on")
+            return
+        store = _backlight_store(self._adapter, self._device_uuid)
+        level = store.get("level") or self._runtime.entities.get(
+            "backlight_level")
+        if hasattr(level, "values"):
+            level = level.values.get("value")
+        level = max(1, min(100, int(level or 100)))
+        await self._adapter.async_send(
+            self._device_uuid, "Appliance.Control.Light", "SET",
+            {"light": {"channel": self._spec.channel or 0,
+                       "onoff": 1, "luminance": level, "capacity": 4}})
+        store.update({"level": level, "on": True, "pending": True,
+                      "known": True})
+        self._notify_backlight_pending()
+        self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        if self._backlight:
+            store = _backlight_store(self._adapter, self._device_uuid)
+            store.update({"on": False, "pending": False, "known": True})
+            self._dismiss_backlight_notification()
         await self._send("turn_off")
+        self.async_write_ha_state()
+
+    def _on_runtime_update(self) -> None:
+        super()._on_runtime_update()
+        if not self._backlight:
+            return
+        store = _backlight_store(self._adapter, self._device_uuid)
+        if not store.get("pending"):
+            return
+        cover = self._runtime.entities.get("cover")
+        movement = cover.values.get("movement") if cover is not None else None
+        if movement in (1, 2):
+            store.update({"on": True, "pending": False})
+            self._dismiss_backlight_notification()
+            self._write_state()
+
+    def _notify_backlight_pending(self) -> None:
+        try:
+            persistent_notification.async_create(
+                self.hass,
+                "Rétroéclairage activé logiquement. "
+                "Il s'allumera physiquement au prochain mouvement du volet.",
+                title="MRS100 backlight",
+                notification_id=f"meross_backlight_{self._device_uuid}",
+            )
+        except Exception:  # noqa: BLE001 - notification is best effort
+            _LOGGER.debug("Unable to create backlight notification")
+
+    def _dismiss_backlight_notification(self) -> None:
+        try:
+            persistent_notification.async_dismiss(
+                self.hass, f"meross_backlight_{self._device_uuid}")
+        except Exception:  # noqa: BLE001 - notification is best effort
+            _LOGGER.debug("Unable to dismiss backlight notification")
+
+    @property
+    def extra_state_attributes(self) -> Dict[str, Any]:
+        if not self._backlight:
+            return {}
+        store = _backlight_store(self._adapter, self._device_uuid)
+        return {
+            "logical_state": "on" if store.get("on") else "off",
+            "physical_state": "pending" if store.get("pending") else (
+                "on" if store.get("on") else "off"),
+            "activation_pending": bool(store.get("pending")),
+            "backlight_level": store.get("level"),
+        }
 
 
 def _kelvin_to_native_temperature(kelvin: int) -> int:
@@ -510,6 +597,10 @@ class ProfileCover(ProfileBaseEntity, CoverEntity):
             features |= CoverEntityFeature.SET_POSITION
         self._attr_supported_features = features
         self._p3_state: Optional[ChannelState] = None
+        self._target_position: Optional[int] = None
+        self._target_source: Optional[str] = None
+        self._target_set_at: Optional[float] = None
+        self._stop_reason: Optional[str] = None
 
     @property
     def _config_cache(self):
@@ -533,6 +624,26 @@ class ProfileCover(ProfileBaseEntity, CoverEntity):
             state = None
         if state is not None:
             self._p3_state = state
+
+    def _set_target(self, value: Optional[int], source: str) -> None:
+        self._target_position = value
+        self._target_source = source if value is not None else None
+        self._target_set_at = time.monotonic() if value is not None else None
+
+    def _on_runtime_update(self) -> None:
+        super()._on_runtime_update()
+        movement = self._movement()
+        if movement == 0:
+            stopped_by = self._values().get("stopped_by")
+            self._stop_reason = (
+                "end_of_travel" if stopped_by == 0 else
+                "manual" if stopped_by == 1 else None)
+            self._set_target(None, "none")
+        if self._target_position is not None and self._target_set_at is not None \
+                and time.monotonic() - self._target_set_at > 120:
+            self._stop_reason = "timeout"
+            self._set_target(None, "none")
+        self._write_state()
 
     @property
     def current_cover_position(self) -> Optional[int]:
@@ -593,17 +704,39 @@ class ProfileCover(ProfileBaseEntity, CoverEntity):
             return int(state) == 2
         return None
 
+    @property
+    def extra_state_attributes(self) -> Dict[str, Any]:
+        movement = self._movement()
+        return {
+            "movement": (
+                "opening" if movement == 1 else
+                "closing" if movement == 2 else
+                "stopped" if movement == 0 else "unknown"),
+            "target_position": self._target_position,
+            "target_source": self._target_source,
+            "stop_reason": self._stop_reason,
+        }
+
     async def async_open_cover(self, **kwargs: Any) -> None:
+        self._set_target(100, "command")
         await self._send("open")
+        self.async_write_ha_state()
 
     async def async_close_cover(self, **kwargs: Any) -> None:
+        self._set_target(0, "command")
         await self._send("close")
+        self.async_write_ha_state()
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
+        self._set_target(None, "none")
         await self._send_priority("stop")
+        self.async_write_ha_state()
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
-        await self._send("set_position", kwargs.get("position"))
+        value = kwargs.get("position")
+        self._set_target(value, "command")
+        await self._send("set_position", value)
+        self.async_write_ha_state()
 
 
 class ProfileNumber(ProfileBaseEntity, NumberEntity):
@@ -623,6 +756,7 @@ class ProfileNumber(ProfileBaseEntity, NumberEntity):
             self._attr_mode = NumberMode.SLIDER
         self._config_persist = _has_quirk(self._spec, "config_persist")
         self._p3_state: Optional[ChannelState] = None
+        self._backlight_level = self._spec.key == "backlight_level"
 
     @property
     def _config_cache(self):
@@ -656,6 +790,11 @@ class ProfileNumber(ProfileBaseEntity, NumberEntity):
 
     @property
     def native_value(self) -> Optional[float]:
+        if self._backlight_level:
+            store = _backlight_store(self._adapter, self._device_uuid)
+            level = store.get("level")
+            if level is not None:
+                return float(level)
         cached = self._cached_timer_ms()
         if cached is not None:
             return round(cached / 1000, 0)
@@ -663,6 +802,18 @@ class ProfileNumber(ProfileBaseEntity, NumberEntity):
         return float(value) if isinstance(value, (int, float)) else None
 
     async def async_set_native_value(self, value: float) -> None:
+        if self._backlight_level:
+            level = max(1, min(100, int(round(value))))
+            store = _backlight_store(self._adapter, self._device_uuid)
+            store["level"] = level
+            if store.get("on") or store.get("pending"):
+                await self._adapter.async_send(
+                    self._device_uuid, "Appliance.Control.Light", "SET",
+                    {"light": {"channel": self._spec.channel or 0,
+                               "onoff": 1, "luminance": level,
+                               "capacity": 4}})
+            self.async_write_ha_state()
+            return
         await self._send("set_value", value)
         cache = self._config_cache
         if cache is None:

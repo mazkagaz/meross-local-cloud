@@ -26,32 +26,29 @@ def compiled(name):
 def test_snapshot_and_restore_roundtrip():
     source = DeviceRuntime("u1", compiled("mrs100"))
     source.entities["cover"].values["position"] = 0
-    source.entities["calibration_status"].values["value"] = 2
     source.entities["open_duration"].values["value"] = 45.0
 
     data = snapshot_runtimes({"u1": source})
     target = DeviceRuntime("u1", compiled("mrs100"))
 
-    assert restore_runtimes(data, {"u1": target}) == 3
+    assert restore_runtimes(data, {"u1": target}) == 2
     assert target.entities["cover"].values == {"position": 0}
-    assert target.entities["calibration_status"].values == {"value": 2}
     assert target.entities["open_duration"].values == {"value": 45.0}
 
 
 def test_restore_ignores_unknown_profiles_and_platforms():
     source = DeviceRuntime("u1", compiled("mrs100"))
-    source.entities["calibration_status"].values["value"] = 2
     data = snapshot_runtimes({"u1": source})
 
     other = DeviceRuntime("u1", compiled("mss310"))
     assert restore_runtimes(data, {"u1": other}) == 0
 
     data["devices"]["u1"]["profile"] = "meross.mrs100"
-    data["devices"]["u1"]["entities"]["calibration_status"][
+    data["devices"]["u1"]["entities"]["backlight"][
         "platform"] = "binary_sensor"
     target = DeviceRuntime("u1", compiled("mrs100"))
     assert restore_runtimes(data, {"u1": target}) == 0
-    assert target.entities["calibration_status"].values == {}
+    assert target.entities["backlight"].values == {}
 
 
 def test_restore_filters_non_scalar_and_unknown_values():

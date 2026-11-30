@@ -1,7 +1,7 @@
 schema_version: 2
 profile:
   id: meross.mrs100
-  version: "2026.11.4"
+  version: "2026.11.6"
   requires_engine: ">=2.2"
   description: "Volet roulant MRS100 : position, durées persistées, calibration."
 match:
@@ -25,12 +25,26 @@ payloads:
       channel: { type: integer }
       position: { type: integer, unit: "%" }
   Appliance.RollerShutter.Config:
-    methods: [GETACK, SET, SETACK]
+    # This firmware publishes the configuration as a PUSH (notably after
+    # calibration); it does not answer Config GET requests.
+    methods: [SET, SETACK, PUSH]
     fields:
       channel: { type: integer }
       signalOpen: { type: integer, unit: "ms" }
       signalClose: { type: integer, unit: "ms" }
       autoAdjust: { type: integer }
+  Appliance.Control.Light:
+    methods: [SET, SETACK, PUSH]
+    fields:
+      channel: { type: integer }
+      light:
+        type: object
+        fields:
+          channel: { type: integer }
+          onoff: { type: integer, values: { 0: off, 1: on } }
+          luminance: { type: integer, unit: "%" }
+          capacity: { type: integer }
+
   Appliance.RollerShutter.Adjust:
     methods: [SET, SETACK, PUSH]
     fields:
@@ -51,6 +65,7 @@ entities:
       channel: $channel
       fields:
         movement: "state[0].state"
+        stopped_by: "state[0].stoppedBy"
     commands:
       open:
         namespace: Appliance.RollerShutter.Position
@@ -150,35 +165,49 @@ entities:
     quirks:
       - name: adjust_start
 
-  - key: stop_calibration
-    platform: button
+  - key: backlight
+    platform: switch
     channel: 0
-    name: "Stop calibration"
-    legacy_classifiers: [stop_calibration]
-    entity_category: config
-    commands:
-      press:
-        namespace: Appliance.RollerShutter.Adjust
-        payload: { adjust: { channel: $channel, value: 2 } }
-    quirks:
-      - name: adjust_stop
-
-  - key: calibration_status
-    platform: sensor
-    channel: 0
-    name: "Calibration status"
-    legacy_classifiers: [calibration]
-    entity_category: diagnostic
+    name: "Backlight"
     state:
-      namespace: Appliance.RollerShutter.Adjust
+      namespace: Appliance.Control.Light
       channel: $channel
-      fields: { value: "adjust[0].status" }
-    quirks:
-      - name: adjust_status_names
+      fields: { onoff: "light.onoff" }
+    commands:
+      turn_on:
+        namespace: Appliance.Control.Light
+        payload:
+          {
+            light: { channel: $channel, onoff: 1, luminance: 100, capacity: 4 },
+          }
+      turn_off:
+        namespace: Appliance.Control.Light
+        payload: { light: { channel: $channel, onoff: 0 } }
+
+  - key: backlight_level
+    platform: number
+    channel: 0
+    name: "Backlight level"
+    unit: "%"
+    min_value: 1
+    max_value: 100
+    step: 1
+    mode: slider
+    state:
+      namespace: Appliance.Control.Light
+      channel: $channel
+      fields: { value: "light.luminance" }
+    commands:
+      set_value:
+        namespace: Appliance.Control.Light
+        payload:
+          {
+            light:
+              { channel: $channel, onoff: 1, luminance: $value, capacity: 4 },
+          }
+
 quirks:
   - name: roller_shutter_config_replay
     params: { cooldown_s: 300 }
   - name: config_persist
   - name: adjust_start
-  - name: adjust_stop
-  - name: adjust_status_names
