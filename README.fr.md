@@ -45,9 +45,10 @@ modèle, le firmware et les fonctions qui marchent ou non : c'est ce qui permet
 de valider chaque profil. Le MRS100 n'est pas un prérequis : toute famille du
 catalogue peut être testée.
 
-**Version stable 4.0.9**, compatible avec le broker **1.3.0** (1.4.6
-recommandé pour les icônes MRS100, 1.4.8 pour Position et les durées en champ
-de saisie, **1.7.0 pour ToggleX MSS110/MSS310**, **1.7.10 pour le rétroéclairage MRS100**) et le pairer **2.0.9**.
+**Version stable 4.0.9**, compatible avec le broker **1.3.0 ou plus récent**
+(1.7.16 courant ; 1.4.6 pour les icônes MRS100, 1.4.8 pour Position et les
+durées en champ de saisie, **1.7.0 pour ToggleX MSS110/MSS310**, **1.7.10 pour
+le rétroéclairage MRS100**) et le pairer **2.5.0**.
 
 ## Les trois briques du montage
 
@@ -66,11 +67,11 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 
 ## Compatibilité des versions
 
-| Brique | Version minimale | Remarques |
+| Brique | Version actuelle | Remarques |
 |---|---|---|
 | Meross Local Cloud | 4.0.9 | cette intégration, moteur profils 2.6 |
-| Meross Local Broker | 1.3.0 | catalogue complet ; 1.3.1 volet ; 1.4.6 icônes MRS100 ; 1.4.8 Position ; **1.5.0 pour HA Container** ; **1.6.2 pour MSL610**, **1.6.3 pour la synchro Clock**, **1.7.0 pour ToggleX MSS110/MSS310**, **1.7.10 pour le rétroéclairage MRS100** |
-| Meross Local Pairer | 2.0.9 | HTTPS 2004 uniquement |
+| Meross Local Broker | 1.7.16 | minimum 1.3.0 ; catalogue complet ; 1.3.1 volet ; 1.4.6 icônes MRS100 ; 1.4.8 Position ; **1.5.0 pour HA Container** ; **1.6.2 pour MSL610**, **1.6.3 pour la synchro Clock**, **1.7.0 pour ToggleX MSS110/MSS310**, **1.7.10 pour le rétroéclairage MRS100** |
+| Meross Local Pairer | 2.5.0 | HTTPS 2004 uniquement |
 | Home Assistant | 2025.6 | testé avec 2026.10 (harness courant ; 2026.11 en attente de support) |
 
 ## Canal de test (bêta)
