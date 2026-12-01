@@ -192,6 +192,30 @@ jobs:
           fi
           python tools/check_feature_tests.py "${args[@]}"
 
+  roadmap:
+    name: Roadmap
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Require roadmap update
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          if git diff --name-only "$BASE_SHA"...HEAD | grep -qx 'docs/ROADMAP.md'; then
+            exit 0
+          fi
+          if printf '%s\n' "$PR_BODY" | grep -Eiq '^[[:space:]]*Roadmap:[[:space:]]*none[[:space:]]*$'; then
+            exit 0
+          fi
+          echo "::error file=docs/ROADMAP.md::Update docs/ROADMAP.md or add Roadmap: none to the PR body."
+          exit 1
+
   gate:
     name: CI
     needs:
@@ -199,6 +223,7 @@ jobs:
       - version
       - tests
       - feature_tests
+      - roadmap
       - hacs
       - hassfest
       - docs
@@ -212,6 +237,7 @@ jobs:
             "${{ needs.version.result }}" \
             "${{ needs.tests.result }}" \
             "${{ needs.feature_tests.result }}" \
+            "${{ needs.roadmap.result }}" \
             "${{ needs.hacs.result }}" \
             "${{ needs.hassfest.result }}" \
             "${{ needs.docs.result }}"; do
