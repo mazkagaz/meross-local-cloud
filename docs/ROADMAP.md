@@ -29,6 +29,18 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | MSS305 support | planned | Add profile/entities after the broker warm-up capture is validated | Depends on broker capture |
 | MSS310 measurements | in-progress | Confirm power/voltage/current and energy behaviour with testers | Issue #45 |
 | F-Droid / distribution | deferred | Pairer is handled in its own repository | Not applicable here |
+| Test suite review | done | Complete audit of unit, functional, E2E and CI gates | [Report](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/TEST-REVIEW.md) |
+
+## Test review actions
+
+| ID | Priority | Status | Scope | Validation / notes |
+|---|---|---|---|---|
+| T-C1 | P0 | planned | Strengthen the feature-test gate | Path-only gate; no coverage or module link |
+| T-C2 | P0 | planned | Refresh `D5-VALIDATION.md` and the hardware validation matrix | Checklist still at 3.1.4; only MSS110 checked |
+| T-C3 | P1 | planned | Review the entity-platform coverage exclusions | `.coveragerc` omits cover/light/switch/sensor/etc. |
+| T-C4 | P1 | planned | Add MSS305 tests when support lands | Issue #52 |
+| T-C5 | P1 | planned | Validate MSS310 on real hardware | Issue #45 |
+| T-C6 | P1 | planned | Run tests after merge on `main`, or add a merge queue | Tests currently run on PRs only |
 
 ## Rules
 
