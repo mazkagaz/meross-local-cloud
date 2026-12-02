@@ -33,17 +33,13 @@ et HP110.
 - suppression fiable des appareils oubliés (Unbind), réparation des appareils
   absents depuis 48 h et réparation « appareil sans profil ».
 
-## Appareils et testeurs recherchés
+## Appareils supportés
 
-Le **MRS100** est l'appareil de référence du montage. La prise **MSS110** est
-validée en firmware **2.2.4** (issue #31). Les autres familles du catalogue
-(multiprises, capteurs, GS559, garage, purificateur, MST, compteurs d'énergie,
-MSXH0, HP110, MTS9, etc.) sont décrites à partir du protocole et de traces,
-mais **ont besoin de testeurs sur matériel réel**. Ouvrez une
-[issue](https://github.com/mazkagaz/meross-local-cloud/issues) en précisant le
-modèle, le firmware et les fonctions qui marchent ou non : c'est ce qui permet
-de valider chaque profil. Le MRS100 n'est pas un prérequis : toute famille du
-catalogue peut être testée.
+L'intégration est pilotée par les profils du broker : elle prend en charge les
+familles du catalogue. Le MRS100 est la référence de test, pas le seul appareil
+supporté. MSS110 et MSL610 sont validés ; MSS310 et MSS305 sont en cours
+d'intégration. L'état détaillé et les liens vers les issues sont dans la
+[matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md).
 
 **Version stable 4.0.9**, compatible avec le broker **1.3.0 ou plus récent**
 (1.7.16 courant ; 1.4.6 pour les icônes MRS100, 1.4.8 pour Position et les

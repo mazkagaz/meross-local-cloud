@@ -32,17 +32,13 @@ HP110.
 - reliable removal of forgotten devices (Unbind), repairs for devices missing
   for 48 h and for “device without profile”.
 
-## Devices and testers wanted
+## Supported devices
 
-The **MRS100** is the reference device for this setup. The **MSS110** plug is
-validated on firmware **2.2.4** (issue #31). The other families in the catalog
-(power strips, sensors, GS559, garage doors, purifier, MST, energy meters,
-MSXH0, HP110, MTS9, etc.) are described from the protocol and traces, but
-**need testers on real hardware**. Open an
-[issue](https://github.com/mazkagaz/meross-local-cloud/issues) with the model,
-firmware and the functions that work or fail: that is what makes it possible to
-validate each profile. The MRS100 is not a prerequisite: any family in the
-catalog can be tested.
+The integration is profile-driven: it supports the families in the broker
+catalog. The MRS100 is the reference device, not the only supported one.
+MSS110 and MSL610 are validated; MSS310 and MSS305 are in progress. See the
+[supported-device matrix](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.md)
+for status and issue links.
 
 **Stable version 4.0.9**, compatible with broker **1.3.0 or newer** (1.7.16
 current; 1.4.6 for MRS100 icons, 1.4.8 for Position and typed durations,
