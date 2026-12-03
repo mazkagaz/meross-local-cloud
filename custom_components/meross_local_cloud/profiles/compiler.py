@@ -60,7 +60,7 @@ _CONTENT_POLLING = {
     "constant": ("once", 60.0, False),
     "info": ("default", 600.0, False),
     "config": ("default", 300.0, False),
-    "sensor_fast": ("smart", 30.0, False),
+    "sensor_fast": ("smart", 5.0, False),
     "sensor_slow": ("smart", 300.0, False),
     "history": ("smart", 300.0, False),
 }

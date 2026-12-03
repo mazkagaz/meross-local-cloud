@@ -136,6 +136,15 @@ async def test_engine_version_is_reported_by_the_adapter(hass):
         await adapter.async_stop()
 
 
+async def test_sensor_fast_profile_uses_five_second_period(hass):
+    adapter, _ = await start_adapter(hass)
+    try:
+        scheduler = adapter.schedulers["u1"]
+        assert scheduler._plan[ELECTRICITY].period_s == 5
+    finally:
+        await adapter.async_stop()
+
+
 async def test_f4b_sensor_fast_namespace_is_polled_again(hass):
     adapter, transport = await start_adapter(hass)
     scheduler = adapter.schedulers["u1"]

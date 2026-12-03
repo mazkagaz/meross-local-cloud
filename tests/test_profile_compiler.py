@@ -510,7 +510,7 @@ def test_sensor_content_enables_periodic_polling():
 
     assert namespace.content == "sensor_fast"
     assert namespace.polling.strategy == "smart"
-    assert namespace.polling.period_s == 30
+    assert namespace.polling.period_s == 5
     assert namespace.polling.push is False
 
 
