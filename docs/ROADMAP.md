@@ -26,10 +26,11 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | D5 — Mandatory profile backend | done | Remove `meross_iot`, profile-only runtime, golden parity | Shipped in 4.0.9 |
 | D5 hardware validation | in-progress | MRS100 reference, MSS110 and MSL610 validated, other families need testers | `docs/testing/D5-VALIDATION.md` is the checklist |
 | HA 2026.11 validation | planned | Validate against the current Home Assistant release/harness | Not yet marked supported in README |
-| MSS305 support | planned | Add profile/entities after the broker warm-up capture is validated | Depends on broker capture |
-| MSS310 measurements | in-progress | Confirm power/voltage/current and energy behaviour with testers | Issue #45 |
+| MSS305 support | planned | Profile/entities, polling and derived energy | Depends on broker PT-1…PT-7; power-cycle capture available |
+| MSS310 measurements | in-progress | Polling, derived energy and hardware validation | Issue #45; implementation tracked by PT-I1…PT-I4 |
 | F-Droid / distribution | deferred | Pairer is handled in its own repository | Not applicable here |
 | Test suite review | done | Complete audit of unit, functional, E2E and CI gates | [Report](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/TEST-REVIEW.md) |
+| Profile telemetry | planned | Content policy, clock diagnostics, generic energy | [Architecture](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md); tracked by PT-I1…PT-I4 |
 
 ## Test review actions
 
@@ -41,6 +42,26 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | T-C4 | P1 | planned | Add MSS305 tests when support lands | Issue #52 |
 | T-C5 | P1 | planned | Validate MSS310 on real hardware | Issue #45 |
 | T-C6 | P1 | planned | Run tests after merge on `main`, or add a merge queue | Tests currently run on PRs only |
+
+## Profile telemetry and MSS3xx
+
+Canonical architecture: [PROFILE-TELEMETRY](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md).
+
+Integration responsibilities:
+
+- consume the broker profile `content` policy; no device-specific code;
+- poll `sensor_fast` namespaces periodically;
+- track device timestamps and expose clock diagnostics, while the broker performs active sync;
+- derive total/day/hour energy from power and persist it by stable device identity;
+- keep totals across restart, reload, update and reinstall; purge on device removal from Home Assistant;
+- validate MSS310 and MSS305 through generic profile tests.
+
+| ID | Priority | Status | Scope | Validation / notes |
+|---|---|---|---|---|
+| PT-I1 | P0 | planned | Consume profile `content` and polling policy | No model-specific branches; compiler/scheduler tests |
+| PT-I2 | P0 | planned | Clock diagnostics and timestamp tracking | Warn threshold 2 s; broker owns active sync; profile opt-out respected |
+| PT-I3 | P0 | planned | Generic energy accumulator and persistence | Total/day/hour, trapezoidal integration, stable device identity |
+| PT-I4 | P0 | planned | MSS310/MSS305 validation | Generic profile parity and functional tests; issue #45/#52 |
 
 ## Rules
 

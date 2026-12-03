@@ -26,6 +26,7 @@
 ### Conception
 
 - [Décisions D5 et ADR](design/D5-DECISIONS.md)
+- [Profils, télémétrie, horloge et énergie](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md)
 - [ADR-0001 — Backend profils obligatoire](design/ADR-0001-profile-only.md)
 - [ADR-0002 — Identité historique](design/ADR-0002-historical-identity.md)
 - [ADR-0003 — Transport et disponibilité](design/ADR-0003-transport-availability.md)
