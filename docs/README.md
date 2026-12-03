@@ -26,6 +26,7 @@
 ### Conception
 
 - [Décisions D5 et ADR](design/D5-DECISIONS.md)
+- [Profils, télémétrie, horloge et énergie](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md)
 - [ADR-0001 — Backend profils obligatoire](design/ADR-0001-profile-only.md)
 - [ADR-0002 — Identité historique](design/ADR-0002-historical-identity.md)
 - [ADR-0003 — Transport et disponibilité](design/ADR-0003-transport-availability.md)
@@ -35,7 +36,7 @@
 - [Stratégie de test](testing/STRATEGY.md)
 - [Test E2E Docker (HA Container + broker autonome)](testing/DOCKER-E2E.md)
 - [Matrice de traçabilité](testing/TRACEABILITY.md)
-- [Validation de la bêta 3.0](testing/D5-VALIDATION.md)
+- [Validation D5 — 4.0.9](testing/D5-VALIDATION.md)
 
 ### Exploitation
 
