@@ -59,7 +59,7 @@ Integration responsibilities:
 | ID | Priority | Status | Scope | Validation / notes |
 |---|---|---|---|---|
 | PT-I1 | P0 | done | Consume profile `content` and polling policy | Compiler maps content to polling; scheduler repeats `sensor_fast`; no model-specific branches; unit and functional tests |
-| PT-I2 | P0 | planned | Clock diagnostics and timestamp tracking | Warn threshold 2 s; broker owns active sync; profile opt-out respected |
+| PT-I2 | P0 | done | Clock diagnostics and timestamp tracking | Smoothed drift and usable timestamp exposed; fallback to receipt time; no active sync duplicated |
 | PT-I3 | P0 | planned | Generic energy accumulator and persistence | Total/day/hour, trapezoidal integration, stable device identity |
 | PT-I4 | P0 | planned | MSS310/MSS305 validation | Generic profile parity and functional tests; issue #45/#52 |
 

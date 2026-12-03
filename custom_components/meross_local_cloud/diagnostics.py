@@ -50,9 +50,10 @@ def _ca_diagnostics(entry: ConfigEntry) -> dict[str, Any]:
     }
 
 
-def _device_diagnostics(coordinator) -> list[dict[str, Any]]:
-    return [
-        {
+def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
+    devices = []
+    for device in (getattr(coordinator, "data", None) or {}).values():
+        entry = {
             "name": device.name,
             "uuid": device.uuid,
             "type": device.device_type,
@@ -60,8 +61,12 @@ def _device_diagnostics(coordinator) -> list[dict[str, Any]]:
             "hardware_version": device.hardware,
             "online": "ONLINE" if device.online else "OFFLINE",
         }
-        for device in (getattr(coordinator, "data", None) or {}).values()
-    ]
+        get_clock = getattr(adapter, "clock_diagnostics", None)
+        clock = get_clock(device.uuid) if get_clock is not None else None
+        if clock is not None:
+            entry["clock"] = clock
+        devices.append(entry)
+    return devices
 
 
 async def async_get_config_entry_diagnostics(
@@ -102,6 +107,6 @@ async def async_get_config_entry_diagnostics(
                     getattr(coordinator, "_mqtt_ssl_context_verified", None)),
             },
         },
-        "devices": _device_diagnostics(coordinator),
+        "devices": _device_diagnostics(coordinator, adapter),
         "profile_backend": adapter.summary() if adapter else None,
     }

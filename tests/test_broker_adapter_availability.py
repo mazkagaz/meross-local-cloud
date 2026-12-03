@@ -1,10 +1,12 @@
 """D5-b/D5-c: availability, discovery and unbind cleanup."""
+import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.meross_local_cloud.broker_adapter import BrokerProfileAdapter
+from custom_components.meross_local_cloud.clock_diagnostics import ClockTracker
 from custom_components.meross_local_cloud.common import (
     DOMAIN,
     MISSING_TRACKER,
@@ -24,7 +26,21 @@ def adapter(state="connected"):
     instance._listeners = []
     instance._unmatched = {}
     instance._transport = None
+    instance.clock_tracker = ClockTracker()
     return instance
+
+
+def test_clock_diagnostics_are_observed_without_active_sync():
+    instance = adapter()
+
+    instance._observe_clock_message(SimpleNamespace(
+        uuid="u1", header={
+            "timestamp": int(time.time()), "timestampMs": 0}))
+
+    state = instance.clock_diagnostics("u1")
+    assert state["sync_owner"] == "broker"
+    assert state["timestamp_usable"] is True
+    assert state["state"] == "ok"
 
 
 def test_devlist_poll_updates_availability_and_notifies():

@@ -21,6 +21,7 @@ from .broker_profiles import (
     verify_catalog,
 )
 from .broker_transport import BrokerMqttTransport
+from .clock_diagnostics import ClockTracker
 from .runtime_store import (
     SAVE_DELAY,
     RuntimeStateStore,
@@ -129,6 +130,7 @@ class BrokerProfileAdapter:
         self._save_task: Optional[asyncio.Task] = None
         self._restored_runtime_entities = 0
         self.entities_only = False
+        self.clock_tracker = ClockTracker()
 
     def add_listener(self, callback):
         """Notify callback when the adapter or a device availability changes."""
@@ -294,6 +296,7 @@ class BrokerProfileAdapter:
             self._hass.loop,
             message_listener=self._dispatch_message,
             state_listener=self._on_transport_state,
+            message_observer=self._observe_clock_message,
         )
         await self._transport.async_connect()
         if self._http is None:
@@ -651,6 +654,19 @@ class BrokerProfileAdapter:
             scheduler.request_refresh(namespace)
         return True
 
+    def _observe_clock_message(self, message) -> None:
+        """Track a device timestamp without triggering active synchronization."""
+        try:
+            device_uuid = message.uuid
+            header = getattr(message, "header", None)
+        except Exception:  # noqa: BLE001 - malformed messages are ignored
+            return
+        self.clock_tracker.observe(device_uuid, header)
+
+    def clock_diagnostics(self, device_uuid: str):
+        """Return the observed clock state for diagnostics."""
+        return self.clock_tracker.state(device_uuid)
+
     def _dispatch_message(self, message) -> None:
         """Route one decoded MQTT message to the matching device runtime."""
         try:
@@ -712,6 +728,7 @@ class BrokerProfileAdapter:
         scheduler = self.schedulers.pop(device_uuid, None)
         if scheduler is not None:
             await scheduler.async_stop()
+        self.clock_tracker.forget(device_uuid)
         self.runtimes.pop(device_uuid, None)
         self.descriptors.pop(device_uuid, None)
         self._schedule_state_save()
@@ -849,6 +866,7 @@ class BrokerProfileAdapter:
                 scheduler.batches for scheduler in self.schedulers.values()),
             "scheduler_errors": sum(
                 scheduler.errors for scheduler in self.schedulers.values()),
+            "clocks": self.clock_tracker.summary(),
         }
         if self.registry is not None:
             summary.update(self.registry.summary())
