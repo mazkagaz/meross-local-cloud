@@ -16,6 +16,7 @@ async def test_f2_1_profile_only_uses_legacy_ids(hass):
     assert [entity.unique_id for entity in switches.entities] == [
         "switch:#BASE:u1:0"]
     assert sorted(entity.unique_id for entity in sensors.entities) == [
+        "sensor:#BASE:u1:0:consumption:kWh",
         "sensor:#BASE:u1:0:current:A",
         "sensor:#BASE:u1:0:power:W",
         "sensor:#BASE:u1:0:voltage:V",

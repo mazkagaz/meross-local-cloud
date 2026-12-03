@@ -30,7 +30,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | MSS310 measurements | in-progress | Polling, derived energy and hardware validation | Issue #45; implementation tracked by PT-I1…PT-I4 |
 | F-Droid / distribution | deferred | Pairer is handled in its own repository | Not applicable here |
 | Test suite review | done | Complete audit of unit, functional, E2E and CI gates | [Report](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/TEST-REVIEW.md) |
-| Profile telemetry | planned | Content policy, clock diagnostics, generic energy | [Architecture](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md); tracked by PT-I1…PT-I4 |
+| Profile telemetry | in-progress | Content policy, clock diagnostics, generic energy | [Architecture](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md); tracked by PT-I1…PT-I4 |
 
 ## Test review actions
 
@@ -58,7 +58,7 @@ Integration responsibilities:
 
 | ID | Priority | Status | Scope | Validation / notes |
 |---|---|---|---|---|
-| PT-I1 | P0 | planned | Consume profile `content` and polling policy | No model-specific branches; compiler/scheduler tests |
+| PT-I1 | P0 | done | Consume profile `content` and polling policy | Compiler maps content to polling; scheduler repeats `sensor_fast`; no model-specific branches; unit and functional tests |
 | PT-I2 | P0 | planned | Clock diagnostics and timestamp tracking | Warn threshold 2 s; broker owns active sync; profile opt-out respected |
 | PT-I3 | P0 | planned | Generic energy accumulator and persistence | Total/day/hour, trapezoidal integration, stable device identity |
 | PT-I4 | P0 | planned | MSS310/MSS305 validation | Generic profile parity and functional tests; issue #45/#52 |

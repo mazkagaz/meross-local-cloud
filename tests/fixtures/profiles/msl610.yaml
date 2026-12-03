@@ -1,5 +1,5 @@
 # Modified or added for the MRS100 fork of ha-meross-local-broker (2026-11).
-schema_version: 2
+schema_version: 3
 profile:
   id: meross.msl610
   version: "2026.11.4"
@@ -12,6 +12,7 @@ match:
 payloads:
   Appliance.Control.Light:
     methods: [SET, SETACK, PUSH]
+    content: control
     fields:
       channel: { type: integer }
       capacity: { type: integer }
@@ -26,6 +27,7 @@ payloads:
           effect: { type: integer }
   Appliance.Control.ToggleX:
     methods: [SET, SETACK, PUSH]
+    content: control
     fields:
       togglex:
         type: array
@@ -60,7 +62,12 @@ entities:
         payload: { channel: $channel, light: { onoff: 0 } }
       set_brightness:
         namespace: Appliance.Control.Light
-        payload: { channel: $channel, light: { capacity: 4, luminance: $value } }
+        payload:
+          { channel: $channel, light: { capacity: 4, luminance: $value } }
       set_color_temp:
         namespace: Appliance.Control.Light
-        payload: { channel: $channel, light: { capacity: 6, temperature: $value, luminance: $brightness } }
+        payload:
+          {
+            channel: $channel,
+            light: { capacity: 6, temperature: $value, luminance: $brightness },
+          }

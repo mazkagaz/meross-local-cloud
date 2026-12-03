@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 3
 profile:
   id: meross.garage
   version: "2026.11.0"
@@ -11,6 +11,7 @@ match:
 payloads:
   Appliance.GarageDoor.State:
     methods: [GET, GETACK, PUSH]
+    content: state
     fields:
       state:
         type: object

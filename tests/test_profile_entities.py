@@ -164,7 +164,7 @@ async def test_switch_state_ids_and_command(hass):
     await entity.async_turn_off()
     assert adapter.sent[-1] == (
         "u1", "Appliance.Control.ToggleX", "SET",
-        {"channel": 0, "togglex": [{"channel": 0, "onoff": 0}]})
+        {"togglex": {"channel": 0, "onoff": 0}})
 
 
 async def test_light_mapping_and_commands(hass):
@@ -589,7 +589,7 @@ async def test_sensor_value_and_entities_are_deduplicated(hass):
     adapter = FakeAdapter(device)
     component = await setup_entities(hass, adapter, HA_SENSOR)
     count = len(component.entities)
-    assert count == 3
+    assert count == 4
     power = next(
         item for item in component.entities if item._spec.key == "power")
     assert power.native_value == 12
@@ -706,6 +706,7 @@ async def test_legacy_unique_ids_when_only_mode(hass):
     ids = sorted(entity.unique_id for entity in component.entities)
 
     assert ids == [
+        "sensor:#BASE:u1:0:consumption:kWh",
         "sensor:#BASE:u1:0:current:A",
         "sensor:#BASE:u1:0:power:W",
         "sensor:#BASE:u1:0:voltage:V",

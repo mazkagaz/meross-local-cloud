@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 3
 profile:
   id: meross.msh300
   version: "2026.11.0"
@@ -10,6 +10,7 @@ match:
 payloads:
   Appliance.System.Online:
     methods: [GETACK, PUSH]
+    content: state
     fields:
       online:
         type: object
@@ -31,6 +32,7 @@ subdevices:
     payloads:
       Appliance.Hub.Sensor.TempHum:
         methods: [GETACK, PUSH]
+        content: sensor_slow
         fields:
           tempHum:
             type: array
@@ -82,6 +84,7 @@ subdevices:
     payloads:
       Appliance.Hub.Sensor.All:
         methods: [GET, GETACK, PUSH]
+        content: sensor_slow
         fields:
           all:
             type: array
@@ -125,6 +128,7 @@ subdevices:
     payloads:
       Appliance.Hub.Mts100.All:
         methods: [GET, GETACK, PUSH]
+        content: state
         fields:
           all:
             type: array
@@ -150,6 +154,7 @@ subdevices:
                     onoff: { type: integer, values: { 0: off, 1: on } }
       Appliance.Hub.Mts100.Mode:
         methods: [GET, SET, GETACK, SETACK, PUSH]
+        content: control
         fields:
           mode:
             type: array
@@ -160,6 +165,7 @@ subdevices:
                 state: { type: integer }
       Appliance.Hub.Mts100.Temperature:
         methods: [GET, SET, GETACK, SETACK, PUSH]
+        content: control
         fields:
           temperature:
             type: array
@@ -205,6 +211,7 @@ subdevices:
     payloads:
       Appliance.Hub.Sensor.DoorWindow:
         methods: [GETACK, PUSH]
+        content: state
         fields:
           doorWindow:
             type: array
@@ -228,6 +235,7 @@ subdevices:
     payloads:
       Appliance.Hub.Sensor.WaterLeak:
         methods: [GETACK, PUSH]
+        content: state
         fields:
           waterLeak:
             type: array
@@ -251,6 +259,7 @@ subdevices:
     payloads:
       Appliance.Hub.Sensor.Smoke:
         methods: [GETACK, PUSH]
+        content: state
         fields:
           smokeAlarm:
             type: array
@@ -310,6 +319,7 @@ subdevices:
     payloads:
       Appliance.Control.Water:
         methods: [GET, SET, GETACK, SETACK, PUSH]
+        content: control
         fields:
           control:
             type: array
@@ -323,6 +333,7 @@ subdevices:
                 lmTime: { type: integer }
       Appliance.Control.WaterEvent:
         methods: [GETACK, PUSH]
+        content: state
         fields:
           waterEvent:
             type: array
@@ -333,6 +344,7 @@ subdevices:
                 wflow: { type: integer }
       Appliance.Config.DeviceCfg:
         methods: [GET, SET, GETACK, SETACK]
+        content: config
         fields:
           config:
             type: array

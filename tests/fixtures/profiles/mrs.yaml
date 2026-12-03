@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 3
 profile:
   id: meross.mrs
   version: "2026.11.1"
@@ -11,6 +11,7 @@ match:
 payloads:
   Appliance.RollerShutter.State:
     methods: [GETACK, PUSH]
+    content: state
     fields:
       channel: { type: integer }
       state:
@@ -18,6 +19,7 @@ payloads:
         values: { 0: stop, 1: open, 2: close }
   Appliance.RollerShutter.Position:
     methods: [GETACK, SETACK, PUSH]
+    content: control
     fields:
       channel: { type: integer }
       position: { type: integer, unit: "%" }

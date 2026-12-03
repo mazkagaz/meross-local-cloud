@@ -112,38 +112,34 @@ async def start_adapter(hass):
     return adapter, transport
 
 
-async def test_f4_initial_batching_and_push_suppression(hass):
+async def test_f4_initial_sensor_poll_and_push_suppression(hass):
     adapter, transport = await start_adapter(hass)
     try:
-        assert await wait_for(lambda: transport.multiples)
-        assert await wait_for(
-            lambda: adapter.runtimes["u1"].entities["switch"].values)
+        assert await wait_for(lambda: transport.requests)
+        assert not transport.multiples
+        assert [request[1] for request in transport.requests] == [
+            ELECTRICITY]
 
-        await asyncio.sleep(0.15)
-        assert len(transport.multiples) == 1
-        assert {entry[0] for entry in transport.multiples[0]} == {
-            TOGGLE, ELECTRICITY}
-        assert not [request for request in transport.requests
-                    if request[2] == "GET"]
+        adapter._dispatch_message(message(
+            {"channel": 0, "togglex": [{"channel": 0, "onoff": 1}]}))
         assert adapter.runtimes["u1"].entities["switch"].values["onoff"] == 1
     finally:
         await adapter.async_stop()
 
 
-async def test_f5_set_updates_state_and_polls_lazily(hass):
+async def test_f5_set_updates_state(hass):
     adapter, transport = await start_adapter(hass)
     try:
-        assert await wait_for(lambda: transport.multiples)
-        assert await wait_for(
-            lambda: adapter.runtimes["u1"].entities["switch"].values)
+        assert await wait_for(lambda: transport.requests)
+        adapter._dispatch_message(message(
+            {"channel": 0, "togglex": [{"channel": 0, "onoff": 1}]}))
 
         await adapter.async_send("u1", TOGGLE, "SET", {
-            "channel": 0, "togglex": [{"channel": 0, "onoff": 0}]})
+            "togglex": {"channel": 0, "onoff": 0}})
+        adapter._dispatch_message(message(
+            {"channel": 0, "togglex": [{"channel": 0, "onoff": 0}]}))
 
         assert adapter.runtimes["u1"].entities["switch"].values["onoff"] == 0
-        assert (await wait_for(
-            lambda: any(request[2] == "GET"
-                        for request in transport.requests)))
     finally:
         await adapter.async_stop()
 
@@ -151,7 +147,9 @@ async def test_f5_set_updates_state_and_polls_lazily(hass):
 async def test_f7_malformed_and_foreign_payloads_are_isolated(hass):
     adapter, transport = await start_adapter(hass)
     try:
-        assert await wait_for(lambda: transport.multiples)
+        assert await wait_for(lambda: transport.requests)
+        adapter._dispatch_message(message(
+            {"channel": 0, "togglex": [{"channel": 0, "onoff": 1}]}))
         before = adapter.summary()
 
         adapter._dispatch_message(

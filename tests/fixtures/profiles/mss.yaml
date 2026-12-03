@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 3
 profile:
   id: meross.mss
   version: "2026.11.0"
@@ -10,7 +10,10 @@ match:
     all: [Appliance.Control.ToggleX]
 payloads:
   Appliance.Control.ToggleX:
-    methods: [GET, SET, GETACK, SETACK, PUSH]
+    # GET/GETACK are intentionally absent: firmware 2.1.17 reboots
+    # after a ToggleX GET. State is PUSH-driven.
+    methods: [SET, SETACK, PUSH]
+    content: control
     digest: digest
     fields:
       channel: { type: integer }
@@ -30,11 +33,11 @@ entities:
       channel: $channel
       fields: { onoff: "togglex[0].onoff" }
     commands:
+      # The MSS firmware only accepts an object for ToggleX commands.
+      # A list is silently rejected for ON (PUSH stays off).
       turn_on:
         namespace: Appliance.Control.ToggleX
-        payload:
-          { channel: $channel, togglex: [{ channel: $channel, onoff: 1 }] }
+        payload: { togglex: { channel: $channel, onoff: 1 } }
       turn_off:
         namespace: Appliance.Control.ToggleX
-        payload:
-          { channel: $channel, togglex: [{ channel: $channel, onoff: 0 }] }
+        payload: { togglex: { channel: $channel, onoff: 0 } }

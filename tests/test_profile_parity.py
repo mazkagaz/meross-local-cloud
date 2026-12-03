@@ -41,7 +41,7 @@ SIMPLE_CASES = {
         (TOGGLE, {"channel": 0, "togglex": [{"channel": 0, "onoff": 1}]},
          {"switch": {"onoff": 1}}),
         (ELECTRICITY, {"channel": 0, "electricity": {"power": 42}},
-         {"power": {"value": 42}}),
+         {"power": {"value": 0.042}}),
     ],
     "mss": [
         (TOGGLE, {"channel": 0, "togglex": [{"channel": 0, "onoff": 1}]},

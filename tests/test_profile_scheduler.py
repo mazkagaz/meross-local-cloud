@@ -1,5 +1,6 @@
 import asyncio
 import time
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -77,15 +78,38 @@ async def wait_for(predicate, timeout=1.0):
     return False
 
 
-async def test_push_namespaces_are_batched_and_polled_once():
+async def test_sensor_fast_namespace_is_polled_even_with_push():
     profile = compiled_fixture("mss310")
-    runtime = DeviceRuntime("u1", profile)
-    sender = FakeSender(multiple_payload={
-        TOGGLE_NS: {"channel": 0, "togglex": [{"channel": 0, "onoff": 1}]},
+    electricity = profile.namespaces[ELECTRICITY_NS]
+    profile = replace(profile, namespaces={
+        **profile.namespaces,
+        ELECTRICITY_NS: replace(
+            electricity, polling=replace(electricity.polling, period_s=0.02)),
+    })
+    sender = FakeSender(single_payload={
         ELECTRICITY_NS: {"channel": 0, "electricity": {"power": 10}},
     })
     scheduler = DeviceScheduler(
-        "u1", profile, runtime, sender, rate_limit=0)
+        "u1", profile, DeviceRuntime("u1", profile), sender, rate_limit=0)
+
+    scheduler.start()
+    try:
+        assert await wait_for(lambda: len(sender.requests) >= 2)
+        assert all(request[1] == ELECTRICITY_NS for request in sender.requests)
+    finally:
+        await scheduler.async_stop()
+
+
+async def test_periodic_namespaces_are_batched():
+    profile = compiled_profile({
+        "Appliance.Test.One": {
+            "methods": ["GET", "GETACK"], "content": "sensor_slow"},
+        "Appliance.Test.Two": {
+            "methods": ["GET", "GETACK"], "content": "sensor_slow"},
+    })
+    sender = FakeSender()
+    scheduler = DeviceScheduler(
+        "u1", profile, DeviceRuntime("u1", profile), sender, rate_limit=0)
 
     scheduler.start()
     try:
@@ -93,11 +117,7 @@ async def test_push_namespaces_are_batched_and_polled_once():
         await asyncio.sleep(0.05)
         assert len(sender.multiples) == 1
         assert {request[0] for request in sender.multiples[0][1]} == {
-            TOGGLE_NS, ELECTRICITY_NS}
-        assert sender.requests == []
-        assert runtime.entities["switch"].values == {"onoff": 1}
-        assert scheduler.batches == 1
-        assert scheduler.polls == 2
+            "Appliance.Test.One", "Appliance.Test.Two"}
     finally:
         await scheduler.async_stop()
 

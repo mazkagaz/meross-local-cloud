@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 3
 profile:
   id: meross.mrs100
   version: "2026.11.6"
@@ -12,6 +12,7 @@ match:
 payloads:
   Appliance.RollerShutter.State:
     methods: [GETACK, PUSH]
+    content: state
     fields:
       channel: { type: integer }
       state:
@@ -21,6 +22,7 @@ payloads:
       stoppedBy: { type: integer }
   Appliance.RollerShutter.Position:
     methods: [GETACK, SETACK, PUSH]
+    content: control
     fields:
       channel: { type: integer }
       position: { type: integer, unit: "%" }
@@ -28,6 +30,7 @@ payloads:
     # This firmware publishes the configuration as a PUSH (notably after
     # calibration); it does not answer Config GET requests.
     methods: [SET, SETACK, PUSH]
+    content: config
     fields:
       channel: { type: integer }
       signalOpen: { type: integer, unit: "ms" }
@@ -35,6 +38,7 @@ payloads:
       autoAdjust: { type: integer }
   Appliance.Control.Light:
     methods: [SET, SETACK, PUSH]
+    content: control
     fields:
       channel: { type: integer }
       light:
@@ -47,6 +51,7 @@ payloads:
 
   Appliance.RollerShutter.Adjust:
     methods: [SET, SETACK, PUSH]
+    content: control
     fields:
       channel: { type: integer }
       value: { type: integer }

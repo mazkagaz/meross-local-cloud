@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 3
 profile:
   id: meross.em
   version: "2026.11.0"
@@ -11,6 +11,7 @@ match:
 payloads:
   Appliance.Control.ElectricityX:
     methods: [GET, GETACK, PUSH]
+    content: sensor_fast
     fields:
       electricityx:
         type: array
