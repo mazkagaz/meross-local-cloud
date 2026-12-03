@@ -237,3 +237,7 @@ def test_engine_requirements():
     assert engine_satisfies(f"=={ENGINE_VERSION}")
     assert not engine_satisfies(">99.0")
     assert not engine_satisfies("nonsense")
+
+
+def test_release_engine_version_is_installed():
+    assert ENGINE_VERSION == "2.7.0"

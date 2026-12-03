@@ -128,6 +128,14 @@ async def test_f4_initial_sensor_poll_and_push_suppression(hass):
         await adapter.async_stop()
 
 
+async def test_engine_version_is_reported_by_the_adapter(hass):
+    adapter, _ = await start_adapter(hass)
+    try:
+        assert adapter.summary()["engine_version"] == "2.7.0"
+    finally:
+        await adapter.async_stop()
+
+
 async def test_f4b_sensor_fast_namespace_is_polled_again(hass):
     adapter, transport = await start_adapter(hass)
     scheduler = adapter.schedulers["u1"]
