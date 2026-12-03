@@ -9,6 +9,7 @@ from typing import Any, Dict, Mapping, Optional
 from homeassistant.helpers.storage import Store
 
 from .common import DOMAIN
+from .profiles.models import EnergyState
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,13 +77,16 @@ def snapshot_runtimes(runtimes: Mapping[str, Any]) -> Dict[str, Any]:
                     if key in template.entities
                 },
             }
-        devices[uuid] = {
+        payload = {
             "profile": profile.profile_id,
             "profile_version": profile.version,
             "updated": time.time(),
             "entities": entities,
             "subdevices": subdevices,
         }
+        if profile.energy is not None:
+            payload["energy"] = runtime.energy_state.to_dict()
+        devices[uuid] = payload
     return {"version": STORE_VERSION, "devices": devices}
 
 
@@ -119,6 +123,17 @@ def restore_runtimes(data: Any, runtimes: Mapping[str, Any]) -> int:
                 if spec is not None and _apply_entity(
                         entities.get(key), spec, state):
                     restored += 1
+        if runtime.profile.energy is not None:
+            runtime.energy_state = EnergyState.from_dict(
+                stored.get("energy"))
+            values = runtime.energy_state.values()
+            for meter, key in (
+                    (runtime.profile.energy.total, "total"),
+                    (runtime.profile.energy.today, "today"),
+                    (runtime.profile.energy.hour, "hour")):
+                state = runtime.entities.get(meter.key)
+                if state is not None:
+                    state.values["value"] = values[key]
         subdevices = stored.get("subdevices")
         if not isinstance(subdevices, Mapping):
             continue

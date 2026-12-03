@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 import pytest
@@ -672,3 +673,77 @@ def test_subdevice_payload_is_routed_by_sub_id():
         "control": [{"subId": "MST1", "onoff": 1, "dura": 1800}]}) == 1
     assert device.subdevices["MST1"].entities[
         "watering"].values["onoff"] is True
+
+
+def energy_profile():
+    data = {
+        "schema_version": 3,
+        "profile": {"id": "test.energy", "version": "1"},
+        "match": {"type": ["mss310"]},
+        "payloads": {
+            "Appliance.Control.Electricity": {
+                "methods": ["GETACK", "PUSH"],
+                "content": "sensor_fast",
+                "fields": {},
+            },
+        },
+        "entities": [{
+            "key": "power",
+            "platform": "sensor",
+            "channel": 0,
+            "unit": "W",
+            "state": {
+                "namespace": "Appliance.Control.Electricity",
+                "fields": {"value": "power"},
+            },
+        }],
+        "energy": {
+            "source": "power",
+            "total": {"key": "energy_total"},
+            "today": {"key": "energy_today"},
+            "hour": {"key": "energy_hour"},
+        },
+    }
+    return compile_data(data)
+
+
+def test_energy_accumulates_total_day_and_hour_from_power():
+    device = DeviceRuntime("u1", energy_profile())
+    start = 1_700_000_000
+
+    device.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start)
+    assert device.entities["energy_total"].values["value"] == 0
+    device.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start + 3600)
+
+    assert device.entities["energy_total"].values["value"] == 1
+    assert device.entities["energy_today"].values["value"] == 1
+    assert device.entities["energy_hour"].values["value"] == 1
+    assert device.energy_state.total_kwh == 1
+
+
+def test_energy_gap_is_ignored_but_rebaselines():
+    device = DeviceRuntime("u1", energy_profile())
+    start = 1_700_000_000
+
+    device.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start)
+    device.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start + 3601)
+
+    assert device.energy_state.total_kwh == 0
+    assert device.energy_state.last_power_w == 1000
+
+
+def test_energy_day_and_hour_reset_at_local_boundaries():
+    device = DeviceRuntime("u1", energy_profile())
+    start = time.mktime((2026, 1, 1, 23, 59, 0, 0, 0, -1))
+    device.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start)
+    device.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start + 120)
+
+    assert round(device.entities["energy_total"].values["value"], 6) ==         round(1000 * 120 / 3_600_000, 6)
+    assert round(device.entities["energy_today"].values["value"], 6) ==         round(1000 * 120 / 3_600_000, 6)
+    assert round(device.entities["energy_hour"].values["value"], 6) ==         round(1000 * 120 / 3_600_000, 6)
