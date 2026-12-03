@@ -3,7 +3,12 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from device_simulator import HubSimulator, MSS310Simulator, MSS425Simulator
+from device_simulator import (
+    HubSimulator,
+    MSS305Simulator,
+    MSS310Simulator,
+    MSS425Simulator,
+)
 from helpers import start_adapter_with_bus, wait_for
 from mqtt_bus import InMemoryMqttBus
 
@@ -52,6 +57,25 @@ async def test_mss310_over_the_bus(hass):
         assert await wait_for(
             lambda: adapter.schedulers["u1"].errors == 1
             and runtime.entities["switch"].values)
+    finally:
+        await adapter.async_stop()
+
+
+async def test_mss305_over_the_bus(hass):
+    bus = InMemoryMqttBus()
+    simulator = bus.add(MSS305Simulator())
+    adapter = await start_adapter_with_bus(hass, bus, ["mss305"], ["u1"])
+    runtime = adapter.runtimes["u1"]
+    try:
+        simulator.emit(TOGGLE, {"channel": 0, "togglex": [
+            {"channel": 0, "onoff": 1}]})
+        assert await wait_for(lambda: runtime.entities["switch"].values)
+        assert await wait_for(lambda: runtime.entities["power"].values)
+        assert set(runtime.entities) >= {
+            "switch", "power", "voltage", "current",
+            "energy_total", "energy_today", "energy_hour",
+        }
+        assert runtime.entities["power"].values["value"] == 0.01
     finally:
         await adapter.async_stop()
 

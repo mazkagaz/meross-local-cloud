@@ -1,7 +1,7 @@
 schema_version: 3
 profile:
   id: meross.mss310
-  version: "2026.11.1"
+  version: "2026.12.0"
   requires_engine: ">=1.1"
   description: "Prise connectée avec mesure de consommation."
 match:
@@ -105,3 +105,9 @@ entities:
       namespace: Appliance.Control.Electricity
       channel: $channel
       fields: { value: { path: electricity.consumption, scale: 0.001 } }
+
+energy:
+  source: power
+  total: { key: energy_total, name: "Energy total" }
+  today: { key: energy_today, name: "Energy today" }
+  hour: { key: energy_hour, name: "Energy hour" }
