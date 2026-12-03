@@ -57,6 +57,9 @@ du broker et les descriptors MQTT.
 - Un `DeviceRuntime` par appareil, un `DeviceScheduler` par appareil.
 - Le scheduler regroupe les GET dans `Appliance.Control.Multiple`, applique un
   rate-limit et un backoff en échec.
+- Les namespaces `sensor_fast` sont interrogés à leur période de contenu même
+  quand ils déclarent `PUSH` ; `control`, `state` et `constant` restent
+  one-shot, et une reconnexion réarme le plan.
 - Les pushes sont routés vers le runtime ; un ACK sollicité n’est jamais
   dispatché deux fois.
 - Les commandes passent par le transport puis rafraîchissent le namespace.

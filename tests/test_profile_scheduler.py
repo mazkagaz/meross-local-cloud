@@ -100,6 +100,53 @@ async def test_sensor_fast_namespace_is_polled_even_with_push():
         await scheduler.async_stop()
 
 
+async def test_mixed_content_polls_only_sensor_after_initial_batch():
+    profile = compiled_profile({
+        "Appliance.Test.Control": {
+            "methods": ["GET", "GETACK", "PUSH"], "content": "control"},
+        "Appliance.Test.Sensor": {
+            "methods": ["GETACK", "PUSH"], "content": "sensor_fast"},
+    })
+    sensor = profile.namespaces["Appliance.Test.Sensor"]
+    profile = replace(profile, namespaces={
+        **profile.namespaces,
+        "Appliance.Test.Sensor": replace(
+            sensor, polling=replace(sensor.polling, period_s=0.02)),
+    })
+    sender = FakeSender()
+    scheduler = DeviceScheduler(
+        "u1", profile, DeviceRuntime("u1", profile), sender, rate_limit=0)
+
+    scheduler.start()
+    try:
+        assert await wait_for(lambda: scheduler.polls >= 2)
+        assert await wait_for(lambda: scheduler.polls >= 3)
+        assert {entry[0] for entry in sender.multiples[0][1]} == {
+            "Appliance.Test.Control", "Appliance.Test.Sensor"}
+        assert [request[1] for request in sender.requests] == [
+            "Appliance.Test.Sensor"]
+    finally:
+        await scheduler.async_stop()
+
+
+async def test_refresh_rearms_one_shot_namespaces():
+    profile = compiled_profile({
+        "Appliance.Test.Control": {
+            "methods": ["GET", "GETACK", "PUSH"], "content": "control"},
+    })
+    sender = FakeSender()
+    scheduler = DeviceScheduler(
+        "u1", profile, DeviceRuntime("u1", profile), sender, rate_limit=0)
+
+    scheduler.start()
+    try:
+        assert await wait_for(lambda: len(sender.requests) == 1)
+        scheduler.request_refresh()
+        assert await wait_for(lambda: len(sender.requests) == 2)
+    finally:
+        await scheduler.async_stop()
+
+
 async def test_periodic_namespaces_are_batched():
     profile = compiled_profile({
         "Appliance.Test.One": {

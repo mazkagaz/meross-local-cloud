@@ -127,6 +127,23 @@ async def test_f4_initial_sensor_poll_and_push_suppression(hass):
         await adapter.async_stop()
 
 
+async def test_f4b_sensor_fast_namespace_is_polled_again(hass):
+    adapter, transport = await start_adapter(hass)
+    scheduler = adapter.schedulers["u1"]
+    scheduler._rate_limit = 0
+    scheduler._plan[ELECTRICITY].period_s = 0.02
+    try:
+        assert await wait_for(
+            lambda: any(request[1] == ELECTRICITY
+                        for request in transport.requests))
+        scheduler.request_refresh(ELECTRICITY)
+        assert await wait_for(
+            lambda: len([request for request in transport.requests
+                         if request[1] == ELECTRICITY]) >= 2)
+    finally:
+        await adapter.async_stop()
+
+
 async def test_f5_set_updates_state(hass):
     adapter, transport = await start_adapter(hass)
     try:

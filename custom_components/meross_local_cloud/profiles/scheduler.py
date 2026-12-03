@@ -3,7 +3,9 @@
 One task and one loop per device drive every namespace declared by the
 compiled profile: pending namespaces are batched in a single
 ``Appliance.Control.Multiple`` request, responses feed the device runtime and
-namespaces declaring PUSH are polled once then left to their pushes.
+namespaces whose policy is push-driven are polled once then left to their
+pushes. Periodic namespaces, including sensor_fast despite PUSH, keep their
+content-derived period; a refresh re-arms one-shot namespaces after reconnect.
 """
 from __future__ import annotations
 
