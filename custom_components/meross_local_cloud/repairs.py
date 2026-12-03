@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 
 from .common import (
-    DOMAIN, MISSING_TRACKER, device_internal_id,
+    BROKER_ADAPTER, DOMAIN, MISSING_TRACKER, device_internal_id,
 )
 from .missing_devices import issue_id
 
@@ -80,6 +80,9 @@ async def async_remove_device(hass: HomeAssistant, device_uuid: str) -> None:
             entities.async_remove(entity.entity_id)
         registry.async_remove_device(device.id)
 
+    adapter = domain_data.get(BROKER_ADAPTER)
+    if adapter is not None:
+        await adapter.async_forget_device(device_uuid)
     tracker = domain_data.get(MISSING_TRACKER)
     if tracker is not None:
         await tracker.async_forget(device_uuid)

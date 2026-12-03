@@ -693,6 +693,24 @@ class BrokerProfileAdapter:
             _LOGGER.debug("Payload dispatch failed for %s: %s",
                           device_uuid, err)
 
+    async def async_forget_device(self, device_uuid: str) -> None:
+        """Drop all in-memory state for a device removed from Home Assistant."""
+        scheduler = self.schedulers.pop(device_uuid, None)
+        if scheduler is not None:
+            await scheduler.async_stop()
+        self.clock_tracker.forget(device_uuid)
+        self.runtimes.pop(device_uuid, None)
+        self.descriptors.pop(device_uuid, None)
+        self.device_online.pop(device_uuid, None)
+        self._unmatched.pop(device_uuid, None)
+        ir.async_delete_issue(
+            self._hass, DOMAIN, unsupported_device_issue(device_uuid))
+        tracker = (self._hass.data.get(DOMAIN) or {}).get(MISSING_TRACKER)
+        if tracker is not None:
+            await tracker.async_forget(device_uuid)
+        self._schedule_state_save()
+        self._notify_changed()
+
     async def _async_remove_unbound(self, device_uuid: str) -> None:
         """Remove a device and its subdevices after an Unbind push."""
         _LOGGER.warning("Device %s was unbound; removing it", device_uuid)
@@ -727,22 +745,7 @@ class BrokerProfileAdapter:
                 entity_registry.async_remove(entity.entity_id)
             registry.async_remove_device(device.id)
 
-        scheduler = self.schedulers.pop(device_uuid, None)
-        if scheduler is not None:
-            await scheduler.async_stop()
-        self.clock_tracker.forget(device_uuid)
-        self.runtimes.pop(device_uuid, None)
-        self.descriptors.pop(device_uuid, None)
-        self._schedule_state_save()
-        self.device_online.pop(device_uuid, None)
-        self._unmatched.pop(device_uuid, None)
-        ir.async_delete_issue(
-            self._hass, DOMAIN, unsupported_device_issue(device_uuid))
-
-        tracker = (self._hass.data.get(DOMAIN) or {}).get(MISSING_TRACKER)
-        if tracker is not None:
-            await tracker.async_forget(device_uuid)
-        self._notify_changed()
+        await self.async_forget_device(device_uuid)
 
     def _apply_online(self, device_uuid: str, namespace: str,
                       payload: Any) -> None:

@@ -127,6 +127,22 @@ def energy_profile():
     ))
 
 
+def test_energy_state_survives_a_profile_version_change():
+    source = DeviceRuntime("u1", energy_profile())
+    start = 1_700_000_000
+    source.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start)
+    source.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start + 3600)
+    data = snapshot_runtimes({"u1": source})
+    data["devices"]["u1"]["profile_version"] = "2"
+
+    target = DeviceRuntime("u1", energy_profile())
+    restore_runtimes(data, {"u1": target})
+
+    assert target.energy_state.total_kwh == 1
+
+
 def test_energy_state_survives_snapshot_and_restore():
     source = DeviceRuntime("u1", energy_profile())
     start = 1_700_000_000

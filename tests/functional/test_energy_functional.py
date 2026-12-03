@@ -33,3 +33,16 @@ async def test_energy_profile_accumulates_over_the_bus(hass):
         assert runtime.entities["energy_hour"].values["value"] >= 0.5
     finally:
         await adapter.async_stop()
+
+
+async def test_energy_runtime_is_purged_on_device_forget(hass):
+    bus = InMemoryMqttBus()
+    bus.add(MSS310Simulator())
+    adapter = await start_adapter_with_bus(hass, bus, ["energy"], ["u1"])
+    try:
+        assert "u1" in adapter.runtimes
+        await adapter.async_forget_device("u1")
+        assert "u1" not in adapter.runtimes
+        assert "u1" not in adapter.schedulers
+    finally:
+        await adapter.async_stop()

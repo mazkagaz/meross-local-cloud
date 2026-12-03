@@ -109,6 +109,24 @@ def test_availability_requires_a_connected_adapter():
     assert instance.device_available("unknown") is True
 
 
+async def test_forget_device_purges_runtime_and_clock_state(hass):
+    instance = adapter()
+    instance._hass = hass
+    instance.schedulers = {}
+    instance.runtimes = {"u1": SimpleNamespace(energy_state=object())}
+    instance.descriptors = {"u1": {}}
+    instance.device_online = {"u1": True}
+    instance.clock_tracker.observe(
+        "u1", {"timestamp": 1_700_000_000}, 1_700_000_000)
+
+    await instance.async_forget_device("u1")
+
+    assert instance.runtimes == {}
+    assert instance.descriptors == {}
+    assert instance.device_online == {}
+    assert instance.clock_diagnostics("u1") is None
+
+
 async def test_unbind_removes_device_subdevice_and_entities(hass):
     from homeassistant.helpers import device_registry as dr
     from homeassistant.helpers import entity_registry as er

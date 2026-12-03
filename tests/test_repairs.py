@@ -8,7 +8,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.meross_local_cloud import repairs
-from custom_components.meross_local_cloud.common import DOMAIN
+from custom_components.meross_local_cloud.common import BROKER_ADAPTER, DOMAIN
 from custom_components.meross_local_cloud.missing_devices import issue_id
 
 
@@ -34,6 +34,8 @@ async def test_confirm_removes_device_and_issue(hass):
 
     hass.data[repairs_component.DOMAIN]["platforms"] = Platforms({DOMAIN: repairs})
 
+    adapter = AsyncMock()
+    hass.data[DOMAIN] = {BROKER_ADAPTER: adapter}
     registry = dr.async_get(hass)
     registry.async_get_or_create(
         config_entry_id=entry.entry_id,
@@ -63,6 +65,7 @@ async def test_confirm_removes_device_and_issue(hass):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert _device_for(registry, (DOMAIN, "#BASE:u1")) is None
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id("u1")) is None
+    adapter.async_forget_device.assert_awaited_once_with("u1")
 
 
 CA_CHANGE = {
