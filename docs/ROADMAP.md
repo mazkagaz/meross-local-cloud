@@ -41,7 +41,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | T-C3 | P1 | planned | Review the entity-platform coverage exclusions | `.coveragerc` omits cover/light/switch/sensor/etc. |
 | T-C4 | P1 | done | Add MSS305 tests when support lands | MSS305 profile, fixture, functional and parity tests added; hardware validation remains PT-I4 |
 | T-C5 | P1 | in-progress | Validate MSS310 on real hardware | Profile/energy tests added; hardware validation remains PT-I4 |
-| T-C6 | P1 | planned | Run tests after merge on `main`, or add a merge queue | Tests currently run on PRs only |
+| T-C6 | P1 | done | Run tests after merge on `main`, or add a merge queue | Covered by PR checks plus `main` protection (`strict`, admins enforced, no force push); the tested PR merge tree is the landed tree |
 
 ## Profile telemetry and MSS3xx
 
