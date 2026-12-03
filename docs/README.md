@@ -35,7 +35,7 @@
 - [Stratégie de test](testing/STRATEGY.md)
 - [Test E2E Docker (HA Container + broker autonome)](testing/DOCKER-E2E.md)
 - [Matrice de traçabilité](testing/TRACEABILITY.md)
-- [Validation de la bêta 3.0](testing/D5-VALIDATION.md)
+- [Validation D5 — 4.0.9](testing/D5-VALIDATION.md)
 
 ### Exploitation
 

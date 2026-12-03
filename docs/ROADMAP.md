@@ -24,7 +24,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 |---|---|---|---|
 | D0–D4 — Profile backend | done | Broker profiles, device layer, scheduler, entities, config flow | Shipped in 4.x |
 | D5 — Mandatory profile backend | done | Remove `meross_iot`, profile-only runtime, golden parity | Shipped in 4.0.9 |
-| D5 hardware validation | in-progress | MRS100 reference, MSS110 validated, other families need testers | `docs/testing/D5-VALIDATION.md` is the checklist |
+| D5 hardware validation | in-progress | MRS100 reference, MSS110 and MSL610 validated, other families need testers | `docs/testing/D5-VALIDATION.md` is the checklist |
 | HA 2026.11 validation | planned | Validate against the current Home Assistant release/harness | Not yet marked supported in README |
 | MSS305 support | planned | Add profile/entities after the broker warm-up capture is validated | Depends on broker capture |
 | MSS310 measurements | in-progress | Confirm power/voltage/current and energy behaviour with testers | Issue #45 |
@@ -36,7 +36,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | ID | Priority | Status | Scope | Validation / notes |
 |---|---|---|---|---|
 | T-C1 | P0 | done | Strengthen the feature-test gate | Module-to-test table enforced for integration code; path-only test-file check removed |
-| T-C2 | P0 | planned | Refresh `D5-VALIDATION.md` and the hardware validation matrix | Checklist still at 3.1.4; only MSS110 checked |
+| T-C2 | P0 | done | Refresh `D5-VALIDATION.md` and the hardware validation matrix | Checklist refreshed for 4.0.9 / broker 1.8.1; MSS110 and MSL610 are validated |
 | T-C3 | P1 | planned | Review the entity-platform coverage exclusions | `.coveragerc` omits cover/light/switch/sensor/etc. |
 | T-C4 | P1 | planned | Add MSS305 tests when support lands | Issue #52 |
 | T-C5 | P1 | planned | Validate MSS310 on real hardware | Issue #45 |
