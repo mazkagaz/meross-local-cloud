@@ -9,6 +9,8 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from .models import (
     CommandSpec,
     CompiledProfile,
+    EnergyMeter,
+    EnergySpec,
     EntitySpec,
     FieldSpec,
     NamespaceSpec,
@@ -93,6 +95,7 @@ def compile_profile(profile: ProfileMeta) -> CompiledProfile:
         default_device="hub",
         allow_subdevice=False,
     )
+    _compile_energy(profile.id, data, compiled)
     compiled.subdevices = _compile_subdevices(profile.id, data, compiled)
     return compiled
 
@@ -452,6 +455,71 @@ def _compile_entity(context_id: str, raw: Dict[str, Any],
         quirks=quirks,
         capabilities=capabilities,
         legacy_classifiers=tuple(legacy_classifiers),
+    )
+
+
+def _compile_energy(profile_id: str, data: Dict[str, Any],
+                    compiled: CompiledProfile) -> None:
+    """Compile the optional derived-energy block into output sensors."""
+    raw = data.get("energy")
+    if raw is None:
+        return
+    prefix = f"{profile_id}: energy"
+    if not isinstance(raw, dict):
+        compiled.errors.append(f"{prefix}: must be an object")
+        return
+    source = raw.get("source")
+    if not isinstance(source, str) or source not in compiled.entities:
+        compiled.errors.append(
+            f"{prefix}: source must name a declared entity")
+        return
+    source_spec = compiled.entities[source]
+    if source_spec.platform != "sensor":
+        compiled.errors.append(f"{prefix}: source must be a sensor")
+        return
+    if source_spec.channel_template:
+        compiled.errors.append(
+            f"{prefix}: channel-template sources are not supported yet")
+        return
+
+    meters = {}
+    for kind, default_name in (
+            ("total", "Energy total"),
+            ("today", "Energy today"),
+            ("hour", "Energy hour")):
+        raw_meter = raw.get(kind)
+        if not isinstance(raw_meter, dict):
+            compiled.errors.append(f"{prefix}: {kind} must be an object")
+            return
+        key = raw_meter.get("key", f"energy_{kind}")
+        if not isinstance(key, str) or not _KEY_RE.fullmatch(key):
+            compiled.errors.append(f"{prefix}: {kind} has an invalid key")
+            return
+        if key in compiled.entities:
+            compiled.errors.append(
+                f"{prefix}: output key {key!r} is already used")
+            return
+        name = raw_meter.get("name")
+        if name is not None and not isinstance(name, str):
+            compiled.errors.append(f"{prefix}: {kind} name must be a string")
+            return
+        meters[kind] = EnergyMeter(key=key, name=name or default_name)
+        compiled.entities[key] = EntitySpec(
+            uid=f"{profile_id}:energy:{key}",
+            key=key,
+            platform="sensor",
+            channel=source_spec.channel,
+            name=name or default_name,
+            device_class="energy",
+            unit="kWh",
+            legacy_classifiers=(key,),
+        )
+
+    compiled.energy = EnergySpec(
+        source=source,
+        total=meters["total"],
+        today=meters["today"],
+        hour=meters["hour"],
     )
 
 

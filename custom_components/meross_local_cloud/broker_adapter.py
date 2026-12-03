@@ -21,7 +21,7 @@ from .broker_profiles import (
     verify_catalog,
 )
 from .broker_transport import BrokerMqttTransport
-from .clock_diagnostics import ClockTracker
+from .clock_diagnostics import ClockTracker, parse_header_timestamp
 from .runtime_store import (
     SAVE_DELAY,
     RuntimeStateStore,
@@ -685,8 +685,10 @@ class BrokerProfileAdapter:
         if runtime is None:
             return
         try:
-            runtime.dispatch(message.namespace, message.method,
-                             message.payload)
+            runtime.dispatch(
+                message.namespace, message.method, message.payload,
+                sample_time=parse_header_timestamp(
+                    getattr(message, "header", None)))
         except Exception as err:  # noqa: BLE001 - dispatch is best effort
             _LOGGER.debug("Payload dispatch failed for %s: %s",
                           device_uuid, err)

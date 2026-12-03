@@ -53,11 +53,12 @@ class InMemoryMqttBus:
         return await self.devices[device_uuid].async_request_multiple(
             device_uuid, requests)
 
-    def publish(self, device_uuid, namespace, payload, method="PUSH"):
+    def publish(self, device_uuid, namespace, payload, method="PUSH",
+                header=None):
         if device_uuid in self.offline:
             return
         listener = self.message_listener
         if listener is not None:
             listener(SimpleNamespace(
                 uuid=device_uuid, namespace=namespace, method=method,
-                payload=payload))
+                payload=payload, header=header))

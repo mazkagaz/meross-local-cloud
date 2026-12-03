@@ -140,7 +140,8 @@
       {
         "source": "custom_components/meross_local_cloud/profiles/models.py",
         "tests": [
-          "tests/test_profile_parity.py"
+          "tests/test_profile_parity.py",
+          "tests/test_profile_runtime.py"
         ]
       }
     ]

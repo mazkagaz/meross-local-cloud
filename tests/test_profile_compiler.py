@@ -1177,3 +1177,63 @@ def test_invalid_on_values_are_refused(on_values):
 
     assert compiled.entities == {}
     assert any("invalid on_values" in error for error in compiled.errors)
+
+
+def test_energy_block_creates_total_day_hour_sensors():
+    data = doc(
+        entities=[{
+            "key": "power",
+            "platform": "sensor",
+            "channel": 0,
+            "unit": "W",
+            "state": {
+                "namespace": "Appliance.Control.Electricity",
+                "fields": {"value": "power"},
+            },
+        }],
+        payloads={
+            "Appliance.Control.Electricity": {
+                "methods": ["GETACK", "PUSH"],
+                "content": "sensor_fast",
+                "fields": {},
+            },
+        },
+    )
+    data["energy"] = {
+        "source": "power",
+        "total": {"key": "energy_total", "name": "Total"},
+        "today": {"key": "energy_today", "name": "Today"},
+        "hour": {"key": "energy_hour", "name": "Hour"},
+    }
+
+    compiled = compile_profile(meta(data))
+
+    assert compiled.errors == []
+    assert compiled.energy is not None
+    assert compiled.energy.source == "power"
+    assert {
+        compiled.entities[key].device_class for key in (
+            "energy_total", "energy_today", "energy_hour")
+    } == {"energy"}
+    assert {
+        compiled.entities[key].unit for key in (
+            "energy_total", "energy_today", "energy_hour")
+    } == {"kWh"}
+
+
+def test_energy_source_must_be_a_declared_sensor():
+    data = doc(entities=[entity()], payloads={
+        "Appliance.Control.ToggleX": {
+            "methods": ["GETACK", "PUSH"], "content": "control", "fields": {}},
+    })
+    data["energy"] = {
+        "source": "missing",
+        "total": {"key": "energy_total"},
+        "today": {"key": "energy_today"},
+        "hour": {"key": "energy_hour"},
+    }
+
+    compiled = compile_profile(meta(data))
+
+    assert compiled.energy is None
+    assert any("source" in error for error in compiled.errors)

@@ -93,3 +93,51 @@ def test_movement_fields_are_persisted_and_restored():
     assert restore_runtimes(data, {"u1": target}) == 1
     assert target.entities["light"].values == {
         "onoff": 1, "brightness": 20, "color_temp": 50}
+
+
+def energy_profile():
+    return compile_profile(ProfileMeta(
+        id="test.energy", version="1", source="test", digest=None,
+        requires_engine=None,
+        data={
+            "schema_version": 3,
+            "profile": {"id": "test.energy", "version": "1"},
+            "match": {"type": ["mss310"]},
+            "payloads": {
+                "Appliance.Control.Electricity": {
+                    "methods": ["GETACK", "PUSH"],
+                    "content": "sensor_fast",
+                    "fields": {},
+                },
+            },
+            "entities": [{
+                "key": "power", "platform": "sensor", "channel": 0,
+                "state": {
+                    "namespace": "Appliance.Control.Electricity",
+                    "fields": {"value": "power"},
+                },
+            }],
+            "energy": {
+                "source": "power",
+                "total": {"key": "energy_total"},
+                "today": {"key": "energy_today"},
+                "hour": {"key": "energy_hour"},
+            },
+        },
+    ))
+
+
+def test_energy_state_survives_snapshot_and_restore():
+    source = DeviceRuntime("u1", energy_profile())
+    start = 1_700_000_000
+    source.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start)
+    source.dispatch("Appliance.Control.Electricity", "PUSH",
+                    {"power": 1000}, sample_time=start + 3600)
+
+    data = snapshot_runtimes({"u1": source})
+    target = DeviceRuntime("u1", energy_profile())
+    restore_runtimes(data, {"u1": target})
+
+    assert target.energy_state.total_kwh == 1
+    assert target.entities["energy_total"].values["value"] == 1

@@ -17,6 +17,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
+from ..clock_diagnostics import parse_header_timestamp
 from .models import CompiledProfile
 from .runtime import DeviceRuntime
 
@@ -204,13 +205,23 @@ class DeviceScheduler:
             payload = message.payload
         except Exception:  # noqa: BLE001 - malformed reply ignored
             return
-        self.runtime.dispatch(namespace, method, payload)
+        try:
+            header = message.header
+        except Exception:  # noqa: BLE001 - timestamp is optional
+            header = None
+        self.runtime.dispatch(
+            namespace, method, payload,
+            sample_time=parse_header_timestamp(header))
 
     def _dispatch_multiple(self, response: Any) -> None:
         try:
             payload = response.payload
         except Exception:  # noqa: BLE001 - malformed reply ignored
             return
+        try:
+            header = response.header
+        except Exception:  # noqa: BLE001 - timestamp is optional
+            header = None
         if not isinstance(payload, dict):
             return
         entries = payload.get(KEY_MULTIPLE)
@@ -226,4 +237,5 @@ class DeviceScheduler:
             method = header.get(KEY_METHOD)
             if isinstance(namespace, str):
                 self.runtime.dispatch(
-                    namespace, method, entry.get(KEY_PAYLOAD))
+                    namespace, method, entry.get(KEY_PAYLOAD),
+                    sample_time=parse_header_timestamp(header))

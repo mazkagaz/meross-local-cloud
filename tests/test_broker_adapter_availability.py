@@ -30,6 +30,21 @@ def adapter(state="connected"):
     return instance
 
 
+def test_dispatch_passes_the_device_sample_time_to_runtime():
+    instance = adapter()
+    calls = []
+    instance.runtimes = {"u1": SimpleNamespace(
+        dispatch=lambda *args, **kwargs: calls.append((args, kwargs)))}
+    message = SimpleNamespace(
+        uuid="u1", namespace="Appliance.Control.Electricity",
+        method="PUSH", payload={"power": 1000},
+        header={"timestamp": 1_700_000_000, "timestampMs": 250})
+
+    instance._dispatch_message(message)
+
+    assert calls[0][1]["sample_time"] == 1_700_000_000.25
+
+
 def test_clock_diagnostics_are_observed_without_active_sync():
     instance = adapter()
 

@@ -1,0 +1,32 @@
+schema_version: 3
+profile:
+  id: test.energy
+  version: "2026.12.0"
+  requires_engine: ">=2.6"
+  description: "Derived energy test profile."
+match:
+  type: [mss310]
+payloads:
+  Appliance.Control.Electricity:
+    methods: [GETACK, PUSH]
+    content: sensor_fast
+    fields:
+      electricity:
+        type: object
+        fields:
+          power: { type: number, unit: W }
+entities:
+  - key: power
+    platform: sensor
+    channel: 0
+    name: "Power"
+    unit: W
+    device_class: power
+    state:
+      namespace: Appliance.Control.Electricity
+      fields: { value: electricity.power }
+energy:
+  source: power
+  total: { key: energy_total, name: "Energy total" }
+  today: { key: energy_today, name: "Energy today" }
+  hour: { key: energy_hour, name: "Energy hour" }

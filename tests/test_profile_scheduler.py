@@ -169,6 +169,35 @@ async def test_periodic_namespaces_are_batched():
         await scheduler.async_stop()
 
 
+async def test_scheduler_passes_the_device_timestamp_to_runtime():
+    namespace = "Appliance.Test.Energy"
+    profile = compiled_profile({
+        namespace: {"methods": ["GET", "GETACK"],
+                    "polling": {"period_s": 3600}},
+    })
+    calls = []
+    runtime = SimpleNamespace(
+        dispatch=lambda *args, **kwargs: calls.append((args, kwargs)))
+    sender = FakeSender()
+    scheduler = DeviceScheduler(
+        "u1", profile, runtime, sender, rate_limit=0)
+
+    class HeaderSender(FakeSender):
+        async def async_request(self, uuid, namespace, method, payload):
+            response = await super().async_request(
+                uuid, namespace, method, payload)
+            response.header = {"timestamp": 1_700_000_000}
+            return response
+
+    scheduler._sender = HeaderSender()
+    scheduler.start()
+    try:
+        assert await wait_for(lambda: calls)
+        assert calls[0][1]["sample_time"] == 1_700_000_000
+    finally:
+        await scheduler.async_stop()
+
+
 async def test_single_namespace_uses_an_individual_request():
     namespace = "Appliance.Test"
     profile = compiled_profile({

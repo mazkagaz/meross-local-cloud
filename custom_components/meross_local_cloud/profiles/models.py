@@ -1,8 +1,13 @@
 """Runtime models for compiled device profiles."""
 from __future__ import annotations
 
+import math
+import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional, Tuple
+
+
+MAX_ENERGY_GAP_S = 3600.0
 
 
 @dataclass(frozen=True)
@@ -113,6 +118,125 @@ class EntitySpec:
 
 
 @dataclass(frozen=True)
+class EnergyMeter:
+    """One derived energy output declared by a profile."""
+
+    key: str
+    name: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class EnergySpec:
+    """Generic energy accumulator configuration."""
+
+    source: str
+    total: EnergyMeter
+    today: EnergyMeter
+    hour: EnergyMeter
+
+
+@dataclass
+class EnergyState:
+    """Persistent trapezoidal accumulator state for one device."""
+
+    total_kwh: float = 0.0
+    day_key: str = ""
+    day_kwh: float = 0.0
+    hour_key: str = ""
+    hour_kwh: float = 0.0
+    last_sample_at: Optional[float] = None
+    last_power_w: Optional[float] = None
+
+    def observe(self, power_w: Any, sample_at: Any) -> bool:
+        if (isinstance(power_w, bool)
+                or not isinstance(power_w, (int, float))
+                or not math.isfinite(float(power_w))):
+            return False
+        try:
+            timestamp = float(sample_at)
+        except (OverflowError, TypeError, ValueError):
+            return False
+        if not math.isfinite(timestamp):
+            return False
+        power = max(0.0, float(power_w))
+        local = time.localtime(timestamp)
+        day_key = time.strftime("%Y-%m-%d", local)
+        hour_key = time.strftime("%Y-%m-%dT%H", local)
+
+        if self.last_sample_at is None:
+            self._reset_buckets(day_key, hour_key)
+            self.last_sample_at = timestamp
+            self.last_power_w = power
+            return True
+
+        elapsed = timestamp - self.last_sample_at
+        if 0 < elapsed <= MAX_ENERGY_GAP_S:
+            added = ((self.last_power_w or 0.0) + power) * 0.5
+            added = added * elapsed / 3_600_000.0
+            self._reset_buckets(day_key, hour_key)
+            self.total_kwh += added
+            self.day_kwh += added
+            self.hour_kwh += added
+        self.last_sample_at = timestamp
+        self.last_power_w = power
+        return True
+
+    def _reset_buckets(self, day_key: str, hour_key: str) -> None:
+        if day_key != self.day_key:
+            self.day_key = day_key
+            self.day_kwh = 0.0
+        if hour_key != self.hour_key:
+            self.hour_key = hour_key
+            self.hour_kwh = 0.0
+
+    def values(self) -> Dict[str, float]:
+        return {
+            "total": max(0.0, self.total_kwh),
+            "today": max(0.0, self.day_kwh),
+            "hour": max(0.0, self.hour_kwh),
+        }
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "total_kwh": self.total_kwh,
+            "day_key": self.day_key,
+            "day_kwh": self.day_kwh,
+            "hour_key": self.hour_key,
+            "hour_kwh": self.hour_kwh,
+            "last_sample_at": self.last_sample_at,
+            "last_power_w": self.last_power_w,
+        }
+
+    @classmethod
+    def from_dict(cls, data: Any) -> "EnergyState":
+        if not isinstance(data, dict):
+            return cls()
+        state = cls()
+        total = data.get("total_kwh")
+        if isinstance(total, (int, float)) and not isinstance(total, bool):
+            state.total_kwh = max(0.0, float(total))
+        day = data.get("day_kwh")
+        if isinstance(day, (int, float)) and not isinstance(day, bool):
+            state.day_kwh = max(0.0, float(day))
+        hour = data.get("hour_kwh")
+        if isinstance(hour, (int, float)) and not isinstance(hour, bool):
+            state.hour_kwh = max(0.0, float(hour))
+        day_key = data.get("day_key")
+        if isinstance(day_key, str):
+            state.day_key = day_key
+        hour_key = data.get("hour_key")
+        if isinstance(hour_key, str):
+            state.hour_key = hour_key
+        last = data.get("last_sample_at")
+        if isinstance(last, (int, float)) and not isinstance(last, bool):
+            state.last_sample_at = float(last)
+        power = data.get("last_power_w")
+        if isinstance(power, (int, float)) and not isinstance(power, bool):
+            state.last_power_w = float(power)
+        return state
+
+
+@dataclass(frozen=True)
 class SubDeviceTemplate:
     """A compiled hub subdevice template."""
 
@@ -134,5 +258,6 @@ class CompiledProfile:
     namespaces: Dict[str, NamespaceSpec] = field(default_factory=dict)
     entities: Dict[str, EntitySpec] = field(default_factory=dict)
     subdevices: Tuple[SubDeviceTemplate, ...] = ()
+    energy: Optional[EnergySpec] = None
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)

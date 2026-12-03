@@ -9,10 +9,17 @@ from __future__ import annotations
 import contextlib
 import json
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
-from .models import CompiledProfile, EntitySpec, StateSpec, SubDeviceTemplate
+from .models import (
+    CompiledProfile,
+    EnergyState,
+    EntitySpec,
+    StateSpec,
+    SubDeviceTemplate,
+)
 from .paths import MISSING, get_path
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,6 +54,8 @@ class DeviceRuntime:
     ignored: int = 0
     errors: List[str] = field(default_factory=list)
     listeners: List[Callable[[], None]] = field(default_factory=list)
+    energy_state: EnergyState = field(default_factory=EnergyState)
+    last_touched: set = field(default_factory=set)
 
     def __post_init__(self) -> None:
         for entity in self.profile.entities.values():
@@ -59,9 +68,11 @@ class DeviceRuntime:
             runtime.entities[entity.key] = EntityState()
         self.subdevices[subdevice_id] = runtime
 
-    def dispatch(self, namespace: Any, method: Any, payload: Any) -> int:
+    def dispatch(self, namespace: Any, method: Any, payload: Any,
+                 sample_time: Optional[float] = None) -> int:
         """Apply one payload and return the number of updated properties."""
         self.messages += 1
+        self.last_touched = set()
         if not isinstance(namespace, str) or not namespace:
             return self._ignore("missing namespace")
         if method not in STATE_METHODS:
@@ -76,8 +87,27 @@ class DeviceRuntime:
         for entity in self.profile.entities.values():
             for state in (entity.state, entity.movement):
                 if state is not None and state.namespace == namespace:
-                    applied += self._apply(
+                    changed = self._apply(
                         self.entities[entity.key], entity, state, payload)
+                    if changed:
+                        self.last_touched.add(entity.key)
+                        applied += changed
+
+        energy = self.profile.energy
+        if energy is not None and energy.source in self.last_touched:
+            source = self.entities.get(energy.source)
+            power = source.values.get("value") if source is not None else None
+            if self.energy_state.observe(
+                    power, sample_time if sample_time is not None else time.time()):
+                values = self.energy_state.values()
+                for meter, value in zip(
+                        (energy.total, energy.today, energy.hour),
+                        (values["total"], values["today"], values["hour"])):
+                    target = self.entities.get(meter.key)
+                    if target is not None:
+                        target.values["value"] = value
+                        self.last_touched.add(meter.key)
+                applied += 3
 
         for runtime in self.subdevices.values():
             document = _subdevice_document(payload, runtime.subdevice_id)
