@@ -1,7 +1,7 @@
 # Meross Local Cloud — Roadmap
 
 **Last verified:** 2026-12-03
-**Current version:** 4.0.9
+**Current version:** 4.1.0
 
 ## Déjà livré
 
@@ -14,7 +14,7 @@ Cette section est une synthèse. L’historique exhaustif reste dans le changelo
 - support MRS100, dont rétroéclairage, cible et mouvement ;
 - support MSS110 validé sur firmware réel ;
 - compatibilité broker, pairer et HACS ;
-- releases jusqu’à **4.0.9**.
+- releases jusqu’à **4.1.0**.
 
 Voir [le changelog](../CHANGELOG.md) et les [releases](https://github.com/mazkagaz/meross-local-cloud/releases).
 

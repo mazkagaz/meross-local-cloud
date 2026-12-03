@@ -1,9 +1,12 @@
-# Validation D5 — Meross Local Cloud 4.0.9
+# Validation D5 — Meross Local Cloud 4.0.9 (historique)
 
 **Dernière mise à jour :** 2026-12-03
 
 Cette checklist valide le backend profils obligatoire (D5) sur une installation
 réelle, avec la version stable `4.0.9` et un broker `1.8.1` ou plus récent.
+
+> La 4.1.0 doit être revalidée avant d’être déclarée validée sur matériel.
+> MSS310 et MSS305 ne sont pas validés à ce jour.
 
 ## Prérequis
 

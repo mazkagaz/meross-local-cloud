@@ -41,10 +41,10 @@ supporté. MSS110 et MSL610 sont validés ; MSS310 et MSS305 sont en cours
 d'intégration. L'état détaillé et les liens vers les issues sont dans la
 [matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md).
 
-**Version stable 4.0.9**, compatible avec le broker **1.3.0 ou plus récent**
-(1.7.16 courant ; 1.4.6 pour les icônes MRS100, 1.4.8 pour Position et les
+**Version stable 4.1.0**, compatible avec le broker **1.3.0 ou plus récent**
+(1.9.0 recommandé ; 1.4.6 pour les icônes MRS100, 1.4.8 pour Position et les
 durées en champ de saisie, **1.7.0 pour ToggleX MSS110/MSS310**, **1.7.10 pour
-le rétroéclairage MRS100**) et le pairer **2.5.0**.
+le rétroéclairage MRS100**) et le pairer **2.5.1**.
 
 ## Les trois briques du montage
 
@@ -65,9 +65,9 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 
 | Brique | Version actuelle | Remarques |
 |---|---|---|
-| Meross Local Cloud | 4.0.9 | cette intégration, moteur profils 2.6 |
-| Meross Local Broker | 1.7.16 | minimum 1.3.0 ; catalogue complet ; 1.3.1 volet ; 1.4.6 icônes MRS100 ; 1.4.8 Position ; **1.5.0 pour HA Container** ; **1.6.2 pour MSL610**, **1.6.3 pour la synchro Clock**, **1.7.0 pour ToggleX MSS110/MSS310**, **1.7.10 pour le rétroéclairage MRS100** |
-| Meross Local Pairer | 2.5.0 | HTTPS 2004 uniquement |
+| Meross Local Cloud | 4.1.0 | cette intégration, moteur profils 2.7 |
+| Meross Local Broker | 1.9.0 | minimum 1.3.0 ; catalogue complet ; 1.3.1 volet ; 1.4.6 icônes MRS100 ; 1.4.8 Position ; **1.5.0 pour HA Container** ; **1.6.2 pour MSL610**, **1.6.3 pour la synchro Clock**, **1.7.0 pour ToggleX MSS110/MSS310**, **1.7.10 pour le rétroéclairage MRS100** |
+| Meross Local Pairer | 2.5.1 | HTTPS 2004 uniquement |
 | Home Assistant | 2025.6 | testé avec 2026.10 (harness courant ; 2026.11 en attente de support) |
 
 ## Canal de test (bêta)
