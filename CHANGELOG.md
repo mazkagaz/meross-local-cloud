@@ -96,7 +96,7 @@ Version stable. Aucun changement fonctionnel hors confidentialité.
   test de diagnostics vérifie que ces deux champs sont masqués.
 - README EN/FR : l’installation commence par la recherche dans HACS ; l’ajout
   en dépôt personnalisé reste documenté en repli.
-- Correction demandée par la revue du listing HACS (PR #14768).
+- Correction demandée par la revue du listing HACS (PR [#14768](https://github.com/hacs/default/pull/14768)).
 
 ## 4.0.2 — images de marque régénérées
 
@@ -106,7 +106,7 @@ Version stable. Aucun changement fonctionnel.
   1024×1024 : icônes 256×256 et 512×512, logos 256×256 et 512×512,
   variantes sombres identiques aux claires.
 - Les installations existantes utilisent ces images localement ; dans le
-  magasin HACS, l’icône réapparaît avec le listing par défaut (PR #14768).
+  magasin HACS, l’icône réapparaît avec le listing par défaut (PR [#14768](https://github.com/hacs/default/pull/14768)).
   Les navigateurs cachent les images de marque pendant 7 jours.
 
 ## 4.0.1 — validation HACS et Hassfest
@@ -848,17 +848,17 @@ Retour arrière : réinstaller la version stable 2.4.6 dans HACS.
 - Distribution via HACS custom repository.
 
 # 1.3.10beta1 (2025-09-29)
-- Update low-level dependency to 0.4.9.2, so to address #569
-- Attempt to address #479
+- Update low-level dependency to 0.4.9.2, so to address [#569](https://github.com/albertogeniola/meross-homeassistant/issues/569)
+- Attempt to address [#479](https://github.com/albertogeniola/meross-homeassistant/issues/479)
 
 # 1.3.9 (2025-08-22)
-- Address #563: let HA re-authenticate in case of expired token or password change
+- Address [#563](https://github.com/albertogeniola/meross-homeassistant/issues/563): let HA re-authenticate in case of expired token or password change
 
 # 1.3.8 (2025-08-22)
-- Address #552, #568 and similar.
+- Address [#552](https://github.com/albertogeniola/meross-homeassistant/issues/552), [#568](https://github.com/albertogeniola/meross-homeassistant/issues/568) and similar.
 
 # 1.3.7 (2025-06-18)
-- Merge #555 to fix config_entries.async_forward_entry_setup deprecation (thanks @Easen!)
+- Merge [#555](https://github.com/albertogeniola/meross-homeassistant/pull/555) to fix config_entries.async_forward_entry_setup deprecation (thanks @Easen!)
 
 # 1.3.6 (2025-03-17)
 - Updated meross_iot dependency to 0.4.9.0 which fixes issues with paho-mqtt
@@ -867,29 +867,29 @@ Retour arrière : réinstaller la version stable 2.4.6 dans HACS.
 # 1.3.5 & 1.3.4 - RETIRED
 
 # 1.3.2beta1 (2024-05-04)
-- Using MerossIot v0.4.7.2b3 which should add support for HomeKit Hubs (addressing #435 and possibly #400)
+- Using MerossIot v0.4.7.2b3 which should add support for HomeKit Hubs (addressing [#435](https://github.com/albertogeniola/meross-homeassistant/issues/435) and possibly [#400](https://github.com/albertogeniola/meross-homeassistant/issues/400))
 - Add support for BatteryLevel sensors for Meross SubDevices
-- Address #499
+- Address [#499](https://github.com/albertogeniola/meross-homeassistant/issues/499)
 
 # 1.3.1 (2024-04-28)
 - Fix light platform deprecations
 - Fix climate platform deprecations
-- Add OPENING and CLOSING transient states for garage openers (#493)
-- Change log verbosity from INFO to DEBUG (addresses #481)
+- Add OPENING and CLOSING transient states for garage openers ([#493](https://github.com/albertogeniola/meross-homeassistant/issues/493))
+- Change log verbosity from INFO to DEBUG (addresses [#481](https://github.com/albertogeniola/meross-homeassistant/issues/481))
 
 # 1.3.1beta1 (2024-04-25)
-- Implement MFA support (addressing #467)
-- Avoid storing username/password credentials (addressing #486)
+- Implement MFA support (addressing [#467](https://github.com/albertogeniola/meross-homeassistant/issues/467))
+- Avoid storing username/password credentials (addressing [#486](https://github.com/albertogeniola/meross-homeassistant/issues/486))
 
 <!--next-version-placeholder-->
 # 1.3.0 (2024-04-25)
 - Add support for Meross OilDiffuser
 - Refactor Meross Humidifier
 - Update low level library to version 0.4.7.0
-- Addressing #484 
+- Addressing [#484](https://github.com/albertogeniola/meross-homeassistant/issues/484)
 
 # 1.2.12 (2024-01-27)
-- Merge PR #449, fixing #448. Credits to @mguilherme
+- Merge PR [#449](https://github.com/albertogeniola/meross-homeassistant/pull/449), fixing [#448](https://github.com/albertogeniola/meross-homeassistant/issues/448). Credits to @mguilherme
 
 # 1.2.11 (2024-01-27)
 - Using the latest API Endpoints from Meross, version 0.4.6.0
@@ -898,19 +898,19 @@ Retour arrière : réinstaller la version stable 2.4.6 dans HACS.
 
 # 1.2.10 (2023-10-15)
 - Using the latest API Endpoints from Meross
-- Supporting energy sensor for plugs (#460, thanks to @benoitm974)
+- Supporting energy sensor for plugs ([#460](https://github.com/albertogeniola/meross-homeassistant/pull/460), thanks to @benoitm974)
 - Fixes component unloading issue (thanks to @TheHolyRoger)
 - Attention: this version is not compatible with local-only addon
 
 # 1.2.9b0 (2023-09-18)
 - Update low-level library to v0.4.6.0rc2 to support new API endpoints
-- Merged PR #447
+- Merged PR [#447](https://github.com/albertogeniola/meross-homeassistant/pull/447)
 
 # 1.2.8 (2022-01-05)
-- Update low-level library to v0.4.5.7, addressing issue #414
+- Update low-level library to v0.4.5.7, addressing issue [#414](https://github.com/albertogeniola/meross-homeassistant/issues/414)
 
 # 1.2.7 (2023-01-04)
-- Update low-level library to v0.4.5.4 to solve issue #412
+- Update low-level library to v0.4.5.4 to solve issue [#412](https://github.com/albertogeniola/meross-homeassistant/issues/412)
 
 # 1.2.6 (2022-07-27)
 - Add roller shutter (MSR100) support
@@ -944,7 +944,7 @@ Retour arrière : réinstaller la version stable 2.4.6 dans HACS.
 
 # 1.2.4 (2022-06-12)
 
-- Merges pull request #365 that fixes MSS3XX consumption readings
+- Merges pull request [#365](https://github.com/albertogeniola/meross-homeassistant/issues/365) that fixes MSS3XX consumption readings
 
 ## 1.2.4-rc1 (2022-06-06)
 
