@@ -1,6 +1,6 @@
 # Meross Local Cloud — Roadmap
 
-**Last verified:** 2026-12-01  
+**Last verified:** 2026-12-03
 **Current version:** 4.0.9
 
 ## Déjà livré
@@ -35,7 +35,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 
 | ID | Priority | Status | Scope | Validation / notes |
 |---|---|---|---|---|
-| T-C1 | P0 | planned | Strengthen the feature-test gate | Path-only gate; no coverage or module link |
+| T-C1 | P0 | done | Strengthen the feature-test gate | Module-to-test table enforced for integration code; path-only test-file check removed |
 | T-C2 | P0 | planned | Refresh `D5-VALIDATION.md` and the hardware validation matrix | Checklist still at 3.1.4; only MSS110 checked |
 | T-C3 | P1 | planned | Review the entity-platform coverage exclusions | `.coveragerc` omits cover/light/switch/sensor/etc. |
 | T-C4 | P1 | planned | Add MSS305 tests when support lands | Issue #52 |

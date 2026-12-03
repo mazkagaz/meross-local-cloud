@@ -2,21 +2,146 @@
   "rules": [
     {
       "name": "integration-code",
-      "include": ["custom_components/meross_local_cloud/*"],
+      "include": [
+        "custom_components/meross_local_cloud/*"
+      ],
       "exclude": [
         "custom_components/meross_local_cloud/vendor/*",
         "custom_components/meross_local_cloud/version.py",
         "custom_components/meross_local_cloud/*.json"
       ],
       "unit": true,
-      "functional": true
+      "functional": true,
+      "test_link": true
     }
   ],
   "unit_tests": {
-    "include": ["tests/*"],
-    "exclude": ["tests/functional/*"]
+    "include": [
+      "tests/*"
+    ],
+    "exclude": [
+      "tests/functional/*"
+    ]
   },
   "functional_tests": {
-    "include": ["tests/functional/*"]
+    "include": [
+      "tests/functional/*"
+    ]
+  },
+  "module_links": {
+    "rules": [
+      {
+        "source": "custom_components/meross_local_cloud/profiles/*.py",
+        "tests": [
+          "tests/test_profile_{stem}.py",
+          "tests/test_profile_{stem}_*.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/*.py",
+        "tests": [
+          "tests/test_{stem}.py",
+          "tests/test_{stem}_*.py"
+        ]
+      }
+    ],
+    "overrides": [
+      {
+        "source": "custom_components/meross_local_cloud/broker_transport.py",
+        "tests": [
+          "tests/test_broker_reconnect.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/broker_profile_sensor.py",
+        "tests": [
+          "tests/test_profile_entities.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/common.py",
+        "tests": [
+          "tests/test_contracts.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/binary_sensor.py",
+        "tests": [
+          "tests/functional/test_simulated_families_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/button.py",
+        "tests": [
+          "tests/functional/test_simulated_families_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/climate.py",
+        "tests": [
+          "tests/functional/test_simulated_families_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/fan.py",
+        "tests": [
+          "tests/functional/test_simulated_families_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/humidifier.py",
+        "tests": [
+          "tests/functional/test_simulated_families_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/number.py",
+        "tests": [
+          "tests/functional/test_simulated_families_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/sensor.py",
+        "tests": [
+          "tests/functional/test_simulated_families_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/switch.py",
+        "tests": [
+          "tests/functional/test_simulated_families_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/update.py",
+        "tests": [
+          "tests/functional/test_simulated_families_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/cover.py",
+        "tests": [
+          "tests/functional/test_mrs100_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/light.py",
+        "tests": [
+          "tests/functional/test_mrs100_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/constants.py",
+        "tests": [
+          "tests/test_profile_parity.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/models.py",
+        "tests": [
+          "tests/test_profile_parity.py"
+        ]
+      }
+    ]
   }
 }
