@@ -46,6 +46,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 ## Profile telemetry and MSS3xx
 
 Canonical architecture: [PROFILE-TELEMETRY](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md).
+Test matrix: [PROFILE-TELEMETRY-MATRIX](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/PROFILE-TELEMETRY-MATRIX.md).
 
 Integration responsibilities:
 
