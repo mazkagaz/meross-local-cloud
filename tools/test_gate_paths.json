@@ -134,7 +134,8 @@
       {
         "source": "custom_components/meross_local_cloud/profiles/constants.py",
         "tests": [
-          "tests/test_profile_parity.py"
+          "tests/test_profile_parity.py",
+          "tests/test_profile_registry.py"
         ]
       },
       {

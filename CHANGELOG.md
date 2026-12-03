@@ -1,3 +1,22 @@
+## 4.1.0 — télémétrie des profils et MSS305
+
+- schéma de profil v3 avec `content` obligatoire ;
+- polling piloté par le contenu : `sensor_fast` redemandé malgré `PUSH`,
+  `control`/`state` conservant le comportement poussé ;
+- diagnostic d’horloge par appareil : dérive lissée, timestamp utilisable et
+  repli sur l’heure de réception, sans synchronisation active côté intégration ;
+- énergie générique totale/jour/heure calculée par intégration trapézoïdale ;
+- persistance de l’énergie par identité stable, préservée entre reloads,
+  redémarrages et mises à jour ; purge à la suppression de l’appareil ;
+- profil MSS305 côté broker et couverture de parité/functional ;
+- gates CI avec liens module → tests et agrégateurs de workflows ;
+- documentation de validation, de support et matrice de tests télémétrie ;
+- moteur de profils **2.7.0** ; broker **1.9.0** recommandé ;
+- tests : **634 passed** ; HACS et Hassfest à vérifier en CI.
+
+MSS310 et MSS305 ne sont pas marqués validés matériellement : leur validation
+reste suivie séparément.
+
 ## 4.0.9 — rétroéclairage et mouvement MRS100
 
 - `switch.backlight` avec état logique et activation physique en attente ;
