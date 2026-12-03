@@ -26,7 +26,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | D5 — Mandatory profile backend | done | Remove `meross_iot`, profile-only runtime, golden parity | Shipped in 4.0.9 |
 | D5 hardware validation | in-progress | MRS100 reference, MSS110 and MSL610 validated, other families need testers | `docs/testing/D5-VALIDATION.md` is the checklist |
 | HA 2026.11 validation | planned | Validate against the current Home Assistant release/harness | Not yet marked supported in README |
-| MSS305 support | planned | Profile/entities, polling and derived energy | Depends on broker PT-1…PT-7; power-cycle capture available |
+| MSS305 support | in-progress | Profile/entities, polling and derived energy | Bundled profile added; hardware validation pending |
 | MSS310 measurements | in-progress | Polling, derived energy and hardware validation | Issue #45; implementation tracked by PT-I1…PT-I4 |
 | F-Droid / distribution | deferred | Pairer is handled in its own repository | Not applicable here |
 | Test suite review | done | Complete audit of unit, functional, E2E and CI gates | [Report](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/TEST-REVIEW.md) |
@@ -61,7 +61,7 @@ Integration responsibilities:
 | PT-I1 | P0 | done | Consume profile `content` and polling policy | Compiler maps content to polling; scheduler repeats `sensor_fast`; no model-specific branches; unit and functional tests |
 | PT-I2 | P0 | done | Clock diagnostics and timestamp tracking | Smoothed drift and usable timestamp exposed; fallback to receipt time; no active sync duplicated |
 | PT-I3 | P0 | done | Generic energy accumulator and persistence | Total/day/hour, trapezoidal integration, gap handling; stable device identity snapshot/restore |
-| PT-I4 | P0 | planned | MSS310/MSS305 validation | Generic profile parity and functional tests; issue #45/#52 |
+| PT-I4 | P0 | in-progress | MSS310/MSS305 validation | Generic profile parity and functional tests added; hardware validation pending |
 
 ## Rules
 

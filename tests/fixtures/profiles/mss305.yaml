@@ -1,0 +1,93 @@
+schema_version: 3
+profile:
+  id: meross.mss305
+  version: "2026.12.0"
+  requires_engine: ">=2.6"
+  description: "Prise connectée MSS305 : interrupteur et mesures de consommation."
+match:
+  type: [mss305]
+  abilities:
+    all: [Appliance.Control.ToggleX]
+payloads:
+  Appliance.Control.ToggleX:
+    # Keep ToggleX state PUSH-driven, as for the other MSS plugs.
+    methods: [SET, SETACK, PUSH]
+    content: control
+    digest: digest
+    fields:
+      channel: { type: integer }
+      togglex:
+        type: array
+        items:
+          type: object
+          fields:
+            channel: { type: integer }
+            onoff: { type: integer, values: { 0: off, 1: on } }
+  Appliance.Control.Electricity:
+    methods: [GETACK, PUSH]
+    content: sensor_fast
+    fields:
+      channel: { type: integer }
+      electricity:
+        type: object
+        fields:
+          current: { type: number, unit: A, scale: 0.001 }
+          voltage: { type: number, unit: V, scale: 0.1 }
+          power: { type: number, unit: W, scale: 0.001 }
+entities:
+  - key: switch
+    platform: switch
+    channel: 0
+    state:
+      namespace: Appliance.Control.ToggleX
+      channel: $channel
+      fields: { onoff: "togglex[0].onoff" }
+    commands:
+      turn_on:
+        namespace: Appliance.Control.ToggleX
+        payload: { togglex: { channel: $channel, onoff: 1 } }
+      turn_off:
+        namespace: Appliance.Control.ToggleX
+        payload: { togglex: { channel: $channel, onoff: 0 } }
+
+  - key: power
+    platform: sensor
+    channel: 0
+    name: "Power"
+    legacy_classifiers: [power, W]
+    unit: W
+    device_class: power
+    state:
+      namespace: Appliance.Control.Electricity
+      channel: $channel
+      fields: { value: { path: electricity.power, scale: 0.001 } }
+
+  - key: voltage
+    platform: sensor
+    channel: 0
+    name: "Voltage"
+    legacy_classifiers: [voltage, V]
+    unit: V
+    device_class: voltage
+    state:
+      namespace: Appliance.Control.Electricity
+      channel: $channel
+      fields: { value: { path: electricity.voltage, scale: 0.1 } }
+
+  - key: current
+    platform: sensor
+    channel: 0
+    name: "Current"
+    legacy_classifiers: [current, A]
+    unit: A
+    device_class: current
+    state:
+      namespace: Appliance.Control.Electricity
+      channel: $channel
+      fields: { value: { path: electricity.current, scale: 0.001 } }
+
+energy:
+  source: power
+  total: { key: energy_total, name: "Energy total" }
+  today: { key: energy_today, name: "Energy today" }
+  hour: { key: energy_hour, name: "Energy hour" }

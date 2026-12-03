@@ -589,7 +589,7 @@ async def test_sensor_value_and_entities_are_deduplicated(hass):
     adapter = FakeAdapter(device)
     component = await setup_entities(hass, adapter, HA_SENSOR)
     count = len(component.entities)
-    assert count == 4
+    assert count == 7
     power = next(
         item for item in component.entities if item._spec.key == "power")
     assert power.native_value == 12
@@ -708,6 +708,9 @@ async def test_legacy_unique_ids_when_only_mode(hass):
     assert ids == [
         "sensor:#BASE:u1:0:consumption:kWh",
         "sensor:#BASE:u1:0:current:A",
+        "sensor:#BASE:u1:0:energy_hour",
+        "sensor:#BASE:u1:0:energy_today",
+        "sensor:#BASE:u1:0:energy_total",
         "sensor:#BASE:u1:0:power:W",
         "sensor:#BASE:u1:0:voltage:V",
     ]

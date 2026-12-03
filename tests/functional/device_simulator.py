@@ -132,6 +132,7 @@ class MRS100Simulator:
 class MSS310Simulator:
     uuid = "u1"
     connected = True
+    DEVICE_TYPE = "mss310"
 
     def __init__(self, uuid="u1"):
         self.uuid = uuid
@@ -152,7 +153,7 @@ class MSS310Simulator:
     async def async_describe(self, device_uuid):
         payload = {
             "all": {"system": {
-                "hardware": {"type": "mss310", "subType": "un",
+                "hardware": {"type": self.DEVICE_TYPE, "subType": "un",
                              "version": "1.0.0", "uuid": self.uuid,
                              "macAddress": "AA:BB:CC:DD:EE:FF"},
                 "firmware": {"version": "3.0.0"},
@@ -201,6 +202,12 @@ class MSS310Simulator:
     def emit(self, namespace, payload, method="PUSH"):
         if self.bus is not None:
             self.bus.publish(self.uuid, namespace, payload, method)
+
+
+class MSS305Simulator(MSS310Simulator):
+    """Same electricity/plug shape with the MSS305 hardware type."""
+
+    DEVICE_TYPE = "mss305"
 
 
 class MSS425Simulator:

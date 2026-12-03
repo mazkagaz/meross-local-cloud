@@ -944,11 +944,14 @@ def test_lazy_compilation_cache_uses_id_version_and_digest():
 @pytest.mark.parametrize("name,expected", [
     ("mrs100", {"cover", "position", "open_duration", "close_duration",
                 "start_calibration", "backlight", "backlight_level"}),
-    ("mss310", {"switch", "power", "voltage", "current", "consumption"}),
+    ("mss310", {"switch", "power", "voltage", "current", "consumption",
+               "energy_total", "energy_today", "energy_hour"}),
     ("msl120", {"light"}),
     ("msh300", {"online"}),
     ("mts200", {"climate"}),
     ("mts300", {"climate"}),
+    ("mss305", {"switch", "power", "voltage", "current",
+                "energy_total", "energy_today", "energy_hour"}),
     ("map100", {"fan", "filter"}),
     ("ms600", {"presence", "distance", "illuminance"}),
     ("em", {"power", "voltage", "current", "consumption",
@@ -1011,7 +1014,7 @@ def test_canonical_profile_entities_carry_stable_ids():
 
 
 @pytest.mark.parametrize("name", [
-    "mrs100", "mss310", "msl120", "msh300", "mts200", "mts300",
+    "mrs100", "mss310", "mss305", "msl120", "msh300", "mts200", "mts300",
     "em", "msxh0", "hp110", "map100", "ms600", "mfc",
     "mss425", "mss", "msl", "mrs", "mss5", "mod",
 ])
