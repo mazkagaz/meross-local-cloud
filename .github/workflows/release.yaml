@@ -23,6 +23,26 @@ jobs:
             exit 1
           fi
 
+      - name: Extract release notes from the changelog
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          python3 - "$VERSION" > "$RUNNER_TEMP/release-notes.md" <<'PY'
+          import sys
+          from pathlib import Path
+
+          version = sys.argv[1]
+          text = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          marker = f"## {version} "
+          start = text.find(marker)
+          if start < 0:
+              raise SystemExit(f"missing changelog section: {marker.strip()}")
+          end = text.find("\n## ", start + 1)
+          section = text[start:end if end >= 0 else None].strip()
+          if not section:
+              raise SystemExit(f"empty changelog section: {marker.strip()}")
+          print(section)
+          PY
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -37,4 +57,4 @@ jobs:
           esac
           gh release create "$GITHUB_REF_NAME" --target "$GITHUB_SHA" \
             $PRERELEASE --title "Meross Local Cloud $GITHUB_REF_NAME" \
-            --generate-notes
+            --notes-file "$RUNNER_TEMP/release-notes.md"

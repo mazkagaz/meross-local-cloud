@@ -45,7 +45,8 @@ git tag v3.0.0
 git push origin v3.0.0
 ```
 
-4. Le workflow valide la version et publie la release normale.
+4. Le workflow valide la version, reprend la section correspondante de
+   `CHANGELOG.md` comme corps de release et publie la release normale.
 
 Avant de publier une version qui renvoie vers une fonctionnalité broker
 (par exemple **4.0.4** et le mode Docker), publier d’abord la version broker
