@@ -216,21 +216,15 @@ jobs:
           echo "::error file=docs/ROADMAP.md::Update docs/ROADMAP.md or add Roadmap: none to the PR body."
           exit 1
 
-  gate:
-    name: CI
-    needs:
-      - changes
-      - version
-      - tests
-      - feature_tests
-      - roadmap
-      - hacs
-      - hassfest
-      - docs
+  # Aggregate validation and platform checks so the final CI gate stays readable.
+  quality:
+    name: Quality
+    needs: [changes, version, tests, feature_tests, roadmap, docs]
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Require every selected job to succeed
+      - name: Require selected checks to succeed
         run: |
           for result in \
             "${{ needs.changes.result }}" \
@@ -238,8 +232,6 @@ jobs:
             "${{ needs.tests.result }}" \
             "${{ needs.feature_tests.result }}" \
             "${{ needs.roadmap.result }}" \
-            "${{ needs.hacs.result }}" \
-            "${{ needs.hassfest.result }}" \
             "${{ needs.docs.result }}"; do
             case "$result" in
               success|skipped) ;;
@@ -254,3 +246,38 @@ jobs:
             echo "The change selector, version check or feature gate did not run." >&2
             exit 1
           fi
+
+  compliance:
+    name: Compliance
+    needs: [hacs, hassfest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require platform checks to succeed
+        run: |
+          for result in \
+            "${{ needs.hacs.result }}" \
+            "${{ needs.hassfest.result }}"; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "CI job result: $result" >&2; exit 1 ;;
+            esac
+          done
+
+  gate:
+    name: CI
+    needs: [quality, compliance]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both CI aggregators to succeed
+        run: |
+          for result in \
+            "${{ needs.quality.result }}" \
+            "${{ needs.compliance.result }}"; do
+            case "$result" in
+              success) ;;
+              *) echo "CI job result: $result" >&2; exit 1 ;;
+            esac
+          done
