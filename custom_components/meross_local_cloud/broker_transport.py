@@ -46,6 +46,12 @@ class _BrokerAppClient(MQTTAppClient):
             return
         _LOGGER.debug("MQTT RX %s %s %s", getattr(mqtt_msg, "topic", None),
                       namespace, method)
+        observer = getattr(self, "message_observer", None)
+        if observer is not None:
+            try:
+                observer(message)
+            except Exception:  # noqa: BLE001 - observation is best effort
+                _LOGGER.debug("MQTT message observer failed", exc_info=True)
         transaction = self._transactions.get(messageid)
         if transaction is not None:
             # Solicited replies are consumed by their requester (describe or
@@ -66,7 +72,8 @@ class BrokerMqttTransport:
 
     def __init__(self, host: str, port: int, user_id: str, key: str,
                  ssl_context: ssl.SSLContext, loop, timeout: float = 15,
-                 message_listener=None, state_listener=None):
+                 message_listener=None, state_listener=None,
+                 message_observer=None):
         self._host = host
         self._port = port
         self._user_id = str(user_id)
@@ -75,6 +82,7 @@ class BrokerMqttTransport:
         self._loop = loop
         self._message_listener = message_listener
         self._state_listener = state_listener
+        self._message_observer = message_observer
         self._timeout = timeout
         self._connection: MQTTAppClient | None = None
         self._priority_lock = asyncio.Lock()
@@ -94,6 +102,7 @@ class BrokerMqttTransport:
             timeout=self._timeout,
         )
         connection.message_listener = self._message_listener
+        connection.message_observer = self._message_observer
         connection.rl_rate = LOCAL_MQTT_RATE
         connection.rl_window_size = LOCAL_MQTT_BURST
         connection.connect_broadcast.add(self._on_connect)

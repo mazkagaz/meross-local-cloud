@@ -1,5 +1,6 @@
 """F4/F5/F7 — scheduler, ACK routing and payload resilience (H2)."""
 import asyncio
+import time
 import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -140,6 +141,22 @@ async def test_f4b_sensor_fast_namespace_is_polled_again(hass):
         assert await wait_for(
             lambda: len([request for request in transport.requests
                          if request[1] == ELECTRICITY]) >= 2)
+    finally:
+        await adapter.async_stop()
+
+
+async def test_f8_clock_diagnostics_do_not_trigger_active_sync(hass):
+    adapter, transport = await start_adapter(hass)
+    try:
+        adapter._observe_clock_message(SimpleNamespace(
+            uuid="u1",
+            header={"timestamp": int(time.time()) + 3, "timestampMs": 0}))
+        clock = adapter.clock_diagnostics("u1")
+        assert clock["sync_owner"] == "broker"
+        assert clock["state"] == "warning"
+        assert not any(
+            request[1] == "Appliance.System.Clock"
+            for request in transport.requests)
     finally:
         await adapter.async_stop()
 

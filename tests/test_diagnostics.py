@@ -150,6 +150,38 @@ async def test_diagnostics_redacts_the_real_stored_credentials(hass, ca_pem):
         assert value not in payload
 
 
+async def test_diagnostics_reports_clock_observation(hass, ca_pem):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    device = BrokerDeviceInfo(
+        uuid="uuid-1", name="prise", device_type="mss310",
+        online=True, firmware="7.6.20", hardware="7.0.0")
+    coordinator = SimpleNamespace(data={"uuid-1": device})
+    adapter = SimpleNamespace(
+        summary=lambda: {"state": "connected"},
+        clock_diagnostics=lambda uuid: {
+            "state": "warning", "sync_owner": "broker",
+            "timestamp_usable": True, "offset_s": 3.0,
+        },
+    )
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: coordinator,
+        BROKER_ADAPTER: adapter,
+    }
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert result["devices"][0]["clock"]["state"] == "warning"
+    assert result["devices"][0]["clock"]["sync_owner"] == "broker"
+
+
 async def test_diagnostics_reports_the_profile_backend(hass, ca_pem):
     entry = MockConfigEntry(
         domain=DOMAIN,

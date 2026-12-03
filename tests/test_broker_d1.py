@@ -133,6 +133,46 @@ async def test_app_client_notifies_the_payload_listener(hass):
     connection.cancel_callback(connection._random_disconnect)
 
 
+async def test_app_client_notifies_the_message_observer(hass):
+    import json
+    import ssl
+    from types import SimpleNamespace as NS
+
+    from custom_components.meross_local_cloud.broker_transport import (
+        _BrokerAppClient,
+    )
+    from custom_components.meross_local_cloud.vendor.merossclient import (
+        HostAddress,
+    )
+
+    connection = _BrokerAppClient(
+        HostAddress("localhost", 2001),
+        NS(log=lambda *a, **k: None, getEffectiveLevel=lambda: 0,
+           isEnabledFor=lambda level: False),
+        user_id="1",
+        key="key",
+        sslcontext=ssl.create_default_context(),
+        loop=hass.loop,
+    )
+    seen = []
+    connection.message_observer = seen.append
+
+    connection.on_message(SimpleNamespace(
+        payload=json.dumps({
+            "header": {
+                "messageId": "m1", "namespace": "Appliance.Control.ToggleX",
+                "method": "PUSH", "from": "/appliance/uuid/publish",
+                "timestamp": 1700000000,
+            },
+            "payload": {},
+        }).encode(),
+        topic="/app/1-app/subscribe"))
+
+    assert len(seen) == 1
+    assert seen[0].header["timestamp"] == 1700000000
+    connection.cancel_callback(connection._random_disconnect)
+
+
 def test_transport_reports_connection_state_changes():
     from custom_components.meross_local_cloud.broker_transport import (
         BrokerMqttTransport,
