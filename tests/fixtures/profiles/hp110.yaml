@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 3
 profile:
   id: meross.hp110
   version: "2026.11.0"
@@ -11,6 +11,7 @@ match:
 payloads:
   Appliance.Control.ToggleX:
     methods: [GET, SET, GETACK, SETACK, PUSH]
+    content: control
     fields:
       togglex:
         type: array
@@ -21,6 +22,7 @@ payloads:
             onoff: { type: integer, values: { 0: off, 1: on } }
   Appliance.Control.Light:
     methods: [GET, SET, GETACK, SETACK, PUSH]
+    content: control
     fields:
       light:
         type: object

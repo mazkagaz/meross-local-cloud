@@ -51,6 +51,7 @@ class NamespaceSpec:
     fields: Dict[str, Any] = field(default_factory=dict)
     digest: Optional[str] = None
     polling: PollingSpec = field(default_factory=PollingSpec)
+    content: Optional[str] = None
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-schema_version: 1
+schema_version: 3
 profile:
   id: meross.msl120
   version: "2026.11.0"
@@ -12,6 +12,7 @@ match:
 payloads:
   Appliance.Control.ToggleX:
     methods: [GET, SET, GETACK, SETACK, PUSH]
+    content: control
     digest: digest
     fields:
       channel: { type: integer }
@@ -24,6 +25,7 @@ payloads:
             onoff: { type: integer, values: { 0: off, 1: on } }
   Appliance.Control.Light:
     methods: [GET, SET, GETACK, SETACK, PUSH]
+    content: control
     fields:
       channel: { type: integer }
       light:

@@ -178,7 +178,9 @@ class MSS310Simulator:
         self.requests.append((uuid, namespace, method, payload))
         if method == "SET" and namespace == "Appliance.Control.ToggleX":
             entries = payload.get("togglex") or []
-            if entries:
+            if isinstance(entries, dict):
+                self.onoff = entries.get("onoff", self.onoff)
+            elif entries:
                 self.onoff = entries[0].get("onoff", self.onoff)
         return SimpleNamespace(
             uuid=uuid, namespace=namespace,

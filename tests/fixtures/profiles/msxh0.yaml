@@ -1,4 +1,4 @@
-schema_version: 2
+schema_version: 3
 profile:
   id: meross.msxh0
   version: "2026.11.0"
@@ -11,6 +11,7 @@ match:
 payloads:
   Appliance.Control.Spray:
     methods: [GET, SET, GETACK, SETACK, PUSH]
+    content: control
     fields:
       spray:
         type: object
@@ -20,6 +21,7 @@ payloads:
           lmTime: { type: integer }
   Appliance.Control.Light:
     methods: [GET, SET, GETACK, SETACK, PUSH]
+    content: control
     fields:
       light:
         type: object

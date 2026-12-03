@@ -21,24 +21,28 @@ async def test_mss310_over_the_bus(hass):
     adapter = await start_adapter_with_bus(hass, bus, ["mss310"], ["u1"])
     runtime = adapter.runtimes["u1"]
     try:
-        assert await wait_for(lambda: bus.multiples)
+        assert await wait_for(lambda: bus.requests)
+        assert {request[1] for request in bus.requests} == {ELECTRICITY}
+        simulator.emit(TOGGLE, {"channel": 0, "togglex": [
+            {"channel": 0, "onoff": 1}]})
         assert await wait_for(
             lambda: runtime.entities["switch"].values)
         assert runtime.entities["switch"].values["onoff"] == 1
-        assert {request[0] for request in bus.multiples[0][1]} == {
-            TOGGLE, ELECTRICITY}
 
         await adapter.async_send("u1", TOGGLE, "SET", {
-            "channel": 0, "togglex": [{"channel": 0, "onoff": 0}]})
+            "togglex": {"channel": 0, "onoff": 0}})
         assert simulator.onoff == 0
-        assert runtime.entities["switch"].values["onoff"] == 0
+        simulator.emit(TOGGLE, {"channel": 0, "togglex": [
+            {"channel": 0, "onoff": 0}]})
+        assert await wait_for(
+            lambda: runtime.entities["switch"].values.get("onoff") == 0)
 
         simulator.power = 99
         simulator.emit(ELECTRICITY, {
             "channel": 0,
             "electricity": {"power": 99, "voltage": 2300, "current": 50},
         })
-        assert runtime.entities["power"].values["value"] == 99
+        assert runtime.entities["power"].values["value"] == 0.099
 
         bus.offline.add("u1")
         adapter.schedulers["u1"].request_refresh()

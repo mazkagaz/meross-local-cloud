@@ -1,7 +1,7 @@
-schema_version: 1
+schema_version: 3
 profile:
   id: meross.mss310
-  version: "2026.11.0"
+  version: "2026.11.1"
   requires_engine: ">=1.1"
   description: "Prise connectée avec mesure de consommation."
 match:
@@ -10,7 +10,10 @@ match:
     all: [Appliance.Control.ToggleX]
 payloads:
   Appliance.Control.ToggleX:
-    methods: [GET, SET, GETACK, SETACK, PUSH]
+    # GET/GETACK are intentionally absent: firmware 2.1.17 reboots
+    # after a ToggleX GET. State is PUSH-driven.
+    methods: [SET, SETACK, PUSH]
+    content: control
     digest: digest
     fields:
       channel: { type: integer }
@@ -23,14 +26,19 @@ payloads:
             onoff: { type: integer, values: { 0: off, 1: on } }
   Appliance.Control.Electricity:
     methods: [GETACK, PUSH]
+    content: sensor_fast
     fields:
       channel: { type: integer }
       electricity:
         type: object
         fields:
+          # Raw values from the test capture of 2026-11-29:
+          # 2218 -> 221.8 V, 34 -> 0.034 A, 3177 -> 3.177 W.
           current: { type: number, unit: A, scale: 0.001 }
           voltage: { type: number, unit: V, scale: 0.1 }
           power: { type: number, unit: W, scale: 0.001 }
+          # The MSS310 is officially sold as an energy monitor. Keep the
+          # historical energy entity; no raw consumption frame was captured.
           consumption: { type: number, unit: "kWh", scale: 0.001 }
 entities:
   - key: switch
@@ -41,14 +49,14 @@ entities:
       channel: $channel
       fields: { onoff: "togglex[0].onoff" }
     commands:
+      # The MSS firmware only accepts an object for ToggleX commands.
+      # A list is silently rejected for ON (PUSH stays off).
       turn_on:
         namespace: Appliance.Control.ToggleX
-        payload:
-          { channel: $channel, togglex: [{ channel: $channel, onoff: 1 }] }
+        payload: { togglex: { channel: $channel, onoff: 1 } }
       turn_off:
         namespace: Appliance.Control.ToggleX
-        payload:
-          { channel: $channel, togglex: [{ channel: $channel, onoff: 0 }] }
+        payload: { togglex: { channel: $channel, onoff: 0 } }
 
   - key: power
     platform: sensor
@@ -60,7 +68,7 @@ entities:
     state:
       namespace: Appliance.Control.Electricity
       channel: $channel
-      fields: { value: electricity.power }
+      fields: { value: { path: electricity.power, scale: 0.001 } }
 
   - key: voltage
     platform: sensor
@@ -72,7 +80,7 @@ entities:
     state:
       namespace: Appliance.Control.Electricity
       channel: $channel
-      fields: { value: electricity.voltage }
+      fields: { value: { path: electricity.voltage, scale: 0.1 } }
 
   - key: current
     platform: sensor
@@ -84,4 +92,16 @@ entities:
     state:
       namespace: Appliance.Control.Electricity
       channel: $channel
-      fields: { value: electricity.current }
+      fields: { value: { path: electricity.current, scale: 0.001 } }
+
+  - key: consumption
+    platform: sensor
+    channel: 0
+    name: "Energy"
+    legacy_classifiers: [consumption, kWh]
+    unit: kWh
+    device_class: energy
+    state:
+      namespace: Appliance.Control.Electricity
+      channel: $channel
+      fields: { value: { path: electricity.consumption, scale: 0.001 } }

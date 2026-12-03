@@ -50,6 +50,18 @@ _REQUIRED_VALUE_COMMANDS = {
 }
 _KEY_RE = re.compile(r"^[a-z0-9_]+$")
 _DEFAULT_PERIOD_S = 60.0
+CONTENT_CLASSES = frozenset({
+    "constant", "info", "config", "control", "state",
+    "sensor_fast", "sensor_slow", "history",
+})
+_CONTENT_POLLING = {
+    "constant": ("once", 60.0, False),
+    "info": ("default", 600.0, False),
+    "config": ("default", 300.0, False),
+    "sensor_fast": ("smart", 30.0, False),
+    "sensor_slow": ("smart", 300.0, False),
+    "history": ("smart", 300.0, False),
+}
 
 
 def _is_int(value: Any) -> bool:
@@ -162,6 +174,11 @@ def _compile_namespaces(profile_id: str, data: Dict[str, Any],
         methods = _compile_methods(prefix, raw, compiled)
         if methods is None:
             continue
+        content = raw.get("content")
+        if content is not None and content not in CONTENT_CLASSES:
+            compiled.errors.append(
+                f"{prefix}: unknown content {content!r}")
+            continue
         fields = raw.get("fields")
         if fields is None:
             fields = {}
@@ -180,13 +197,14 @@ def _compile_namespaces(profile_id: str, data: Dict[str, Any],
                     compiled.errors.append(f"{prefix}: invalid digest: {err}")
                     digest = None
         polling = _compile_polling(prefix, raw.get("polling"), methods,
-                                   compiled)
+                                   content, compiled)
         namespaces[name] = NamespaceSpec(
             namespace=name,
             methods=methods,
             fields=dict(fields),
             digest=digest,
             polling=polling,
+            content=content,
         )
     return namespaces
 
@@ -209,31 +227,47 @@ def _compile_methods(prefix: str, raw: Dict[str, Any],
     return tuple(known)
 
 
+def _content_polling(
+        content: Optional[str],
+        methods: Tuple[str, ...]) -> Optional[Tuple[str, float, bool]]:
+    """Return (strategy, period, push) derived from the semantic content."""
+    if content in ("control", "state"):
+        return "default", _DEFAULT_PERIOD_S, "PUSH" in methods
+    return _CONTENT_POLLING.get(content)
+
+
 def _compile_polling(prefix: str, raw: Any, methods: Tuple[str, ...],
+                     content: Optional[str],
                      compiled: CompiledProfile) -> PollingSpec:
     declared = raw if isinstance(raw, dict) else {}
     if raw is not None and not isinstance(raw, dict):
         compiled.errors.append(f"{prefix}: polling must be an object")
 
+    defaults = _content_polling(content, methods)
+    default_strategy, default_period, default_push = (
+        defaults if defaults is not None
+        else ("once" if "SET" in methods
+              and not set(methods) & {"GET", "GETACK", "PUSH"}
+              else "default", _DEFAULT_PERIOD_S, "PUSH" in methods)
+    )
+
     strategy = declared.get("strategy")
     if strategy is None:
-        strategy = ("once" if "SET" in methods
-                    and not set(methods) & {"GET", "GETACK", "PUSH"}
-                    else "default")
+        strategy = default_strategy
     elif strategy not in POLLING_STRATEGIES:
         compiled.warnings.append(f"{prefix}: unknown polling strategy "
                                  f"{strategy!r} ignored, using default")
-        strategy = "default"
+        strategy = default_strategy
 
-    period_s = declared.get("period_s", _DEFAULT_PERIOD_S)
+    period_s = declared.get("period_s", default_period)
     if not _is_number(period_s) or period_s < 0:
         compiled.errors.append(f"{prefix}: invalid polling period_s")
-        period_s = _DEFAULT_PERIOD_S
+        period_s = default_period
 
-    push = declared.get("push", "PUSH" in methods)
+    push = declared.get("push", default_push)
     if not isinstance(push, bool):
         compiled.errors.append(f"{prefix}: polling push must be a boolean")
-        push = "PUSH" in methods
+        push = default_push
 
     response_size = declared.get("response_size")
     if response_size is not None and (

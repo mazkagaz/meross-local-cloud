@@ -497,6 +497,94 @@ def test_polling_defaults():
     assert config.push is False
 
 
+def test_sensor_content_enables_periodic_polling():
+    payloads = {
+        "Appliance.Control.Electricity": {
+            "methods": ["GETACK", "PUSH"], "content": "sensor_fast",
+            "fields": {},
+        },
+    }
+
+    compiled = compile_profile(meta(doc(entities=[], payloads=payloads)))
+    namespace = compiled.namespaces["Appliance.Control.Electricity"]
+
+    assert namespace.content == "sensor_fast"
+    assert namespace.polling.strategy == "smart"
+    assert namespace.polling.period_s == 30
+    assert namespace.polling.push is False
+
+
+def test_control_content_keeps_push_behaviour():
+    payloads = {
+        TOGGLE_NS: {
+            "methods": ["GETACK", "PUSH"], "content": "control",
+            "fields": {},
+        },
+    }
+
+    compiled = compile_profile(meta(doc(entities=[], payloads=payloads)))
+    polling = compiled.namespaces[TOGGLE_NS].polling
+
+    assert polling.strategy == "default"
+    assert polling.period_s == 60
+    assert polling.push is True
+
+
+def test_explicit_polling_overrides_content_policy():
+    payloads = {
+        "Appliance.Control.Electricity": {
+            "methods": ["GETACK", "PUSH"], "content": "sensor_fast",
+            "polling": {"strategy": "once", "period_s": 5, "push": True},
+            "fields": {},
+        },
+    }
+
+    compiled = compile_profile(meta(doc(entities=[], payloads=payloads)))
+    polling = compiled.namespaces["Appliance.Control.Electricity"].polling
+
+    assert polling.strategy == "once"
+    assert polling.period_s == 5
+    assert polling.push is True
+
+
+@pytest.mark.parametrize("content,strategy,period,push", [
+    ("constant", "once", 60, False),
+    ("info", "default", 600, False),
+    ("config", "default", 300, False),
+    ("state", "default", 60, True),
+    ("sensor_slow", "smart", 300, False),
+    ("history", "smart", 300, False),
+])
+def test_content_polling_matrix(content, strategy, period, push):
+    payloads = {
+        "Appliance.Test.Content": {
+            "methods": ["GET", "GETACK", "PUSH"], "content": content,
+            "fields": {},
+        },
+    }
+
+    compiled = compile_profile(meta(doc(entities=[], payloads=payloads)))
+    polling = compiled.namespaces["Appliance.Test.Content"].polling
+
+    assert polling.strategy == strategy
+    assert polling.period_s == period
+    assert polling.push is push
+
+
+def test_unknown_content_is_refused():
+    payloads = {
+        "Appliance.Control.Electricity": {
+            "methods": ["GETACK"], "content": "future_sensor",
+            "fields": {},
+        },
+    }
+
+    compiled = compile_profile(meta(doc(entities=[], payloads=payloads)))
+
+    assert "Appliance.Control.Electricity" not in compiled.namespaces
+    assert any("unknown content" in error for error in compiled.errors)
+
+
 def test_explicit_polling_is_kept():
     payloads = {
         TOGGLE_NS: {
@@ -856,7 +944,7 @@ def test_lazy_compilation_cache_uses_id_version_and_digest():
 @pytest.mark.parametrize("name,expected", [
     ("mrs100", {"cover", "position", "open_duration", "close_duration",
                 "start_calibration", "backlight", "backlight_level"}),
-    ("mss310", {"switch", "power", "voltage", "current"}),
+    ("mss310", {"switch", "power", "voltage", "current", "consumption"}),
     ("msl120", {"light"}),
     ("msh300", {"online"}),
     ("mts200", {"climate"}),
