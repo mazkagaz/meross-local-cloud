@@ -24,6 +24,19 @@ Exigences → spécification → décision → code → tests.
 | INT-FUNC-001 | Familles réelles sur bus MQTT | BACKEND-PROFILE | ADR-0001 | profils + adapter | `tests/functional/*` | F3, F4, F5 |
 | INT-REL-001 | Bêta et rollback | D5-VALIDATION | ADR-0001 | métadonnées, docs | `test_d5_invariants.py` | manuel |
 
+## Profile telemetry
+
+The canonical matrix is maintained in the broker repository:
+[PROFILE-TELEMETRY-MATRIX](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/PROFILE-TELEMETRY-MATRIX.md).
+
+| ID | Requirement | Code | Tests |
+|---|---|---|---|
+| INT-PROF-002 | `content` controls polling policy | `profiles/compiler.py`, `profiles/scheduler.py` | `test_profile_compiler.py`, `test_profile_scheduler.py` |
+| INT-CLK-001 | Observe device clock without active sync | `clock_diagnostics.py`, `broker_transport.py`, `diagnostics.py` | `test_clock_diagnostics.py`, `test_diagnostics.py`, `test_scheduler_ack_functional.py` |
+| INT-ENERGY-001 | Generic energy accumulation | `profiles/models.py`, `profiles/runtime.py` | `test_profile_runtime.py`, `test_energy_functional.py` |
+| INT-PERSIST-002 | Energy persistence and removal purge | `runtime_store.py`, `broker_adapter.py`, `repairs.py` | `test_runtime_store.py`, `test_broker_adapter_availability.py`, `test_repairs.py` |
+| INT-PROF-003 | MSS310/MSS305 profile parity and functional coverage | profiles and fixtures | `test_profile_compiler.py`, `test_profile_parity.py`, `test_mqtt_bus_functional.py` |
+
 ## Couverture fonctionnelle
 
 | Scénario | Tests |
