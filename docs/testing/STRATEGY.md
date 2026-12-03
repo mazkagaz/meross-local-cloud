@@ -45,3 +45,20 @@ Voir `docs/testing/DOCKER-E2E.md`.
 - Les identifiants, tokens et secrets de test ne doivent pas ressembler à des
   secrets de production.
 - Les tests doivent rester indépendants de l’ordre d’exécution.
+
+
+## Tests PR et `main`
+
+Les suites sont exécutées sur les PR, pas une seconde fois sur chaque merge de
+`main`. `main` est protégé par `strict`, `enforce_admins`, l’interdiction du
+force push et un check requis `CI`. Une PR doit donc être à jour avec `main`
+avant fusion ; l’arbre testé par la PR est celui qui atterrit dans `main`.
+
+Cette stratégie ne doit pas être dupliquée tant que :
+
+- toutes les modifications passent par une PR ;
+- `strict` et `enforce_admins` restent activés ;
+- les fusions ne sont pas regroupées hors PR ;
+- le check requis reste l’agrégateur `CI`.
+
+Si ces garanties changent, réévaluer un smoke post-merge ou une merge queue.
