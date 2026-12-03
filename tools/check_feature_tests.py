@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Enforce the feature-test policy for a pull request.
 
-A behaviour change must bring both a unit test and a functional test file.
-The path patterns are repository-specific and live in
-``tools/test_gate_paths.json``.
+A behaviour change must bring both a unit test and a functional test file,
+plus a test linked to each changed module. The path and module-link
+patterns are repository-specific and live in ``tools/test_gate_paths.json``.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import json
 import subprocess
 import sys
 from fnmatch import fnmatchcase
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterable
 
 
@@ -26,8 +26,31 @@ def _rule_matches(path: str, rule: dict) -> bool:
     )
 
 
+def _path_matches(path: str, patterns: Iterable[str]) -> bool:
+    return any(fnmatchcase(path, pattern) for pattern in patterns)
+
+
+def _expand_test_pattern(pattern: str, source: str) -> str:
+    path = PurePosixPath(source)
+    stem = path.stem
+    component = stem[:-len(".component")] if stem.endswith(".component") else stem
+    return pattern.format(
+        stem=stem, component=component, dir=str(path.parent))
+
+
+def _linked_tests(path: str, links: dict) -> list[str]:
+    for override in links.get("overrides", []):
+        if _path_matches(path, [override["source"]]):
+            return list(override.get("tests", []))
+    for link in links.get("rules", []):
+        if _path_matches(path, [link["source"]]):
+            return [_expand_test_pattern(pattern, path)
+                    for pattern in link.get("tests", [])]
+    return []
+
+
 def evaluate(changed_paths: Iterable[str], config: dict) -> tuple[list[tuple[str, dict]], list[str]]:
-    """Return (classified code files, missing test layers)."""
+    """Return (classified code files, missing test layers or module links)."""
     classified: list[tuple[str, dict]] = []
     for path in changed_paths:
         for rule in config["rules"]:
@@ -38,12 +61,20 @@ def evaluate(changed_paths: Iterable[str], config: dict) -> tuple[list[tuple[str
     changed = set(changed_paths)
     unit_changed = _has_changed_tests(changed, config["unit_tests"])
     functional_changed = _has_changed_tests(changed, config["functional_tests"])
+    links = config.get("module_links", {})
 
     missing: list[str] = []
     if any(rule.get("unit", True) for _, rule in classified) and not unit_changed:
         missing.append("unit")
     if any(rule.get("functional", True) for _, rule in classified) and not functional_changed:
         missing.append("functional")
+    for path, rule in classified:
+        if not rule.get("test_link"):
+            continue
+        linked = _linked_tests(path, links)
+        if not linked or not any(_path_matches(changed_path, linked)
+                                 for changed_path in changed):
+            missing.append(f"link:{path}")
     return classified, missing
 
 
@@ -103,7 +134,7 @@ def main() -> int:
         print(f"  {path} ({rule['name']})")
 
     if not missing:
-        print("feature-test gate: unit and functional requirements satisfied")
+        print("feature-test gate: unit, functional and module-link requirements satisfied")
         return 0
 
     detail = ", ".join(missing)
@@ -114,10 +145,10 @@ def main() -> int:
         )
         return 0
 
-    print(f"feature-test gate: FAIL missing {detail} test change(s)")
+    print(f"feature-test gate: FAIL missing {detail}")
     print(
-        "Add a test file in the repository unit-test and functional-test paths "
-        "or apply the reviewed test-gate:exception label."
+        "Add a unit test, a functional test, and a test linked to each changed "
+        "module, or apply the reviewed test-gate:exception label."
     )
     return 1
 
