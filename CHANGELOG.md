@@ -1,3 +1,12 @@
+## 4.1.1 — sensor_fast à 5 secondes
+
+- correction de la politique `sensor_fast` : interrogation toutes les **5 s**
+  au lieu de 30 s, y compris lorsque `PUSH` est déclaré ;
+- la surcharge explicite `polling.period_s` reste prioritaire ;
+- aucun changement de profil ni d’entité requis ;
+- moteur de profils **2.7.0** inchangé ; broker **1.9.1** recommandé ;
+- tests : **637 passed**.
+
 ## 4.1.0 — télémétrie des profils et MSS305
 
 - schéma de profil v3 avec `content` obligatoire ;
