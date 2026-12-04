@@ -40,10 +40,10 @@ MSS110 and MSL610 are validated; MSS310 and MSS305 are in progress. See the
 [supported-device matrix](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.md)
 for status and issue links.
 
-**Stable version 4.1.1**, compatible with broker **1.3.0 or newer** (1.9.1
+**Stable version 4.1.1**, compatible with broker **1.3.0 or newer** (1.9.2
 recommended; 1.4.6 for MRS100 icons, 1.4.8 for Position and typed durations,
-**1.7.0 for MSS110/MSS310 ToggleX**, **1.7.10 for MRS100 backlight**) and
-pairer **2.5.0**.
+**1.7.0 for MSS110/MSS310 ToggleX**, **1.7.10 for MRS100 backlight**, **1.9.2
+for active time rules**) and pairer **2.5.1**.
 
 ## The three building blocks
 
@@ -65,7 +65,7 @@ MRS100 ──MQTT/TLS──> Meross Local Broker add-on ──API/MQTT──> th
 | Component | Current version | Notes |
 |---|---|---|
 | Meross Local Cloud | 4.1.1 | this integration, profile engine 2.7 |
-| Meross Local Broker | 1.9.1 | minimum 1.3.0; full catalog; 1.3.1 shutter fix; 1.4.6 MRS100 icons; 1.4.8 Position; **1.5.0 for HA Container**; **1.6.2 for MSL610**, **1.6.3 for Clock sync**, **1.7.0 for MSS110/MSS310 ToggleX**, **1.7.10 for MRS100 backlight** |
+| Meross Local Broker | 1.9.2 | minimum 1.3.0; full catalog; 1.3.1 shutter fix; 1.4.6 MRS100 icons; 1.4.8 Position; **1.5.0 for HA Container**; **1.6.2 for MSL610**, **1.6.3 for Clock sync**, **1.7.0 for MSS110/MSS310 ToggleX**, **1.7.10 for MRS100 backlight**, **1.9.2 for active time rules** |
 | Meross Local Pairer | 2.5.1 | HTTPS 2004 only |
 | Home Assistant | 2025.6 | tested with 2026.10 (latest harness; 2026.11 pending support) |
 
