@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 
 import yaml
 from homeassistant.helpers.entity_component import EntityComponent
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.meross_local_cloud.common import BROKER_ADAPTER, DOMAIN
 from custom_components.meross_local_cloud.profiles.compiler import compile_profile

@@ -1,6 +1,6 @@
 # Maintenance — Meross Local Cloud
 
-Dernière revue : **2026-11-27**
+Dernière revue : **2026-12-04**
 
 ## Politique de support
 
@@ -8,7 +8,7 @@ Dernière revue : **2026-11-27**
   `tests/requirements_test.txt`.
 - **Compatibilité** : un workflow planifié teste chaque semaine la dernière
   version de Home Assistant supportée par le dernier
-  `pytest-homeassistant-custom-component` stable.
+  `pytest-homeassistant` stable.
 - **Minimum déclaré** : Home Assistant `2025.6`. Cette version minimale doit
   être couverte par un job dédié lors de la phase 1 de maintenance ; jusque-là,
   elle n’est pas une garantie testée.
@@ -21,7 +21,7 @@ Dernière revue : **2026-11-27**
 |---|---|
 | Chaque PR | tests unitaires, fonctionnels, HACS, Hassfest, traductions, couverture ≥ 85 % |
 | Hebdomadaire | compatibilité dernière HA stable + audit de sécurité runtime |
-| Mensuel | revue des PR Dependabot, versions mineures et correctifs ; vérifier que pytest, pytest-cov et paho-mqtt restent fournis par le harness HA |
+| Mensuel | revue des PR Dependabot, versions mineures et correctifs ; vérifier que pytest et paho-mqtt restent fournis par le harness HA |
 | Trimestriel | revue HA/Python, matrice de support, dépendances EOL |
 | Annuel | revue d’architecture et de sécurité plus profonde |
 

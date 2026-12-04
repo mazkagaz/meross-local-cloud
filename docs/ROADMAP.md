@@ -1,6 +1,6 @@
 # Meross Local Cloud — Roadmap
 
-**Last verified:** 2026-12-03
+**Last verified:** 2026-12-04
 **Current version:** 4.1.1
 
 ## Déjà livré
@@ -14,6 +14,7 @@ Cette section est une synthèse. L’historique exhaustif reste dans le changelo
 - support MRS100, dont rétroéclairage, cible et mouvement ;
 - support MSS110 validé sur firmware réel ;
 - compatibilité broker, pairer et HACS ;
+- validation du harness Home Assistant 2026.11 (`pytest-homeassistant`) ;
 - releases jusqu’à **4.1.1**.
 
 Voir [le changelog](../CHANGELOG.md) et les [releases](https://github.com/mazkagaz/meross-local-cloud/releases).
@@ -25,7 +26,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | D0–D4 — Profile backend | done | Broker profiles, device layer, scheduler, entities, config flow | Shipped in 4.x |
 | D5 — Mandatory profile backend | done | Remove `meross_iot`, profile-only runtime, golden parity | Shipped in 4.0.9 |
 | D5 hardware validation | in-progress | MRS100 reference, MSS110 and MSL610 validated, other families need testers | `docs/testing/D5-VALIDATION.md` is the checklist |
-| HA 2026.11 validation | planned | Validate against the current Home Assistant release/harness | Not yet marked supported in README |
+| HA 2026.11 validation | done | Validate against the current Home Assistant release/harness | `pytest-homeassistant 2026.11.3` / HA 2026.11.3; 649 tests passed, coverage 87.80 % |
 | MSS305 support | in-progress | Profile/entities, polling and derived energy | Bundled profile added; hardware validation pending |
 | MSS310 measurements | in-progress | Polling, derived energy and hardware validation | Issue #45; implementation tracked by PT-I1…PT-I4 |
 | F-Droid / distribution | deferred | Pairer is handled in its own repository | Not applicable here |

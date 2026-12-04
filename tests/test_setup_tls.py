@@ -1,5 +1,5 @@
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.meross_local_cloud import _async_prepare_tls
 from custom_components.meross_local_cloud.common import (

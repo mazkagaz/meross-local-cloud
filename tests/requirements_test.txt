@@ -1,5 +1,5 @@
-# pytest, pytest-cov and paho-mqtt are pinned transitively by
-# pytest-homeassistant-custom-component. Do not add direct pins here: the
-# harness owns the compatible versions.
-pytest-homeassistant-custom-component==0.13.375
+# pytest and paho-mqtt are pinned transitively by pytest-homeassistant.
+# pytest-cov is pinned here because the harness no longer provides it.
+pytest-homeassistant==2026.11.3
+pytest-cov==7.1.0
 jsonschema==4.26.0

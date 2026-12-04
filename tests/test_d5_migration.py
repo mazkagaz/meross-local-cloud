@@ -1,5 +1,5 @@
 """D5-c: drop the unique_ids created by the pre-historical beta."""
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.meross_local_cloud import (
     _is_stale_profile_uid,
