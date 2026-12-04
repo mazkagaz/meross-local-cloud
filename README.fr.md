@@ -37,8 +37,9 @@ et HP110.
 
 L'intégration est pilotée par les profils du broker : elle prend en charge les
 familles du catalogue. Le MRS100 est la référence de test, pas le seul appareil
-supporté. MSS110, MSL610 et MSS305 sont validés ; MSS310 est en cours
-d'intégration. L'état détaillé et les liens vers les issues sont dans la
+supporté. MSS110, MSL610 et MSS305 sont validés ; MSS510X et MSG100 sont
+signalés fonctionnels ; MSS310 est en cours d'intégration. L'état détaillé et
+les liens vers les issues sont dans la
 [matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md).
 
 **Version stable 4.1.1**, compatible avec le broker **1.3.0 ou plus récent**
