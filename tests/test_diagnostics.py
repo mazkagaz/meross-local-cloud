@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.meross_local_cloud.broker_devices import BrokerDeviceInfo
 from custom_components.meross_local_cloud.broker_http import BrokerCredentials

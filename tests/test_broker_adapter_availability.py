@@ -3,7 +3,7 @@ import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.meross_local_cloud.broker_adapter import BrokerProfileAdapter
 from custom_components.meross_local_cloud.clock_diagnostics import ClockTracker

@@ -7,8 +7,6 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
-pytest_plugins = "pytest_homeassistant_custom_component"
-
 
 def _key():
     return rsa.generate_private_key(public_exponent=65537, key_size=2048)
