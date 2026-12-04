@@ -35,8 +35,8 @@ Voir `docs/testing/DOCKER-E2E.md`.
 - Les scénarios fonctionnels portent les IDs `F1`–`F8` lorsqu’ils existent.
 - Les tests supprimés avec le legacy sont remplacés par la couverture profil
   équivalente, référencée dans la matrice.
-- Aucun pourcentage de couverture n’est imposé à ce jour ; la traçabilité
-  fonctionnelle fait foi.
+- Le seuil CI est **85 %** de couverture globale ; toutes les plateformes
+  d’entités sont incluses dans la mesure, seuls `vendor/` est exclu.
 
 ## Hygiène
 
