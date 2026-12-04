@@ -1,12 +1,13 @@
 # Validation D5 — Meross Local Cloud 4.0.9 (historique)
 
-**Dernière mise à jour :** 2026-12-03
+**Dernière mise à jour :** 2026-12-04
 
 Cette checklist valide le backend profils obligatoire (D5) sur une installation
 réelle, avec la version stable `4.0.9` et un broker `1.8.1` ou plus récent.
 
-> La 4.1.1 doit être revalidée avant d’être déclarée validée sur matériel.
-> MSS310 et MSS305 ne sont pas validés à ce jour.
+> La 4.1.1 doit encore être revalidée sur les autres familles avant d’être
+> déclarée validée sur matériel. Le MSS305 est validé depuis le 2026-12-04
+> (broker 1.9.2, firmware 8.3.15) ; le MSS310 reste en cours (issue #45).
 
 ## Prérequis
 
@@ -50,7 +51,7 @@ indisponibilité et retour.
 | MSS110 (prises) | switch on/off, état après bouton physique | ☑ (firmware 2.2.4) |
 | MSL610 (lampe) | on/off, luminosité, température de couleur, capacité lumineuse | ☑ (validée) |
 | MSS310 (prises) | switch on/off, puissance, tension, courant | ☐ (en cours, issue #45) |
-| MSS305 (prises) | switch on/off, puissance, tension, courant | ☐ (en cours, issue #52) |
+| MSS305 (prises) | switch on/off, puissance, tension, courant | ☑ (validé le 2026-12-04, broker 1.9.2, firmware 8.3.15, issue #52) |
 | MSH300 + MS100/MS130 | hub en ligne, température/humidité, batterie si exposée, `via_device` correct | ☐ |
 | MSH300 + MTS100/MS200/MS400/GS559/MST | sous-appareils découverts, commandes et états cohérents | ☐ |
 | MTS200 / MTS300 / MTS9 | température ambiante, consigne, mode chauffage/off | ☐ |

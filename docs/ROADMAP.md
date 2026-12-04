@@ -15,6 +15,7 @@ Cette section est une synthèse. L’historique exhaustif reste dans le changelo
 - support MSS110 validé sur firmware réel ;
 - compatibilité broker, pairer et HACS ;
 - validation du harness Home Assistant 2026.11 (`pytest-homeassistant`) ;
+- MSS305 validé matériellement (firmware 8.3.15, broker 1.9.2) ;
 - releases jusqu’à **4.1.1**.
 
 Voir [le changelog](../CHANGELOG.md) et les [releases](https://github.com/mazkagaz/meross-local-cloud/releases).
@@ -25,9 +26,9 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 |---|---|---|---|
 | D0–D4 — Profile backend | done | Broker profiles, device layer, scheduler, entities, config flow | Shipped in 4.x |
 | D5 — Mandatory profile backend | done | Remove `meross_iot`, profile-only runtime, golden parity | Shipped in 4.0.9 |
-| D5 hardware validation | in-progress | MRS100 reference, MSS110 and MSL610 validated, other families need testers | `docs/testing/D5-VALIDATION.md` is the checklist |
+| D5 hardware validation | in-progress | MRS100 reference, MSS110, MSL610 and MSS305 validated, other families need testers | `docs/testing/D5-VALIDATION.md` is the checklist |
 | HA 2026.11 validation | done | Validate against the current Home Assistant release/harness | `pytest-homeassistant 2026.11.3` / HA 2026.11.3; 649 tests passed, coverage 87.80 % |
-| MSS305 support | in-progress | Profile/entities, polling and derived energy | Bundled profile added; hardware validation pending |
+| MSS305 support | done | Profile/entities, polling and derived energy | Validated on real hardware 2026-12-04, firmware 8.3.15, broker 1.9.2; issue #52 closed |
 | MSS310 measurements | in-progress | Polling, derived energy and hardware validation | Issue #45; implementation tracked by PT-I1…PT-I4 |
 | F-Droid / distribution | deferred | Pairer is handled in its own repository | Not applicable here |
 | Test suite review | done | Complete audit of unit, functional, E2E and CI gates | [Report](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/TEST-REVIEW.md) |
@@ -40,7 +41,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | T-C1 | P0 | done | Strengthen the feature-test gate | Module-to-test table enforced for integration code; path-only test-file check removed |
 | T-C2 | P0 | done | Refresh `D5-VALIDATION.md` and the hardware validation matrix | Checklist refreshed for 4.0.9 / broker 1.8.1; MSS110 and MSL610 are validated |
 | T-C3 | P1 | done | Review the entity-platform coverage exclusions | Platform exclusions removed; thin setup wrappers covered; total coverage 87.83 % (gate 85 %) |
-| T-C4 | P1 | done | Add MSS305 tests when support lands | MSS305 profile, fixture, functional and parity tests added; hardware validation remains PT-I4 |
+| T-C4 | P1 | done | Add MSS305 tests when support lands | MSS305 profile, fixture, functional and parity tests added; hardware validated 2026-12-04 |
 | T-C5 | P1 | in-progress | Validate MSS310 on real hardware | Profile/energy tests added; hardware validation remains PT-I4 |
 | T-C6 | P1 | done | Run tests after merge on `main`, or add a merge queue | Covered by PR checks plus `main` protection (`strict`, admins enforced, no force push); the tested PR merge tree is the landed tree |
 
@@ -63,7 +64,7 @@ Integration responsibilities:
 | PT-I1 | P0 | done | Consume profile `content` and polling policy | Compiler maps content to polling; scheduler repeats `sensor_fast` every 5 s; no model-specific branches; unit and functional tests |
 | PT-I2 | P0 | done | Clock diagnostics and timestamp tracking | Smoothed drift and usable timestamp exposed; fallback to receipt time; no active sync duplicated |
 | PT-I3 | P0 | done | Generic energy accumulator and persistence | Total/day/hour, trapezoidal integration, gap handling; stable device identity snapshot/restore and removal purge |
-| PT-I4 | P0 | in-progress | MSS310/MSS305 validation | Generic profile parity and functional tests added; hardware validation pending |
+| PT-I4 | P0 | in-progress | MSS310/MSS305 validation | MSS305 validated 2026-12-04 on firmware 8.3.15; MSS310 hardware validation remains pending |
 
 ## Rules
 
