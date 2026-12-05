@@ -1,0 +1,103 @@
+name: Device report
+description: Report real-hardware validation for a Meross device family
+title: "[Device] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to report real-hardware results for a broker profile.
+        Check the [supported-device matrix](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.md)
+        first. Do not paste passwords, MQTT keys, tokens or unredacted captures.
+  - type: input
+    id: device-model
+    attributes:
+      label: Device model
+      description: Commercial model, for example MSS310 or MRS100.
+      placeholder: MSS310
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+      description: Version reported by the device or the Meross app.
+      placeholder: 8.3.15
+    validations:
+      required: true
+  - type: input
+    id: broker-version
+    attributes:
+      label: Broker version
+      placeholder: 1.10.1
+    validations:
+      required: true
+  - type: input
+    id: integration-version
+    attributes:
+      label: Integration version
+      placeholder: 4.1.1
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
+    attributes:
+      label: Installation type
+      options:
+        - Home Assistant add-on
+        - Standalone Docker container
+        - Home Assistant Supervised
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: tested
+    attributes:
+      label: Namespaces, entities and commands tested
+      description: List what you exercised, for example switch on/off, power, voltage, current, energy or cover position.
+      placeholder: |
+        Appliance.Control.ToggleX: switch on/off
+        Appliance.Control.Electricity: power, voltage, current
+        Energy sensor: total and daily values
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Overall result
+      options:
+        - Fully working
+        - Partially working
+        - Not working
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Expected and actual behavior
+      description: Describe any failing entity, wrong value, error or limitation.
+    validations:
+      required: true
+  - type: dropdown
+    id: capture
+    attributes:
+      label: Is a broker frame capture available?
+      options:
+        - "Yes"
+        - "No"
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Redacted logs or capture notes
+      description: Attach only redacted logs or captures. Never include credentials, MQTT keys or unredacted private identifiers.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy confirmation
+      options:
+        - label: I removed passwords, tokens, MQTT keys and unredacted identifiers from this report.
+          required: true
