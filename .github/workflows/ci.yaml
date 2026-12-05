@@ -116,7 +116,7 @@ jobs:
 
       - name: Full suite with JUnit report
         run: |
-          python -m pytest tests -q \
+          python -m pytest tests -q --durations=30 \
             --junitxml=reports/pytest.xml \
             --cov=custom_components.meross_local_cloud \
             --cov-config=.coveragerc \
