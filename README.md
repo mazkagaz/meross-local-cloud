@@ -69,7 +69,7 @@ MRS100 ──MQTT/TLS──> Meross Local Broker add-on ──API/MQTT──> th
 | Meross Local Cloud | 4.1.1 | this integration, profile engine 2.7 |
 | Meross Local Broker | 1.9.3 | minimum 1.3.0; full catalog; 1.3.1 shutter fix; 1.4.6 MRS100 icons; 1.4.8 Position; **1.5.0 for HA Container**; **1.6.2 for MSL610**, **1.6.3 for Clock sync**, **1.7.0 for MSS110/MSS310 ToggleX**, **1.7.10 for MRS100 backlight**, **1.9.2 for active time rules**, **1.9.3 for the persistent Local Agent secret** |
 | Meross Local Pairer | 2.5.1 | HTTPS 2004 only |
-| Home Assistant | 2025.6 | tested with 2026.11 (pytest-homeassistant 2026.11.3) |
+| Home Assistant | 2025.6 | tested with 2026.12 (pytest-homeassistant 2026.12.0) |
 
 ## Beta channel
 
@@ -96,7 +96,7 @@ Common prerequisites:
 3. At least one Meross device (MRS100 or another family in the catalog) has
    been paired with **Meross Local Pairer**.
 4. **HACS** is installed in Home Assistant.
-5. Home Assistant 2025.6 or newer (tested with 2026.11).
+5. Home Assistant 2025.6 or newer (tested with 2026.12).
 
 ## Install with HACS
 

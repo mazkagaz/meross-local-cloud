@@ -28,11 +28,8 @@ async def test_confirm_removes_device_and_issue(hass):
     entry = MockConfigEntry(domain=DOMAIN, data={})
     entry.add_to_hass(hass)
     assert await async_setup_component(hass, repairs_component.DOMAIN, {})
-    class Platforms(dict):
-        async def async_get_platform(self, domain):
-            return repairs
-
-    hass.data[repairs_component.DOMAIN]["platforms"] = Platforms({DOMAIN: repairs})
+    # HA 2026.12 stores a RepairsData dataclass and a lazy platform loader.
+    hass.data[repairs_component.DOMAIN].platforms._processed[DOMAIN] = repairs
 
     adapter = AsyncMock()
     hass.data[DOMAIN] = {BROKER_ADAPTER: adapter}
@@ -54,7 +51,7 @@ async def test_confirm_removes_device_and_issue(hass):
         data={"uuid": "u1", "name": "Volet"},
     )
 
-    flow_manager = hass.data[repairs_component.DOMAIN]["flow_manager"]
+    flow_manager = hass.data[repairs_component.DOMAIN].flow_manager
     result = await flow_manager.async_init(
         DOMAIN, context={"source": "user"},
         data={"issue_id": issue_id("u1")})
@@ -81,13 +78,8 @@ CA_CHANGE = {
 
 async def _repairs_flow(hass):
     assert await async_setup_component(hass, repairs_component.DOMAIN, {})
-
-    class Platforms(dict):
-        async def async_get_platform(self, domain):
-            return repairs
-
-    hass.data[repairs_component.DOMAIN]["platforms"] = Platforms({DOMAIN: repairs})
-    return hass.data[repairs_component.DOMAIN]["flow_manager"]
+    hass.data[repairs_component.DOMAIN].platforms._processed[DOMAIN] = repairs
+    return hass.data[repairs_component.DOMAIN].flow_manager
 
 
 async def test_ca_change_issue_is_created_once(hass):
