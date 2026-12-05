@@ -82,15 +82,23 @@ jobs:
           path: broker-src
 
       - uses: actions/setup-python@v7
+        id: python
         with:
           python-version: "3.14"
-          cache: pip
-          cache-dependency-path: tests/requirements_test.txt
+
+      - name: Restore test virtualenv
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: cloud-test-venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('tests/requirements_test.txt') }}
 
       - name: Install test dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r tests/requirements_test.txt
+          if [ ! -x .venv/bin/python ]; then
+            python -m venv .venv
+            .venv/bin/python -m pip install --upgrade pip
+            .venv/bin/pip install -r tests/requirements_test.txt
+          fi
 
       - name: Check test dependency ownership
         run: |
@@ -98,8 +106,8 @@ jobs:
             echo "pytest and paho-mqtt must be owned by pytest-homeassistant" >&2
             exit 1
           fi
-          python -m pip check
-          python - <<'PY'
+          .venv/bin/python -m pip check
+          .venv/bin/python - <<'PY'
           import importlib.metadata as metadata
           for name in ("pytest", "pytest-cov", "paho-mqtt", "pytest-homeassistant"):
               try:
@@ -116,7 +124,7 @@ jobs:
 
       - name: Full suite with JUnit report
         run: |
-          python -m pytest tests -q --durations=30 \
+          .venv/bin/python -m pytest tests -q --durations=30 \
             --junitxml=reports/pytest.xml \
             --cov=custom_components.meross_local_cloud \
             --cov-config=.coveragerc \
