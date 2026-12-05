@@ -1,6 +1,6 @@
 # Maintenance — Meross Local Cloud
 
-Dernière revue : **2026-12-04**
+Dernière revue : **2026-12-05**
 
 ## Politique de support
 
