@@ -14,6 +14,7 @@ Cette section est une synthèse. L’historique exhaustif reste dans le changelo
 - support MRS100, dont rétroéclairage, cible et mouvement ;
 - support MSS110 validé sur firmware réel ;
 - compatibilité broker, pairer et HACS ;
+- alignement de compatibilité et du pin CI sur le broker **1.10.0** ;
 - validation du harness Home Assistant 2026.12 (`pytest-homeassistant`) ;
 - MSS305 validé matériellement (firmware 8.3.15, broker 1.9.2) ;
 - releases jusqu’à **4.1.1**.
