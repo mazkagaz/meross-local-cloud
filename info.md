@@ -14,7 +14,20 @@ supported: no official cloud credentials are used.
 
 <!-- BEGIN SUPPORT SUMMARY -->
 
-**Device support at a glance:** MRS100 (reference), MSS110, MSL610 and MSS305 validated · MSS510X and MSG100 reported working · MSS310 in progress · 21 shipped profiles across the catalog. See the [supported-device matrix](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.md).
+**Device support at a glance** — see the [supported-device matrix](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.md) for details and issue links.
+
+| Family                   | Profile + tests | Hardware                    |
+| ------------------------ | --------------- | --------------------------- |
+| MRS100 (roller shutters) | Yes             | Reference — validated       |
+| MSS110 (plugs)           | Yes             | Validated (firmware 2.2.4)  |
+| MSL610 (light)           | Yes             | Validated                   |
+| MSS310 (plugs)           | Yes             | In progress                 |
+| MSS305 (plugs)           | Yes             | Validated (firmware 8.3.15) |
+| MSS510X (plugs)          | Yes             | Reported working            |
+| MSG100 (garage doors)    | Yes             | Reported working            |
+| Other catalog families   | Yes             | Not validated               |
+
+21 shipped profiles across the catalog.
 
 <!-- END SUPPORT SUMMARY -->
 
