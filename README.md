@@ -301,5 +301,8 @@ created by Alberto Geniola, under the **MIT license**. The original copyright
 and license notice are kept in `LICENSE`, with a line for the fork changes.
 See also `NOTICE`, `MODIFICATIONS.md` and `LEGAL.md`.
 
+The project-wide history and version milestones are in the
+[Meross Local Suite history](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/history/PROJECT-HISTORY.en.md).
+
 This fork is neither affiliated with, approved by, nor sponsored by Meross or
 the upstream author. Meross is a trademark of its respective owner.
