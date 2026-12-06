@@ -274,6 +274,7 @@ Assistant. A new GitHub release is published for each version.
 | Problem | Check |
 |---|---|
 | HACS cannot find the repository | public repository, **Integration** category, published release |
+| Devices missing after re-adding the Home Assistant integration entry | Removing the entry leaves devices paired and keeps their data on the broker. After re-adding it, check that Home Assistant can reach the same broker over HTTPS and MQTT, that you signed in with the local account that owns the devices, and that the broker's profile catalog includes profiles for them. |
 | No device discovered | add-on running, device ONLINE, correct local account |
 | HTTP connection error | broker address and HTTPS port `2004` (TLS required) |
 | HTTPS certificate rejected | update the broker to 1.3.0 (valid CA) |
