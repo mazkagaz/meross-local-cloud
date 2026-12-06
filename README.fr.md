@@ -300,5 +300,8 @@ créé par Alberto Geniola, sous **licence MIT**. Le copyright d'origine et la
 notice de licence sont conservés dans `LICENSE`, avec une ligne pour les
 modifications du fork. Voir aussi `NOTICE`, `MODIFICATIONS.md` et `LEGAL.md`.
 
+L’historique transversal et les jalons de version sont dans
+[l’historique de la suite Meross Local](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/history/PROJECT-HISTORY.md).
+
 Ce fork n'est ni affilié, ni approuvé, ni sponsorisé par Meross ou l'auteur
 upstream. Meross est une marque de son propriétaire respectif.
