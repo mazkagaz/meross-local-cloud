@@ -273,6 +273,7 @@ Home Assistant. Une nouvelle release GitHub est publiée pour chaque version.
 | Problème | Vérifier |
 |---|---|
 | HACS ne trouve pas le dépôt | dépôt public, catégorie **Integration**, release publiée |
+| Appareils absents après le réajout de l’entrée d’intégration dans Home Assistant | La suppression de l’entrée conserve l’appairage des appareils et leurs données sur le broker. Après le réajout, vérifiez que Home Assistant peut joindre le même broker en HTTPS et en MQTT, que vous êtes connecté avec le compte local auquel les appareils sont rattachés et que le catalogue de profils du broker contient les profils correspondants. |
 | Aucun appareil découvert | add-on démarré, appareil ONLINE, compte local correct |
 | Erreur de connexion HTTP | adresse du broker et port HTTPS `2004` (TLS obligatoire) |
 | Certificat HTTPS refusé | mettre à jour le broker en 1.3.0 (CA valide) |
