@@ -35,6 +35,8 @@ et HP110.
 
 ## Appareils supportés
 
+**En un coup d’œil :** MRS100 (référence), MSS110, MSS305 et MSL610 validés · MSS510X et MSG100 signalés fonctionnels · MSS310 en cours · les profils couvrent aussi prises, éclairages, multiprises, hubs, thermostats, capteurs, diffuseurs, purificateurs, portes de garage et compteurs d’énergie.
+
 L'intégration est pilotée par les profils du broker : elle prend en charge les
 familles du catalogue. Le MRS100 est la référence de test, pas le seul appareil
 supporté. MSS110, MSL610 et MSS305 sont validés ; MSS510X et MSG100 sont

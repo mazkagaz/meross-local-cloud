@@ -12,6 +12,8 @@ Unofficial Home Assistant integration to control Meross devices paired to a
 **local broker**, without the Meross cloud in daily use. Only local mode is
 supported: no official cloud credentials are used.
 
+**Supported families at a glance:** MRS100 (reference), MSS110, MSS305 and MSL610 validated · MSS510X and MSG100 reported working · MSS310 in progress · profiles also cover many plugs, lights, hubs, thermostats, sensors, diffusers, purifiers, garage doors and energy meters. See the [supported-device matrix](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.md).
+
 ## Quick install
 
 1. First install the

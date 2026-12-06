@@ -34,6 +34,8 @@ HP110.
 
 ## Supported devices
 
+**At a glance:** MRS100 (reference), MSS110, MSS305 and MSL610 validated · MSS510X and MSG100 reported working · MSS310 in progress · profiles also cover plugs, lights, power strips, hubs, thermostats, sensors, diffusers, purifiers, garage doors and energy meters.
+
 The integration is profile-driven: it supports the families in the broker
 catalog. The MRS100 is the reference device, not the only supported one.
 MSS110, MSL610 and MSS305 are validated; MSS510X and MSG100 are reported
