@@ -66,12 +66,16 @@ MRS100 ──MQTT/TLS──> Meross Local Broker add-on ──API/MQTT──> th
 
 ## Version compatibility
 
-| Component | Current version | Notes |
-|---|---|---|
-| Meross Local Cloud | 4.1.1 | this integration, profile engine 2.7 |
-| Meross Local Broker | 1.10.2 | minimum 1.3.0; full catalog; 1.3.1 shutter fix; 1.4.6 MRS100 icons; 1.4.8 Position; **1.5.0 for HA Container**; **1.6.2 for MSL610**, **1.6.3 for Clock sync**, **1.7.0 for MSS110/MSS310 ToggleX**, **1.7.10 for MRS100 backlight**, **1.9.2 for active time rules**, **1.9.3 for the persistent Local Agent secret**, **1.10.0 for Debian trixie and non-root services**, **1.10.2 for Local Agent TLS serialization**, **1.10.1 for complete log downloads** |
-| Meross Local Pairer | 2.5.1 | HTTPS 2004 only |
-| Home Assistant | 2025.6 | tested with 2026.12 (pytest-homeassistant 2026.12.0) |
+<!-- BEGIN VERSION TABLE -->
+
+| Component           | Current version | Notes                                                                                                                                                                                                                                   |
+| ------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Meross Local Cloud  | 4.1.1           | Profile engine 2.7; **3.0.0-beta.3+** for immediate Unbind.                                                                                                                                                                             |
+| Meross Local Broker | 1.10.2          | Minimum 1.2.1 (1.3.0 for the integration); **1.4.8+** for MRS100 Position; **1.5.0+** for HA Container; **1.9.2** for active time rules; **1.9.3** for the persistent Local Agent secret; **1.10.2** for Local Agent TLS serialization. |
+| Meross Local Pairer | 2.5.1           | HTTPS 2004 only; Android 7.0+.                                                                                                                                                                                                          |
+| Home Assistant      | 2025.6          | Minimum 2025.6; tested with 2026.12.                                                                                                                                                                                                    |
+
+<!-- END VERSION TABLE -->
 
 ## Beta channel
 
