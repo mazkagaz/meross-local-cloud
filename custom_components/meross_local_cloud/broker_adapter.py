@@ -57,6 +57,11 @@ _TOTAL_BUDGET = 20
 _MAX_COMPILE_ERRORS = 20
 CATALOG_CHECK_INTERVAL = 60.0
 RECONNECT_REFRESH_DELAYS = (0.0, 5.0, 15.0, 30.0)
+STARTUP_RETRY_DELAYS = (5.0, 15.0, 30.0, 60.0, 120.0)
+
+
+def _startup_retry_delay(attempt: int) -> float:
+    return STARTUP_RETRY_DELAYS[min(attempt, len(STARTUP_RETRY_DELAYS) - 1)]
 
 
 def unsupported_device_issue(device_uuid: str) -> str:
@@ -126,6 +131,9 @@ class BrokerProfileAdapter:
         self._ever_connected = False
         self._transport_lost = False
         self._reconnect_task: Optional[asyncio.Task] = None
+        self._retry_task: Optional[asyncio.Task] = None
+        self._retry_attempt = 0
+        self._stopping = False
         self._state_store = None
         self._save_task: Optional[asyncio.Task] = None
         self._restored_runtime_entities = 0
@@ -256,10 +264,50 @@ class BrokerProfileAdapter:
                 _LOGGER.exception("Profile entity listener failed")
 
     def start_background(self, hass: HomeAssistant) -> None:
+        if self._stopping:
+            return
+        if self._retry_task is not None and not self._retry_task.done():
+            return
         if self._task is None or self._task.done():
-            self._task = hass.async_create_task(self.async_start())
+            self._retry_attempt = 0
+            self._launch_start()
+
+    def _launch_start(self) -> None:
+        if self._stopping:
+            return
+        if self._task is not None and not self._task.done():
+            return
+        self._task = self._hass.async_create_task(self.async_start())
+
+    def _schedule_retry(self) -> None:
+        """Retry a failed startup probe with a bounded backoff."""
+        if self._stopping or self.state != "error":
+            return
+        if self._retry_task is not None and not self._retry_task.done():
+            return
+        delay = _startup_retry_delay(self._retry_attempt)
+        self._retry_attempt += 1
+        _LOGGER.info(
+            "Broker profile backend not ready; retrying in %.0f s", delay)
+
+        create = getattr(self._hass, "async_create_task", None)
+        if create is None:
+            return
+
+        async def _retry() -> None:
+            try:
+                await asyncio.sleep(delay)
+            except asyncio.CancelledError:
+                raise
+            self._retry_task = None
+            if not self._stopping and self.state == "error":
+                self._launch_start()
+
+        self._retry_task = create(_retry())
 
     async def async_start(self) -> None:
+        if self._stopping:
+            return
         self.state = "starting"
         self.last_error = None
         try:
@@ -273,16 +321,27 @@ class BrokerProfileAdapter:
             self.last_error = f"timeout after {_TOTAL_BUDGET}s"
             self.state = "error"
             _LOGGER.warning("Broker profile backend: %s", self.last_error)
+            await self._async_cleanup_failed_probe()
         except Exception as err:  # noqa: BLE001 - probe must not break setup
             self.last_error = str(err)
             self.state = "error"
             _LOGGER.warning("Broker profile backend unavailable: %s", err)
+            await self._async_cleanup_failed_probe()
         else:
             self.state = "error" if self.last_error else "connected"
             if self.state == "connected":
+                self._retry_attempt = 0
                 self._notify_ready()
                 self._start_catalog_watch()
+        if self.state == "error":
+            self._schedule_retry()
         self._notify_changed()
+
+    async def _async_cleanup_failed_probe(self) -> None:
+        transport, self._transport = self._transport, None
+        if transport is not None:
+            with contextlib.suppress(Exception):
+                await transport.async_stop()
 
     async def _async_probe(self) -> None:
         mqtt_host, mqtt_port = self._coordinator.mqtt_address
@@ -806,6 +865,7 @@ class BrokerProfileAdapter:
             len(self.registry.skipped), len(self.registry.errors))
 
     async def async_stop(self) -> None:
+        self._stopping = True
         task, self._task = self._task, None
         if task is not None and not task.done():
             task.cancel()
@@ -821,6 +881,11 @@ class BrokerProfileAdapter:
             reconnect_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await reconnect_task
+        retry_task, self._retry_task = self._retry_task, None
+        if retry_task is not None and not retry_task.done():
+            retry_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await retry_task
         for scheduler in self.schedulers.values():
             await scheduler.async_stop()
         self.schedulers.clear()
