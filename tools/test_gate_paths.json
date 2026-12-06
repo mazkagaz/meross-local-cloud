@@ -144,6 +144,13 @@
           "tests/test_profile_parity.py",
           "tests/test_profile_runtime.py"
         ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/broker_adapter.py",
+        "tests": [
+          "tests/test_broker_start_retry.py",
+          "tests/functional/test_startup_retry_functional.py"
+        ]
       }
     ]
   }
