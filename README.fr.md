@@ -37,7 +37,20 @@ et HP110.
 
 <!-- BEGIN SUPPORT SUMMARY -->
 
-**Support des appareils en un coup d’œil :** MRS100 (référence), MSS110, MSL610 et MSS305 validés · MSS510X et MSG100 signalés fonctionnels · MSS310 en cours · 21 profils livrés dans le catalogue. Voir la [matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md).
+**Support des appareils en un coup d’œil** — voir la [matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md) pour les détails et les issues.
+
+| Famille                      | Profil + tests | Matériel réel            |
+| ---------------------------- | -------------- | ------------------------ |
+| MRS100 (volets)              | Yes            | Référence — validé       |
+| MSS110 (prises)              | Yes            | Validé (firmware 2.2.4)  |
+| MSL610 (lumière)             | Yes            | Validé                   |
+| MSS310 (prises)              | Yes            | En cours                 |
+| MSS305 (prises)              | Yes            | Validé (firmware 8.3.15) |
+| MSS510X (prises)             | Yes            | Rapporté fonctionnel     |
+| MSG100 (portes de garage)    | Yes            | Rapporté fonctionnel     |
+| Autres familles du catalogue | Yes            | Non validé               |
+
+21 profils livrés dans le catalogue.
 
 <!-- END SUPPORT SUMMARY -->
 
