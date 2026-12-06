@@ -65,12 +65,16 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 
 ## Compatibilité des versions
 
-| Brique | Version actuelle | Remarques |
-|---|---|---|
-| Meross Local Cloud | 4.1.1 | cette intégration, moteur profils 2.7 |
-| Meross Local Broker | 1.10.2 | minimum 1.3.0 ; catalogue complet ; 1.3.1 volet ; 1.4.6 icônes MRS100 ; 1.4.8 Position ; **1.5.0 pour HA Container** ; **1.6.2 pour MSL610**, **1.6.3 pour la synchro Clock**, **1.7.0 pour ToggleX MSS110/MSS310**, **1.7.10 pour le rétroéclairage MRS100**, **1.9.2 pour les règles d'heure actives**, **1.9.3 pour le secret Local Agent persistant**, **1.10.0 pour Debian trixie et les services non-root**, **1.10.2 pour la sérialisation TLS du Local Agent**, **1.10.1 pour les logs courants complets** |
-| Meross Local Pairer | 2.5.1 | HTTPS 2004 uniquement |
-| Home Assistant | 2025.6 | testé avec 2026.12 (pytest-homeassistant 2026.12.0) |
+<!-- BEGIN VERSION TABLE -->
+
+| Brique              | Version actuelle | Remarques                                                                                                                                                                                                                                                      |
+| ------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Meross Local Cloud  | 4.1.1            | Moteur de profils 2.7 ; **3.0.0-beta.3+** pour un Unbind immédiat.                                                                                                                                                                                             |
+| Meross Local Broker | 1.10.2           | Minimum 1.2.1 (1.3.0 pour l'intégration) ; **1.4.8+** pour Position MRS100 ; **1.5.0+** pour HA Container ; **1.9.2** pour les règles d'heure actives ; **1.9.3** pour le secret Local Agent persistant ; **1.10.2** pour la sérialisation TLS du Local Agent. |
+| Meross Local Pairer | 2.5.1            | HTTPS 2004 uniquement ; Android 7.0+.                                                                                                                                                                                                                          |
+| Home Assistant      | 2025.6           | Minimum 2025.6 ; testé avec 2026.12.                                                                                                                                                                                                                           |
+
+<!-- END VERSION TABLE -->
 
 ## Canal de test (bêta)
 
