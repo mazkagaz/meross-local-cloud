@@ -12,7 +12,11 @@ Intégration Home Assistant non officielle pour piloter des appareils Meross
 appairés à un **broker local**, sans cloud Meross au quotidien. Seul le mode
 local est proposé : aucun identifiant du cloud officiel n'est utilisé.
 
-**Familles supportées en un coup d’œil :** MRS100 (référence), MSS110, MSS305 et MSL610 validés · MSS510X et MSG100 signalés fonctionnels · MSS310 en cours · les profils couvrent aussi de nombreuses prises, éclairages, hubs, thermostats, capteurs, diffuseurs, purificateurs, portes de garage et compteurs d’énergie. Voir la [matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md).
+<!-- BEGIN SUPPORT SUMMARY -->
+
+**Support des appareils en un coup d’œil :** MRS100 (référence), MSS110, MSL610 et MSS305 validés · MSS510X et MSG100 signalés fonctionnels · MSS310 en cours · 21 profils livrés dans le catalogue. Voir la [matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md).
+
+<!-- END SUPPORT SUMMARY -->
 
 ## Installation rapide
 

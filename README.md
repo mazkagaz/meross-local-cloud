@@ -34,14 +34,16 @@ HP110.
 
 ## Supported devices
 
-**At a glance:** MRS100 (reference), MSS110, MSS305 and MSL610 validated · MSS510X and MSG100 reported working · MSS310 in progress · profiles also cover plugs, lights, power strips, hubs, thermostats, sensors, diffusers, purifiers, garage doors and energy meters.
+<!-- BEGIN SUPPORT SUMMARY -->
+
+**Device support at a glance:** MRS100 (reference), MSS110, MSL610 and MSS305 validated · MSS510X and MSG100 reported working · MSS310 in progress · 21 shipped profiles across the catalog. See the [supported-device matrix](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.md).
+
+<!-- END SUPPORT SUMMARY -->
 
 The integration is profile-driven: it supports the families in the broker
-catalog. The MRS100 is the reference device, not the only supported one.
-MSS110, MSL610 and MSS305 are validated; MSS510X and MSG100 are reported
-working; MSS310 is in progress. See the
+catalog. See the
 [supported-device matrix](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.md)
-for status and issue links.
+for hardware status and issue links.
 
 **Stable version 4.1.1**, compatible with broker **1.3.0 or newer** (1.10.2
 recommended; 1.4.6 for MRS100 icons, 1.4.8 for Position and typed durations,

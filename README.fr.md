@@ -35,14 +35,16 @@ et HP110.
 
 ## Appareils supportés
 
-**En un coup d’œil :** MRS100 (référence), MSS110, MSS305 et MSL610 validés · MSS510X et MSG100 signalés fonctionnels · MSS310 en cours · les profils couvrent aussi prises, éclairages, multiprises, hubs, thermostats, capteurs, diffuseurs, purificateurs, portes de garage et compteurs d’énergie.
+<!-- BEGIN SUPPORT SUMMARY -->
+
+**Support des appareils en un coup d’œil :** MRS100 (référence), MSS110, MSL610 et MSS305 validés · MSS510X et MSG100 signalés fonctionnels · MSS310 en cours · 21 profils livrés dans le catalogue. Voir la [matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md).
+
+<!-- END SUPPORT SUMMARY -->
 
 L'intégration est pilotée par les profils du broker : elle prend en charge les
-familles du catalogue. Le MRS100 est la référence de test, pas le seul appareil
-supporté. MSS110, MSL610 et MSS305 sont validés ; MSS510X et MSG100 sont
-signalés fonctionnels ; MSS310 est en cours d'intégration. L'état détaillé et
-les liens vers les issues sont dans la
-[matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md).
+familles du catalogue. Voir la
+[matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md)
+pour l'état matériel et les liens vers les issues.
 
 **Version stable 4.1.1**, compatible avec le broker **1.3.0 ou plus récent**
 (1.10.2 recommandé ; 1.4.6 pour les icônes MRS100, 1.4.8 pour Position et les
