@@ -1,3 +1,16 @@
+## 4.1.2 — reprise automatique après redémarrage
+
+- le backend de profils réessaie automatiquement après un démarrage raté :
+  **5, 15, 30, 60 puis 120 s** ;
+- plus besoin de recharger l’intégration après un redémarrage HAOS lorsque le
+  broker n’est pas encore prêt ;
+- les tentatives ne se chevauchent pas et sont annulées au déchargement ;
+- un transport MQTT partiellement ouvert est arrêté avant la tentative
+  suivante ;
+- aucun changement de profil, d’entité ou de contrat API ;
+- moteur de profils **2.7.0** inchangé ; broker **1.10.2** recommandé ;
+- tests : **654 passed**.
+
 ## 4.1.1 — sensor_fast à 5 secondes
 
 - correction de la politique `sensor_fast` : interrogation toutes les **5 s**
