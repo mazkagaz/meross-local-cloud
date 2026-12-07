@@ -95,7 +95,10 @@ entities:
       set_brightness:
         namespace: Appliance.Control.Light
         payload:
-          { channel: $channel, light: { onoff: 1, luminance: $value, capacity: 4 } }
+          {
+            channel: $channel,
+            light: { onoff: 1, luminance: $value, capacity: 4 },
+          }
       set_rgb:
         namespace: Appliance.Control.Light
         payload:
