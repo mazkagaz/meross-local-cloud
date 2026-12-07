@@ -1,9 +1,9 @@
 schema_version: 3
 profile:
   id: meross.msxh0
-  version: "2026.11.0"
-  requires_engine: ">=2.2"
-  description: "Diffuseur msxh0 : spray et éclairage."
+  version: "2026.12.1"
+  requires_engine: ">=2.5"
+  description: "Diffuseur MSXH0 : spray et éclairage."
 match:
   type: [msxh0]
   abilities:
@@ -14,11 +14,15 @@ payloads:
     content: control
     fields:
       spray:
-        type: object
-        fields:
-          channel: { type: integer }
-          mode: { type: integer }
-          lmTime: { type: integer }
+        type: array
+        items:
+          type: object
+          fields:
+            channel: { type: integer }
+            mode: { type: integer }
+            lmTime: { type: integer }
+            lastMode: { type: integer }
+            onoffTime: { type: integer }
   Appliance.Control.Light:
     methods: [GET, SET, GETACK, SETACK, PUSH]
     content: control
@@ -38,15 +42,37 @@ entities:
     name: "Spray"
     state:
       namespace: Appliance.Control.Spray
+      channel: $channel
+      select: { path: spray, key: channel }
       fields:
-        value: { path: spray.mode, on_values: [1, 2] }
+        onoff: { path: mode, on_values: [1, 2] }
     commands:
       turn_on:
         namespace: Appliance.Control.Spray
-        payload: { spray: { channel: $channel, mode: 1 } }
+        payload: { spray: { channel: $channel, mode: 2 } }
       turn_off:
         namespace: Appliance.Control.Spray
         payload: { spray: { channel: $channel, mode: 0 } }
+
+  - key: spray_mode
+    platform: number
+    channel: 0
+    name: "Spray mode"
+    min_value: 0
+    max_value: 2
+    step: 1
+    mode: box
+    state:
+      namespace: Appliance.Control.Spray
+      channel: $channel
+      select: { path: spray, key: channel }
+      fields:
+        value: mode
+    commands:
+      set_value:
+        namespace: Appliance.Control.Spray
+        value_scale: 1
+        payload: { spray: { channel: $channel, mode: $value } }
 
   - key: light
     platform: light
@@ -68,7 +94,9 @@ entities:
         payload: { channel: $channel, light: { onoff: 0 } }
       set_brightness:
         namespace: Appliance.Control.Light
-        payload: { channel: $channel, light: { luminance: $value } }
+        payload:
+          { channel: $channel, light: { onoff: 1, luminance: $value, capacity: 4 } }
       set_rgb:
         namespace: Appliance.Control.Light
-        payload: { channel: $channel, light: { rgb: $value } }
+        payload:
+          { channel: $channel, light: { onoff: 1, rgb: $value, capacity: 1 } }

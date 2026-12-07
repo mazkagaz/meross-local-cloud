@@ -93,8 +93,10 @@ SIMPLE_CASES = {
                       "min_temp": 5.0, "max_temp": 35.0}}),
     ],
     "msxh0": [
-        (SPRAY_CTL, {"spray": {"channel": 0, "mode": 1}},
-         {"spray": {"value": True}}),
+        (SPRAY_CTL, {"spray": [{"channel": 0, "mode": 1}]},
+         {"spray": {"onoff": True}, "spray_mode": {"value": 1}}),
+        (SPRAY_CTL, {"spray": {"channel": 0, "mode": 0}},
+         {"spray": {"onoff": False}, "spray_mode": {"value": 0}}),
         (LIGHT, {"channel": 0, "light": {"onoff": 1, "luminance": 50}},
          {"light": {"onoff": 1, "brightness": 50}}),
     ],

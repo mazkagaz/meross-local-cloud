@@ -1053,7 +1053,7 @@ class Msxh0Simulator:
                              "macAddress": "AA:BB:CC:DD:EE:0B"},
                 "firmware": {"version": "3.1.5"},
                 "online": {"status": 1},
-            }, "digest": {"spray": {"channel": 0, "mode": self.mode},
+            }, "digest": {"spray": [{"channel": 0, "mode": self.mode}],
                           "light": {"channel": 0, **self.light}}},
             "ability": {self.SPRAY: {}, self.LIGHT: {}},
         })
@@ -1091,9 +1091,11 @@ class Msxh0Simulator:
 
     def emit(self, method="PUSH"):
         if self.bus is not None:
-            for namespace in (self.SPRAY, self.LIGHT):
-                self.bus.publish(self.uuid, namespace,
-                                 self._body(namespace), method)
+            self.bus.publish(self.uuid, self.SPRAY,
+                             {"spray": [{"channel": 0, "mode": self.mode}]},
+                             method)
+            self.bus.publish(self.uuid, self.LIGHT,
+                             self._body(self.LIGHT), method)
 
 
 class HP110Simulator:

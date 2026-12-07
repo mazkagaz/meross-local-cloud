@@ -956,7 +956,7 @@ def test_lazy_compilation_cache_uses_id_version_and_digest():
     ("ms600", {"presence", "distance", "illuminance"}),
     ("em", {"power", "voltage", "current", "consumption",
             "power_factor"}),
-    ("msxh0", {"spray", "light"}),
+    ("msxh0", {"spray", "spray_mode", "light"}),
     ("hp110", {"power", "light"}),
     ("mfc", {"fan"}),
     ("mss425", {"outlet"}),
