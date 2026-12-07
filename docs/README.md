@@ -41,6 +41,7 @@
 ### Exploitation
 
 - [Branches, versions et publication](operations/RELEASING.md)
+- [Contrôles avant push](operations/PREFLIGHT.md)
 
 ### Migration
 
