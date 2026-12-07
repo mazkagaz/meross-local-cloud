@@ -274,14 +274,32 @@ async def test_msxh0_spray_and_light_over_the_bus(hass):
     runtime = adapter.runtimes["sx1"]
     try:
         assert await wait_for(lambda: runtime.entities["spray"].values)
-        assert runtime.entities["spray"].values["value"] is False
+        assert runtime.entities["spray"].values["onoff"] is False
+        assert runtime.entities["spray_mode"].values["value"] == 0
         assert runtime.entities["light"].values["onoff"] == 0
 
         await adapter.async_send(
             "sx1", "Appliance.Control.Spray", "SET",
             {"spray": {"channel": 0, "mode": 1}})
         assert simulator.mode == 1
-        assert runtime.entities["spray"].values["value"] is True
+        assert runtime.entities["spray"].values["onoff"] is True
+        assert runtime.entities["spray_mode"].values["value"] == 1
+
+        simulator.mode = 2
+        simulator.emit()
+        assert runtime.entities["spray"].values["onoff"] is True
+        assert runtime.entities["spray_mode"].values["value"] == 2
+
+        await adapter.async_send(
+            "sx1", "Appliance.Control.Light", "SET",
+            {"channel": 0, "light": {"onoff": 1, "rgb": 0x112233,
+                                     "capacity": 1}})
+        assert simulator.light["rgb"] == 0x112233
+        await adapter.async_send(
+            "sx1", "Appliance.Control.Light", "SET",
+            {"channel": 0, "light": {"onoff": 1, "luminance": 40,
+                                     "capacity": 4}})
+        assert simulator.light["luminance"] == 40
     finally:
         await adapter.async_stop()
 

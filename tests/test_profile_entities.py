@@ -167,6 +167,30 @@ async def test_switch_state_ids_and_command(hass):
         {"togglex": {"channel": 0, "onoff": 0}})
 
 
+async def test_msxh0_spray_switch_and_mode(hass):
+    device = runtime("msxh0")
+    device.dispatch("Appliance.Control.Spray", "PUSH", {
+        "spray": [{"channel": 0, "mode": 1}]})
+    adapter = FakeAdapter(device)
+    switches = await setup_entities(hass, adapter, HA_SWITCH, entry())
+    spray = next(
+        item for item in switches.entities if item._spec.key == "spray")
+
+    assert spray.is_on is True
+
+    numbers = await setup_entities(hass, adapter, HA_NUMBER, entry())
+    spray_mode = next(
+        item for item in numbers.entities if item._spec.key == "spray_mode")
+    assert spray_mode.native_value == 1
+
+    await spray.async_turn_off()
+    assert adapter.sent[-1][3] == {
+        "spray": {"channel": 0, "mode": 0}}
+    await spray_mode.async_set_native_value(2)
+    assert adapter.sent[-1][3] == {
+        "spray": {"channel": 0, "mode": 2}}
+
+
 async def test_light_mapping_and_commands(hass):
     device = runtime("msl120")
     device.entities["light"].values.update(
@@ -696,6 +720,27 @@ async def test_humidifier_entity(hass):
     await entity.async_turn_off()
     assert adapter.sent[-1][3] == {
         "spray": {"channel": 0, "mode": 0}}
+
+
+async def test_msxh0_light_commands_include_capacity(hass):
+    device = runtime("msxh0")
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(rgb_color=(0x11, 0x22, 0x33))
+    assert adapter.sent[0] == (
+        "u1", "Appliance.Control.Light", "SET",
+        {"channel": 0, "light": {
+            "onoff": 1, "rgb": 0x112233, "capacity": 1}})
+
+    await light.async_turn_on(brightness=128)
+    payloads = [sent[3] for sent in adapter.sent
+                if sent[1] == "Appliance.Control.Light"]
+    assert any(payload.get("light", {}).get("luminance") == 50
+               and payload["light"].get("onoff") == 1
+               and payload["light"].get("capacity") == 4
+               for payload in payloads)
 
 
 async def test_legacy_unique_ids_when_only_mode(hass):
