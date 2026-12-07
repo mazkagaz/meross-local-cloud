@@ -1,9 +1,9 @@
 schema_version: 3
 profile:
   id: meross.mss310
-  version: "2026.12.0"
-  requires_engine: ">=1.1"
-  description: "Prise connectée avec mesure de consommation."
+  version: "2026.12.1"
+  requires_engine: ">=2.6"
+  description: "Prise connectée MSS310 : variante du profil MSS305 avec consommation."
 match:
   type: [mss310]
   abilities:
