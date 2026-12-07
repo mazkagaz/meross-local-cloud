@@ -7,12 +7,91 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
+  tests:
+    name: Release tests and evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MEROSS_BROKER_REPO: ${{ github.workspace }}/broker-src
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check out the pinned broker contracts
+        uses: actions/checkout@v7
+        with:
+          repository: mazkagaz/meross-local-broker
+          ref: 3acd3b12a6c2d64bfacc760da47c1ba071fb580b
+          path: broker-src
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: tests/requirements_test.txt
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r tests/requirements_test.txt
+
+      - name: Check documentation translations
+        run: python tools/check_docs_translations.py
+
+      - name: Run the integration test suite
+        run: |
+          mkdir -p reports
+          python -m pytest -q --junitxml=reports/pytest.xml
+
+      - name: Build the release evidence archive
+        env:
+          EVIDENCE_DIR: ${{ runner.temp }}/evidence
+        run: |
+          mkdir -p "$EVIDENCE_DIR"
+          if [ -d reports ]; then cp -R reports/. "$EVIDENCE_DIR/"; fi
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from datetime import datetime, timezone
+          from pathlib import Path
+          root = Path(os.environ["EVIDENCE_DIR"])
+          files = []
+          for path in sorted(p for p in root.rglob("*") if p.is_file()):
+              files.append({
+                  "path": str(path.relative_to(root)),
+                  "size": path.stat().st_size,
+                  "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+              })
+          manifest = {
+              "repository": os.environ["GITHUB_REPOSITORY"],
+              "tag": os.environ["GITHUB_REF_NAME"],
+              "commit": os.environ["GITHUB_SHA"],
+              "generated_at": datetime.now(timezone.utc).isoformat(),
+              "tests": "passed",
+              "files": files,
+          }
+          (root / "manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          PY
+          cd "$EVIDENCE_DIR"
+          zip -qr "$RUNNER_TEMP/evidence-${GITHUB_REF_NAME}.zip" .
+
+      - name: Upload release evidence
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-evidence
+          path: ${{ runner.temp }}/evidence-*.zip
+          if-no-files-found: error
+
   release:
+    name: GitHub Release
+    needs: tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@v7
 
       - name: Validate the tag against the manifest
         run: |
@@ -43,12 +122,21 @@ jobs:
           print(section)
           PY
 
+      - name: Download release evidence
+        uses: actions/download-artifact@v8
+        with:
+          name: release-evidence
+          path: ${{ runner.temp }}/release-evidence
+
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          EVIDENCE="${RUNNER_TEMP}/release-evidence/evidence-${GITHUB_REF_NAME}.zip"
+          test -f "$EVIDENCE"
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "Release $GITHUB_REF_NAME already exists."
+            gh release upload "$GITHUB_REF_NAME" "$EVIDENCE" --clobber
+            echo "Release $GITHUB_REF_NAME already exists; evidence refreshed."
             exit 0
           fi
           PRERELEASE=""
@@ -57,4 +145,5 @@ jobs:
           esac
           gh release create "$GITHUB_REF_NAME" --target "$GITHUB_SHA" \
             $PRERELEASE --title "Meross Local Cloud $GITHUB_REF_NAME" \
-            --notes-file "$RUNNER_TEMP/release-notes.md"
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            "$EVIDENCE"
