@@ -45,6 +45,7 @@ et HP110.
 | MSS110 (prises)              | Yes            | Validé (firmware 2.2.4)  |
 | MSL610 (lumière)             | Yes            | Validé                   |
 | MSS310 (prises)              | Yes            | En cours                 |
+| MSXH0 (diffuseur)            | Yes            | En cours                 |
 | MSS305 (prises)              | Yes            | Validé (firmware 8.3.15) |
 | MSS510X (prises)             | Yes            | Rapporté fonctionnel     |
 | MSG100 (portes de garage)    | Yes            | Rapporté fonctionnel     |
