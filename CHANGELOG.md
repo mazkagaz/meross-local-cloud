@@ -1,16 +1,16 @@
-## 4.1.3 — composants de profil optionnels
+# Changelog
 
-- le moteur de profils passe à **2.7.1** ;
-- prise en charge de `requires.abilities` sur les entités, les namespaces,
-  l’énergie et les templates de sous-appareils ;
-- les entités et le polling d’un composant optionnel sont omis lorsque
-  l’appareil n’annonce pas les abilities requises ;
-- ajout d’une priorité de matching explicite (`match.priority`) pour départager
-  deux profils de même préfixe ;
-- aucun profil broker ne change dans cette version : la fonctionnalité est
-  préparatoire à MSP-2/MSP-3 ;
-- broker **1.10.3** recommandé ;
-- tests : **665 passed**.
+English entries from 4.1.3 onward. Older entries remain in French.
+
+## 4.1.3 — optional profile components
+
+- profile engine updated to **2.7.1**;
+- support for `requires.abilities` on entities, namespaces, energy and subdevice templates;
+- optional entities and polling are omitted when the device does not advertise the required abilities;
+- explicit `match.priority` tie-break for profiles sharing the same prefix;
+- no broker profile changes in this release; this is preparatory work for MSP-2/MSP-3;
+- broker **1.10.3** recommended;
+- tests: **665 passed**.
 
 ## 4.1.2 — reprise automatique après redémarrage
 
