@@ -57,6 +57,7 @@ class NamespaceSpec:
     digest: Optional[str] = None
     polling: PollingSpec = field(default_factory=PollingSpec)
     content: Optional[str] = None
+    requires: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -115,6 +116,7 @@ class EntitySpec:
     quirks: Tuple[Dict[str, Any], ...] = ()
     capabilities: Optional[Dict[str, Any]] = None
     legacy_classifiers: Tuple[str, ...] = ()
+    requires: Tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -133,6 +135,7 @@ class EnergySpec:
     total: EnergyMeter
     today: EnergyMeter
     hour: EnergyMeter
+    requires: Tuple[str, ...] = ()
 
 
 @dataclass

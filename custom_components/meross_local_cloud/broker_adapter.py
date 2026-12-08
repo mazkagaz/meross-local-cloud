@@ -424,7 +424,8 @@ class BrokerProfileAdapter:
                 continue
             self.devices_matched += 1
             compiled = expand_channel_entities(
-                self.compiler.compile(result.profile),
+                self.compiler.compile(
+                    result.profile, descriptor["abilities"]),
                 descriptor.get("channels") or ())
             for warning in compiled.warnings:
                 _LOGGER.debug("Profile warning: %s", warning)

@@ -1240,3 +1240,120 @@ def test_energy_source_must_be_a_declared_sensor():
 
     assert compiled.energy is None
     assert any("source" in error for error in compiled.errors)
+
+
+def _requires(ability="Appliance.Control.Electricity"):
+    return {"abilities": [ability]}
+
+
+def test_requires_filters_optional_entity_and_namespace():
+    data = doc(
+        entities=[entity(key="optional", requires=_requires())],
+        payloads={
+            TOGGLE_NS: {
+                "methods": ["GETACK", "PUSH"],
+                "fields": {},
+                "requires": _requires(),
+            },
+        },
+    )
+
+    without = compile_profile(meta(data))
+    with_ability = compile_profile(
+        meta(data), abilities={"Appliance.Control.Electricity"})
+
+    assert without.entities == {}
+    assert without.namespaces == {}
+    assert without.errors == []
+    assert with_ability.entities["optional"].requires == (
+        "Appliance.Control.Electricity",)
+    assert TOGGLE_NS in with_ability.namespaces
+    assert with_ability.namespaces[TOGGLE_NS].requires == (
+        "Appliance.Control.Electricity",)
+
+
+def test_requires_needs_every_declared_ability():
+    data = doc(entities=[entity(key="optional", requires={
+        "abilities": ["Appliance.Control.ToggleX",
+                      "Appliance.Control.Electricity"]})])
+
+    compiled = compile_profile(
+        meta(data), abilities={"Appliance.Control.ToggleX"})
+
+    assert compiled.entities == {}
+
+
+def test_invalid_requires_is_a_compile_error():
+    data = doc(entities=[entity(key="optional", requires={
+        "abilities": "Appliance.Control.ToggleX"})])
+
+    compiled = compile_profile(
+        meta(data), abilities={"Appliance.Control.ToggleX"})
+
+    assert compiled.entities == {}
+    assert any("requires.abilities" in error for error in compiled.errors)
+
+
+def test_optional_energy_is_skipped_without_its_ability():
+    data = doc(
+        entities=[{
+            "key": "power",
+            "platform": "sensor",
+            "channel": 0,
+            "unit": "W",
+            "state": {
+                "namespace": "Appliance.Control.Electricity",
+                "fields": {"value": "power"},
+            },
+            "requires": _requires(),
+        }],
+        payloads={
+            "Appliance.Control.Electricity": {
+                "methods": ["GETACK", "PUSH"],
+                "content": "sensor_fast",
+                "fields": {},
+                "requires": _requires(),
+            },
+        },
+    )
+    data["energy"] = {
+        "requires": _requires(),
+        "source": "power",
+        "total": {"key": "energy_total"},
+        "today": {"key": "energy_today"},
+        "hour": {"key": "energy_hour"},
+    }
+
+    without = compile_profile(meta(data))
+    with_ability = compile_profile(
+        meta(data), abilities={"Appliance.Control.Electricity"})
+
+    assert without.energy is None
+    assert without.errors == []
+    assert "power" not in without.entities
+    assert with_ability.energy is not None
+    assert "power" in with_ability.entities
+
+
+def test_compiler_cache_is_keyed_by_abilities():
+    data = doc(
+        entities=[entity(key="optional", requires=_requires())],
+        payloads={
+            TOGGLE_NS: {
+                "methods": ["GETACK", "PUSH"],
+                "fields": {},
+                "requires": _requires(),
+            },
+        },
+    )
+    compiler = ProfileCompiler()
+    profile = meta(data)
+
+    without = compiler.compile(profile)
+    with_ability = compiler.compile(
+        profile, {"Appliance.Control.Electricity"})
+
+    assert without is not with_ability
+    assert "optional" not in without.entities
+    assert "optional" in with_ability.entities
+    assert compiler.cache_size == 2

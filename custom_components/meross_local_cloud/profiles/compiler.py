@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import replace
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Tuple
 
 from .models import (
     CommandSpec,
@@ -75,8 +75,15 @@ def _is_number(value: Any) -> bool:
             and not isinstance(value, bool))
 
 
-def compile_profile(profile: ProfileMeta) -> CompiledProfile:
-    """Compile one profile; entity errors stay isolated."""
+def compile_profile(profile: ProfileMeta,
+                    abilities: Optional[Iterable[str]] = None) -> CompiledProfile:
+    """Compile one profile; entity errors stay isolated.
+
+    ``abilities`` filters declarations carrying a ``requires`` block. The
+    default is an empty set, so optional declarations are omitted when the
+    caller does not provide device facts.
+    """
+    ability_set = frozenset(abilities or ())
     data = profile.data if isinstance(profile.data, dict) else {}
     profile_doc = data.get("profile")
     description = (profile_doc.get("description")
@@ -87,16 +94,19 @@ def compile_profile(profile: ProfileMeta) -> CompiledProfile:
         schema_version=data.get("schema_version"),
         description=description if isinstance(description, str) else None,
     )
-    compiled.namespaces = _compile_namespaces(profile.id, data, compiled)
+    compiled.namespaces = _compile_namespaces(
+        profile.id, data, compiled, ability_set)
     _check_root_quirks(profile.id, data, compiled)
     compiled.entities = _compile_entities(
         profile.id, data, compiled.namespaces, compiled,
         uid_prefix=profile.id,
         default_device="hub",
         allow_subdevice=False,
+        abilities=ability_set,
     )
-    _compile_energy(profile.id, data, compiled)
-    compiled.subdevices = _compile_subdevices(profile.id, data, compiled)
+    _compile_energy(profile.id, data, compiled, ability_set)
+    compiled.subdevices = _compile_subdevices(
+        profile.id, data, compiled, ability_set)
     return compiled
 
 
@@ -141,14 +151,17 @@ class ProfileCompiler:
     """Lazy compilation cache keyed by (id, version, hash)."""
 
     def __init__(self) -> None:
-        self._cache: Dict[Tuple[str, Optional[str], Optional[str]],
+        self._cache: Dict[Tuple[str, Optional[str], Optional[str], Tuple[str, ...]],
                           CompiledProfile] = {}
 
-    def compile(self, profile: ProfileMeta) -> CompiledProfile:
-        key = (profile.id, profile.version, profile.digest)
+    def compile(self, profile: ProfileMeta,
+                abilities: Optional[Iterable[str]] = None) -> CompiledProfile:
+        ability_set = frozenset(abilities or ())
+        key = (profile.id, profile.version, profile.digest,
+               tuple(sorted(ability_set)))
         compiled = self._cache.get(key)
         if compiled is None:
-            compiled = compile_profile(profile)
+            compiled = compile_profile(profile, ability_set)
             self._cache[key] = compiled
         return compiled
 
@@ -157,8 +170,46 @@ class ProfileCompiler:
         return len(self._cache)
 
 
+def _compile_requires(prefix: str, raw: Dict[str, Any],
+                      compiled: CompiledProfile) -> Optional[Tuple[str, ...]]:
+    """Validate an optional ``requires`` declaration.
+
+    Returns the required abilities, or None when the declaration is invalid.
+    An empty tuple means no requirement.
+    """
+    value = raw.get("requires")
+    if value is None:
+        return ()
+    if not isinstance(value, dict):
+        compiled.errors.append(f"{prefix}: requires must be an object")
+        return None
+    unknown = set(value) - {"abilities"}
+    if unknown:
+        compiled.errors.append(
+            f"{prefix}: unknown requires field(s): "
+            + ", ".join(sorted(unknown)))
+        return None
+    abilities = value.get("abilities")
+    if abilities is None:
+        return ()
+    if (not isinstance(abilities, (list, tuple)) or
+            not abilities or
+            not all(isinstance(item, str) and item for item in abilities)):
+        compiled.errors.append(
+            f"{prefix}: requires.abilities must be a non-empty list "
+            "of strings")
+        return None
+    return tuple(abilities)
+
+
+def _requires_satisfied(required: Tuple[str, ...],
+                        abilities: FrozenSet[str]) -> bool:
+    return all(ability in abilities for ability in required)
+
+
 def _compile_namespaces(profile_id: str, data: Dict[str, Any],
-                        compiled: CompiledProfile
+                        compiled: CompiledProfile,
+                        abilities: FrozenSet[str] = frozenset()
                         ) -> Dict[str, NamespaceSpec]:
     raw_namespaces = data.get("payloads")
     if raw_namespaces is None:
@@ -173,6 +224,11 @@ def _compile_namespaces(profile_id: str, data: Dict[str, Any],
         prefix = f"{profile_id}: namespace {name}"
         if not isinstance(name, str) or not isinstance(raw, dict):
             compiled.errors.append(f"{prefix}: malformed declaration")
+            continue
+        requires = _compile_requires(prefix, raw, compiled)
+        if requires is None:
+            continue
+        if not _requires_satisfied(requires, abilities):
             continue
         methods = _compile_methods(prefix, raw, compiled)
         if methods is None:
@@ -208,6 +264,7 @@ def _compile_namespaces(profile_id: str, data: Dict[str, Any],
             digest=digest,
             polling=polling,
             content=content,
+            requires=requires,
         )
     return namespaces
 
@@ -311,7 +368,9 @@ def _compile_entities(context_id: str, data: Dict[str, Any],
                       namespaces: Dict[str, NamespaceSpec],
                       compiled: CompiledProfile, *, uid_prefix: str,
                       default_device: str,
-                      allow_subdevice: bool) -> Dict[str, EntitySpec]:
+                      allow_subdevice: bool,
+                      abilities: FrozenSet[str] = frozenset()
+                      ) -> Dict[str, EntitySpec]:
     raw_entities = data.get("entities")
     if raw_entities is None:
         return {}
@@ -342,12 +401,20 @@ def _compile_entities(context_id: str, data: Dict[str, Any],
                 f"{platform!r} ignored")
             continue
 
+        prefix = f"{context_id}: entity {label}"
+        requires = _compile_requires(prefix, raw, compiled)
+        if requires is None:
+            continue
+        if not _requires_satisfied(requires, abilities):
+            continue
+
         errors: List[str] = []
         entity = _compile_entity(
             context_id, raw, namespaces, errors,
             uid_prefix=uid_prefix,
             default_device=default_device,
             allow_subdevice=allow_subdevice,
+            requires=requires,
         )
         if errors:
             compiled.errors.extend(errors)
@@ -360,7 +427,8 @@ def _compile_entity(context_id: str, raw: Dict[str, Any],
                     namespaces: Dict[str, NamespaceSpec],
                     errors: List[str], *, uid_prefix: str,
                     default_device: str,
-                    allow_subdevice: bool) -> EntitySpec:
+                    allow_subdevice: bool,
+                    requires: Tuple[str, ...] = ()) -> EntitySpec:
     key = raw.get("key")
     label = key if isinstance(key, str) else "?"
     prefix = f"{context_id}: entity {label}"
@@ -455,11 +523,13 @@ def _compile_entity(context_id: str, raw: Dict[str, Any],
         quirks=quirks,
         capabilities=capabilities,
         legacy_classifiers=tuple(legacy_classifiers),
+        requires=requires,
     )
 
 
 def _compile_energy(profile_id: str, data: Dict[str, Any],
-                    compiled: CompiledProfile) -> None:
+                    compiled: CompiledProfile,
+                    abilities: FrozenSet[str] = frozenset()) -> None:
     """Compile the optional derived-energy block into output sensors."""
     raw = data.get("energy")
     if raw is None:
@@ -467,6 +537,9 @@ def _compile_energy(profile_id: str, data: Dict[str, Any],
     prefix = f"{profile_id}: energy"
     if not isinstance(raw, dict):
         compiled.errors.append(f"{prefix}: must be an object")
+        return
+    requires = _compile_requires(prefix, raw, compiled)
+    if requires is None or not _requires_satisfied(requires, abilities):
         return
     source = raw.get("source")
     if not isinstance(source, str) or source not in compiled.entities:
@@ -513,6 +586,7 @@ def _compile_energy(profile_id: str, data: Dict[str, Any],
             device_class="energy",
             unit="kWh",
             legacy_classifiers=(key,),
+            requires=requires,
         )
 
     compiled.energy = EnergySpec(
@@ -520,11 +594,13 @@ def _compile_energy(profile_id: str, data: Dict[str, Any],
         total=meters["total"],
         today=meters["today"],
         hour=meters["hour"],
+        requires=requires,
     )
 
 
 def _compile_subdevices(profile_id: str, data: Dict[str, Any],
-                        compiled: CompiledProfile
+                        compiled: CompiledProfile,
+                        abilities: FrozenSet[str] = frozenset()
                         ) -> Tuple[SubDeviceTemplate, ...]:
     raw_subdevices = data.get("subdevices")
     if raw_subdevices is None:
@@ -539,6 +615,9 @@ def _compile_subdevices(profile_id: str, data: Dict[str, Any],
         if not isinstance(raw, dict):
             compiled.errors.append(f"{uid}: malformed template")
             continue
+        requires = _compile_requires(uid, raw, compiled)
+        if requires is None or not _requires_satisfied(requires, abilities):
+            continue
         match = raw.get("match")
         types = match.get("type") if isinstance(match, dict) else None
         if (not isinstance(match, dict)
@@ -551,13 +630,14 @@ def _compile_subdevices(profile_id: str, data: Dict[str, Any],
         if name is not None and not isinstance(name, str):
             compiled.errors.append(f"{uid}: name must be a string")
             name = None
-        namespaces = _compile_namespaces(uid, raw, compiled)
+        namespaces = _compile_namespaces(uid, raw, compiled, abilities)
         _check_root_quirks(uid, raw, compiled)
         entities = _compile_entities(
             uid, raw, namespaces, compiled,
             uid_prefix=uid,
             default_device="subdevice",
             allow_subdevice=True,
+            abilities=abilities,
         )
         templates.append(SubDeviceTemplate(
             uid=uid,

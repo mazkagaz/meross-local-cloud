@@ -267,3 +267,10 @@ def test_em_profile_expands_sensors_per_channel():
     assert runtime.entities["current_2"].values["value"] == 5.2
     assert runtime.entities["consumption_2"].values["value"] == 45.0
     assert runtime.entities["power_factor_1"].values["value"] == 0.95
+
+
+def test_compiled_specs_default_to_no_requirements():
+    profile = compiled("mss")
+
+    assert profile.entities["switch"].requires == ()
+    assert profile.namespaces[TOGGLE].requires == ()

@@ -131,7 +131,7 @@ async def test_f4_initial_sensor_poll_and_push_suppression(hass):
 async def test_engine_version_is_reported_by_the_adapter(hass):
     adapter, _ = await start_adapter(hass)
     try:
-        assert adapter.summary()["engine_version"] == "2.7.0"
+        assert adapter.summary()["engine_version"] == "2.7.1"
     finally:
         await adapter.async_stop()
 

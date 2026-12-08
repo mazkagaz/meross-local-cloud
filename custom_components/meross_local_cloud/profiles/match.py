@@ -35,7 +35,7 @@ class MatchContext:
 @dataclass(frozen=True)
 class MatchResult:
     profile: Optional[ProfileMeta]
-    score: Tuple[int, int] = (0, 0)
+    score: Tuple[int, ...] = (0, 0, 0)
     candidates: Tuple[str, ...] = ()
     ambiguous: bool = False
 
@@ -87,7 +87,18 @@ def _mac_matches(match: Dict[str, Any], mac: Optional[str]) -> bool:
     return bool(mac and any(mac.startswith(prefix) for prefix in prefixes))
 
 
-def _score(profile: ProfileMeta, context: MatchContext) -> Optional[Tuple[int, int]]:
+def _match_priority(match: Dict[str, Any]) -> int:
+    """Read an optional explicit tie-break priority for profiles."""
+    value = match.get("priority")
+    if value is None:
+        return 0
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    _LOGGER.warning("Invalid match.priority %r; using 0", value)
+    return 0
+
+
+def _score(profile: ProfileMeta, context: MatchContext) -> Optional[Tuple[int, ...]]:
     data = profile.data
     match = data.get("match") if isinstance(data, dict) else None
     if not isinstance(match, dict):
@@ -127,17 +138,18 @@ def _score(profile: ProfileMeta, context: MatchContext) -> Optional[Tuple[int, i
     if context_type and context_type in types:
         if exact_sub_type:
             if _mac_matches(match, context.mac):
-                return (_TIER_MAC_SUBTYPE, 0)
-            return (_TIER_SUBTYPE, 0)
-        return (_TIER_TYPE, 0)
+                return (_TIER_MAC_SUBTYPE, 0, _match_priority(match))
+            return (_TIER_SUBTYPE, 0, _match_priority(match))
+        return (_TIER_TYPE, 0, _match_priority(match))
 
     prefixes = [item for item in types
                 if item != "*" and context_type.startswith(item)]
     if prefixes:
-        return (_TIER_PREFIX, max(len(item) for item in prefixes))
+        return (_TIER_PREFIX, max(len(item) for item in prefixes),
+                _match_priority(match))
 
     if "*" in types:
-        return (_TIER_GENERIC, 0)
+        return (_TIER_GENERIC, 0, _match_priority(match))
 
     return None
 
