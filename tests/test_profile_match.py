@@ -11,7 +11,7 @@ from custom_components.meross_local_cloud.profiles.registry import ProfileRegist
 
 
 def profile(profile_id, types=("mss310",), *, sub_type=None, abilities=None,
-            mac_prefix=None, kind=None):
+            mac_prefix=None, kind=None, priority=None):
     match = {"type": list(types)}
     if sub_type is not None:
         match["sub_type"] = list(sub_type)
@@ -21,6 +21,8 @@ def profile(profile_id, types=("mss310",), *, sub_type=None, abilities=None,
         match["mac_prefix"] = list(mac_prefix)
     if kind is not None:
         match["kind"] = kind
+    if priority is not None:
+        match["priority"] = priority
     return {
         "id": profile_id,
         "version": "1",
@@ -298,3 +300,35 @@ def test_unmatched_subdevice_returns_no_template():
     )
 
     assert result.profile is None
+
+
+def test_explicit_priority_breaks_a_same_prefix_tie():
+    profile_entry = profile(
+        "mss-optional", types=("mss",),
+        abilities={"all": ["Appliance.Control.ToggleX"],
+                   "any": ["Appliance.Control.Electricity"]},
+        priority=10,
+    )
+    result = match_profile(
+        registry(profile("mss", types=("mss",)), profile_entry),
+        context(type="mss620",
+                abilities=frozenset({"Appliance.Control.ToggleX",
+                                     "Appliance.Control.Electricity"})),
+    )
+
+    assert result.profile.id == "mss-optional"
+    assert result.score[:2] == (2, 3)
+    assert result.ambiguous is False
+
+
+def test_exact_type_still_wins_over_explicit_priority():
+    result = match_profile(
+        registry(
+            profile("mss-optional", types=("mss",), priority=100),
+            profile("mss310"),
+        ),
+        context(type="mss310"),
+    )
+
+    assert result.profile.id == "mss310"
+    assert result.score[0] == 3

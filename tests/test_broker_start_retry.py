@@ -83,3 +83,55 @@ def test_retry_delays_are_capped(monkeypatch):
     assert module._startup_retry_delay(0) == 5.0
     assert module._startup_retry_delay(1) == 15.0
     assert module._startup_retry_delay(99) == 15.0
+
+
+async def test_match_profiles_passes_descriptor_abilities(monkeypatch):
+    from types import SimpleNamespace
+
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        CompiledProfile,
+    )
+    from custom_components.meross_local_cloud.profiles.models import ProfileMeta
+
+    adapter = BrokerProfileAdapter.__new__(BrokerProfileAdapter)
+    adapter.registry = object()
+    adapter.descriptors = {
+        "u1": {
+            "name": "MSS620",
+            "type": "mss620",
+            "subType": "eu",
+            "mac": None,
+            "abilities": ["Appliance.Control.Electricity"],
+            "is_hub": False,
+            "channels": [0],
+            "subdevices": [],
+        },
+    }
+    adapter.devices_matched = 0
+    adapter.devices_unmatched = 0
+    adapter.match_ambiguities = 0
+    adapter._unmatched = {}
+    adapter.compile_errors = []
+    adapter.runtimes = {}
+    adapter._schedule_state_save = lambda: None
+    calls = []
+
+    class Compiler:
+        def compile(self, profile, abilities):
+            calls.append((profile.id, tuple(abilities)))
+            return CompiledProfile(profile.id, profile.version, 2)
+
+    profile = ProfileMeta(
+        id="mss.optional", version="1", source="test", digest=None,
+        requires_engine=None, data={})
+    monkeypatch.setattr(
+        module, "match_profile",
+        lambda registry, context: SimpleNamespace(
+            profile=profile, ambiguous=False))
+
+    adapter.compiler = Compiler()
+    adapter._match_profiles()
+
+    assert calls == [
+        ("mss.optional", ("Appliance.Control.Electricity",))]
+    assert "u1" in adapter.runtimes
