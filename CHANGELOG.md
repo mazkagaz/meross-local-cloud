@@ -1,3 +1,17 @@
+## 4.1.3 — composants de profil optionnels
+
+- le moteur de profils passe à **2.7.1** ;
+- prise en charge de `requires.abilities` sur les entités, les namespaces,
+  l’énergie et les templates de sous-appareils ;
+- les entités et le polling d’un composant optionnel sont omis lorsque
+  l’appareil n’annonce pas les abilities requises ;
+- ajout d’une priorité de matching explicite (`match.priority`) pour départager
+  deux profils de même préfixe ;
+- aucun profil broker ne change dans cette version : la fonctionnalité est
+  préparatoire à MSP-2/MSP-3 ;
+- broker **1.10.3** recommandé ;
+- tests : **665 passed**.
+
 ## 4.1.2 — reprise automatique après redémarrage
 
 - le backend de profils réessaie automatiquement après un démarrage raté :
