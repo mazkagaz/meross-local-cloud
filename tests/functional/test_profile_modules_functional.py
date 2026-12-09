@@ -72,3 +72,36 @@ async def test_f_behavior_module_entity_is_created(hass):
         "switch:#BASE:u1:0",
         "switch:#BASE:u1:0:module_switch",
     ]
+
+
+async def test_f_energy_module_creates_energy_entities(hass):
+    import yaml
+    from pathlib import Path
+
+    from custom_components.meross_local_cloud.profiles import compile_profile
+
+    fixture = Path(__file__).parent.parent / "fixtures" / "profiles" / "mss305.yaml"
+    data = yaml.safe_load(fixture.read_text())
+    data.pop("energy")
+    data["behavior"] = [{
+        "name": "meross.energy",
+        "version": "1",
+        "requires": {"abilities": ["Appliance.Control.Electricity"]},
+        "options": {"source": "power"},
+    }]
+    compiled = compile_profile(
+        ProfileMeta("meross.mss305", data["profile"]["version"],
+                    "test", None, None, data),
+        abilities=["Appliance.Control.ToggleX",
+                   "Appliance.Control.Electricity"],
+    )
+    assert compiled.errors == []
+    runtime_obj = DeviceRuntime("u1", compiled)
+    adapter = FakeAdapter(runtime_obj)
+
+    sensors = await setup_entities(hass, adapter, "sensor", entry())
+
+    ids = {entity.unique_id for entity in sensors.entities}
+    assert "sensor:#BASE:u1:0:energy_total" in ids
+    assert "sensor:#BASE:u1:0:energy_today" in ids
+    assert "sensor:#BASE:u1:0:energy_hour" in ids
