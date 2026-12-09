@@ -47,6 +47,12 @@
     ],
     "overrides": [
       {
+        "source": "custom_components/meross_local_cloud/profiles/__init__.py",
+        "tests": [
+          "tests/test_profile_modules.py"
+        ]
+      },
+      {
         "source": "custom_components/meross_local_cloud/broker_transport.py",
         "tests": [
           "tests/test_broker_reconnect.py",
