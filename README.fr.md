@@ -60,8 +60,8 @@ familles du catalogue. Voir la
 [matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md)
 pour l'état matériel et les liens vers les issues.
 
-**Version stable 4.1.3**, compatible avec le broker **1.3.0 ou plus récent**
-(1.10.3 recommandé ; 1.4.6 pour les icônes MRS100, 1.4.8 pour Position et les
+**Version stable 4.1.4**, compatible avec le broker **1.3.0 ou plus récent**
+(1.10.5 recommandé ; 1.4.6 pour les icônes MRS100, 1.4.8 pour Position et les
 durées en champ de saisie, **1.7.0 pour ToggleX MSS110/MSS310**, **1.7.10 pour
 le rétroéclairage MRS100**, **1.9.2 pour les règles d'heure actives**,
 **1.9.3 pour le secret Local Agent persistant**, **1.10.0 pour Debian trixie et les services non-root**, **1.10.2 pour la sérialisation TLS du Local Agent**, **1.10.1 pour les logs courants complets**) et le pairer **2.5.1**.
@@ -87,7 +87,7 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 
 | Brique              | Version actuelle | Remarques                                                                                                                                                                                                                                                      |
 | ------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Meross Local Cloud  | 4.1.3            | Moteur de profils 2.7.1 ; **3.0.0-beta.3+** pour un Unbind immédiat.                                                                                                                                                                                             |
+| Meross Local Cloud  | 4.1.4            | Moteur de profils 2.8.0 ; **3.0.0-beta.3+** pour un Unbind immédiat.                                                                                                                                                                                             |
 | Meross Local Broker | 1.10.5 | Minimum 1.2.1 (1.3.0 pour l'intégration) ; **1.4.8+** pour Position MRS100 ; **1.5.0+** pour HA Container ; **1.9.2** pour les règles d'heure actives ; **1.9.3** pour le secret Local Agent persistant ; **1.10.2** pour la sérialisation TLS du Local Agent. |
 | Meross Local Pairer | 2.5.1            | HTTPS 2004 uniquement ; Android 7.0+.                                                                                                                                                                                                                          |
 | Home Assistant      | 2025.6           | Minimum 2025.6 ; testé avec 2026.12.                                                                                                                                                                                                                           |

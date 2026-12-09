@@ -2,6 +2,18 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 4.1.4 — profile behavior module foundation
+
+- profile engine updated to **2.8.0**;
+- closed typed behavior-module registry;
+- signed engine and module manifest in the broker catalog;
+- module runtime integration for deterministic entities and calendar support;
+- non-blocking notification when an N-1 profile requires a newer integration;
+- built-in **`meross.energy@1`** and **`meross.thermostat@1`** modules;
+- **no production profile activation**: no entity, polling or catalog behavior change in this release;
+- broker **1.10.5** remains compatible; broker **1.10.6** will publish the 2.8.0 module manifest;
+- tests: **712 passed**.
+
 ## 4.1.3 — optional profile components
 
 - profile engine updated to **2.7.1**;
