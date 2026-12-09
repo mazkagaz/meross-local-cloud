@@ -92,7 +92,6 @@ class ModuleRegistry:
 
 
 EMPTY_REGISTRY = ModuleRegistry()
-DEFAULT_REGISTRY = EMPTY_REGISTRY
 
 
 @dataclass(frozen=True)
@@ -186,7 +185,22 @@ class CompileContext:
         if self.compiled.energy is not None:
             self.error("energy is already declared")
             return
+        for meter in (spec.total, spec.today, spec.hour):
+            if meter.key in self.compiled.entities:
+                self.error(f"energy entity key {meter.key!r} is already used")
+                return
         self.compiled.energy = spec
+        for meter in (spec.total, spec.today, spec.hour):
+            self.compiled.entities[meter.key] = EntitySpec(
+                uid=f"{self.profile_id}:energy:{meter.key}",
+                key=meter.key,
+                platform="sensor",
+                name=meter.name or meter.key,
+                device_class="energy",
+                unit="kWh",
+                legacy_classifiers=(meter.key,),
+                requires=spec.requires,
+            )
 
     def warn(self, message: str) -> None:
         self.compiled.warnings.append(f"{self.module.name}: {message}")

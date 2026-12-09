@@ -49,7 +49,28 @@
       {
         "source": "custom_components/meross_local_cloud/profiles/__init__.py",
         "tests": [
-          "tests/test_profile_modules.py"
+          "tests/test_profile_modules.py",
+          "tests/test_profile_energy.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/modules.py",
+        "tests": [
+          "tests/test_profile_modules.py",
+          "tests/test_profile_energy.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/compiler.py",
+        "tests": [
+          "tests/test_profile_compiler.py",
+          "tests/test_profile_energy.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/builtin.py",
+        "tests": [
+          "tests/test_profile_energy.py"
         ]
       },
       {

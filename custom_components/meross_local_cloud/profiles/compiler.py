@@ -19,7 +19,8 @@ from .models import (
     StateSpec,
     SubDeviceTemplate,
 )
-from .modules import EMPTY_REGISTRY, ModuleRegistry, apply_behaviors
+from .builtin import DEFAULT_REGISTRY
+from .modules import ModuleRegistry, apply_behaviors
 from .paths import InvalidPath, find_tokens, parse_path, validate_tokens
 
 _LOGGER = logging.getLogger(__name__)
@@ -111,7 +112,7 @@ def compile_profile(profile: ProfileMeta,
     compiled.subdevices = _compile_subdevices(
         profile.id, data, compiled, ability_set)
     apply_behaviors(profile.id, profile.version, data, compiled,
-                    ability_set, modules or EMPTY_REGISTRY)
+                    ability_set, modules or DEFAULT_REGISTRY)
     return compiled
 
 
@@ -156,7 +157,7 @@ class ProfileCompiler:
     """Lazy compilation cache keyed by (id, version, hash)."""
 
     def __init__(self, modules: Optional[ModuleRegistry] = None) -> None:
-        self.modules = modules or EMPTY_REGISTRY
+        self.modules = modules or DEFAULT_REGISTRY
         self._cache: Dict[
             Tuple[str, Optional[str], Optional[str], Tuple[str, ...],
                   Tuple[Tuple[str, str], ...]],
