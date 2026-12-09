@@ -10,6 +10,7 @@ ALLOWED_IMPORTS = {
     "asyncio",
     "contextlib",
     "dataclasses",
+    "hashlib",
     "json",
     "logging",
     "math",

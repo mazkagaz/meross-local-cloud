@@ -47,6 +47,19 @@
     ],
     "overrides": [
       {
+        "source": "custom_components/meross_local_cloud/profiles/__init__.py",
+        "tests": [
+          "tests/test_profile_modules.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/runtime.py",
+        "tests": [
+          "tests/test_profile_modules.py",
+          "tests/test_profile_runtime.py"
+        ]
+      },
+      {
         "source": "custom_components/meross_local_cloud/broker_transport.py",
         "tests": [
           "tests/test_broker_reconnect.py",
@@ -149,6 +162,7 @@
         "source": "custom_components/meross_local_cloud/broker_adapter.py",
         "tests": [
           "tests/test_broker_start_retry.py",
+          "tests/test_broker_profiles_adapter.py",
           "tests/functional/test_startup_retry_functional.py"
         ]
       }

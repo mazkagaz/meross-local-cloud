@@ -20,6 +20,7 @@ from .models import (
     StateSpec,
     SubDeviceTemplate,
 )
+from .modules import RuntimeContext
 from .paths import MISSING, get_path
 
 _LOGGER = logging.getLogger(__name__)
@@ -56,10 +57,28 @@ class DeviceRuntime:
     listeners: List[Callable[[], None]] = field(default_factory=list)
     energy_state: EnergyState = field(default_factory=EnergyState)
     last_touched: set = field(default_factory=set)
+    module_runtimes: List[Any] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         for entity in self.profile.entities.values():
             self.entities[entity.key] = EntityState()
+        for module, options in self.profile.module_behaviors:
+            try:
+                runtime = module.runtime(
+                    RuntimeContext(
+                        uuid=self.uuid,
+                        profile_id=self.profile.profile_id,
+                        abilities=self.profile.abilities,
+                        compiled=self.profile,
+                        device_state=self,
+                    ),
+                    options,
+                )
+            except Exception as ex:  # noqa: BLE001 - isolate a module
+                self._error(f"module runtime failed: {type(ex).__name__}: {ex}")
+                continue
+            if runtime is not None:
+                self.module_runtimes.append(runtime)
 
     def add_subdevice(self, subdevice_id: str,
                       template: SubDeviceTemplate) -> None:
@@ -119,6 +138,14 @@ class DeviceRuntime:
                         applied += self._apply(
                             runtime.entities[entity.key], entity, state,
                             document)
+
+        for module_runtime in self.module_runtimes:
+            try:
+                applied += module_runtime.dispatch(
+                    namespace, method, payload, sample_time)
+            except Exception as ex:  # noqa: BLE001 - isolate a module
+                self._error(
+                    f"module dispatch failed: {type(ex).__name__}: {ex}")
 
         if applied:
             self.updates += applied
