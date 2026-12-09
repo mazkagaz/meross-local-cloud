@@ -71,3 +71,25 @@ def test_thermostat_module_rejects_unknown_family():
 
     assert compiled.errors
     assert "climate" not in compiled.entities
+
+
+def test_thermostat_configuration_and_diagnostics_are_optional():
+    data = _module_profile("mts200", "mts200")
+    data["behavior"][0]["options"].update({
+        "configuration": True, "diagnostics": True,
+    })
+    compiled = compile_profile(_meta(data, "meross.mts200"))
+
+    assert compiled.errors == []
+    assert {"climate", "calibration", "dead_zone", "window"} <= set(
+        compiled.entities)
+    assert compiled.entities["window"].platform == "binary_sensor"
+    assert compiled.entities["calibration"].commands["set_value"].payload[
+        "calibration"][0]["value"] == "$value"
+
+
+def test_thermostat_configuration_is_off_by_default():
+    compiled = compile_profile(
+        _meta(_module_profile("mts200", "mts200"), "meross.mts200"))
+
+    assert set(compiled.entities) == {"climate"}

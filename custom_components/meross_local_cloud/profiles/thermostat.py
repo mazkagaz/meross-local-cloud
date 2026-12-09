@@ -12,6 +12,7 @@ from .models import (
     CommandSpec,
     EntitySpec,
     FieldSpec,
+    NamespaceSpec,
     StateSpec,
 )
 from .modules import CompileContext, ModuleDefinition
@@ -25,6 +26,8 @@ THERMOSTAT_OPTIONS_SCHEMA = {
     "properties": {
         "family": {"type": "string", "enum": ["mts200", "mts300"]},
         "channel": {"type": "integer"},
+        "configuration": {"type": "boolean"},
+        "diagnostics": {"type": "boolean"},
     },
     "required": ["family"],
     "additionalProperties": False,
@@ -38,6 +41,47 @@ _FAMILY_SCALE = {
 
 def _field(path: str, scale: float | None = None) -> FieldSpec:
     return FieldSpec(path=path, scale=scale)
+
+
+def _field_at(path: str, scale: float | None = None,
+              on_values: tuple | None = None) -> FieldSpec:
+    return FieldSpec(path=path, scale=scale, on_values=on_values)
+
+
+def _ensure_namespace(context: CompileContext, namespace: str,
+                      fields: dict) -> None:
+    if namespace not in context.compiled.namespaces:
+        context.add_namespace(NamespaceSpec(
+            namespace=namespace,
+            methods=("GET", "SET", "GETACK", "SETACK", "PUSH"),
+            content="config",
+            fields=fields,
+        ))
+
+
+def _number(context: CompileContext, key: str, namespace: str,
+            payload_key: str, path: str, scale: float, value_scale: float,
+            min_value: float, max_value: float) -> None:
+    context.add_entity(EntitySpec(
+        uid="ignored",
+        key=key,
+        platform="number",
+        name=key.replace("_", " ").title(),
+        min_value=min_value,
+        max_value=max_value,
+        step=0.5,
+        entity_category="config",
+        state=StateSpec(namespace=namespace,
+                        fields={"value": _field_at(path, scale)}),
+        commands={
+            "set_value": CommandSpec(
+                namespace=namespace,
+                payload={payload_key: [{
+                    "channel": 0, "value": "$value"}]},
+                value_scale=value_scale,
+            ),
+        },
+    ))
 
 
 def _compile_thermostat(context: CompileContext,
@@ -97,6 +141,50 @@ def _compile_thermostat(context: CompileContext,
             ),
         },
     ))
+    if options.get("configuration"):
+        calibration_ns = "Appliance.Control.Thermostat.Calibration"
+        _ensure_namespace(context, calibration_ns, {
+            "calibration": {"type": "array", "items": {"type": "object", "fields": {
+                "channel": {"type": "integer"},
+                "value": {"type": "integer"},
+                "min": {"type": "integer"},
+                "max": {"type": "integer"},
+            }}},
+        })
+        _number(context, "calibration", calibration_ns, "calibration",
+                "calibration[0].value", scale, value_scale, -5, 5)
+        deadzone_ns = "Appliance.Control.Thermostat.DeadZone"
+        _ensure_namespace(context, deadzone_ns, {
+            "deadZone": {"type": "array", "items": {"type": "object", "fields": {
+                "channel": {"type": "integer"},
+                "value": {"type": "integer"},
+                "min": {"type": "integer"},
+                "max": {"type": "integer"},
+            }}},
+        })
+        _number(context, "dead_zone", deadzone_ns, "deadZone",
+                "deadZone[0].value", scale, value_scale, 0.5, 5)
+    if options.get("diagnostics"):
+        window_ns = "Appliance.Control.Thermostat.WindowOpened"
+        _ensure_namespace(context, window_ns, {
+            "windowOpened": {"type": "array", "items": {"type": "object", "fields": {
+                "channel": {"type": "integer"},
+                "status": {"type": "integer"},
+            }}},
+        })
+        context.add_entity(EntitySpec(
+            uid="ignored",
+            key="window",
+            platform="binary_sensor",
+            name="Window",
+            device_class="window",
+            entity_category="diagnostic",
+            state=StateSpec(
+                namespace=window_ns,
+                fields={"value": _field_at(
+                    "windowOpened[0].status", on_values=(1,))},
+            ),
+        ))
 
 
 THERMOSTAT_MODULE = ModuleDefinition(
