@@ -92,6 +92,7 @@ class ModuleRegistry:
 
 
 EMPTY_REGISTRY = ModuleRegistry()
+DEFAULT_REGISTRY = EMPTY_REGISTRY
 
 
 @dataclass(frozen=True)
@@ -330,6 +331,7 @@ def apply_behaviors(profile_id: str, profile_version: Optional[str],
             compiled.errors.append(f"{prefix}: {type(ex).__name__}: {ex}")
             continue
         compiled.modules = compiled.modules + (f"{name}@{version}",)
+        compiled.module_behaviors = compiled.module_behaviors + ((module, options),)
 
 
 __all__ = [

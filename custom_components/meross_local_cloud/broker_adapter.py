@@ -618,6 +618,36 @@ class BrokerProfileAdapter:
     def _profile_notification_id(profile_id: str) -> str:
         return f"meross_local_cloud_profile_{profile_id}"
 
+    def _sync_compatibility_notification(self) -> None:
+        """Ask the user to update the integration when profiles need it."""
+        registry = self.registry
+        try:
+            from homeassistant.components import persistent_notification
+        except Exception:  # noqa: BLE001 - notifications are best effort
+            return
+        notification_id = "meross_local_cloud_profile_engine_update"
+        try:
+            if registry is not None and registry.requires_integration_update:
+                manifest = registry.engine_manifest
+                required = manifest.get("version")
+                message = (
+                    "Certains profils d’appareils nécessitent une version plus "
+                    "récente de l’intégration Meross Local Cloud. "
+                    "Mettez à jour l’intégration pour utiliser les derniers "
+                    "profils.")
+                if isinstance(required, str):
+                    message += f" Moteur broker : {required}."
+                persistent_notification.async_create(
+                    self._hass, message,
+                    title="Meross Local Cloud — mise à jour requise",
+                    notification_id=notification_id)
+            else:
+                persistent_notification.async_dismiss(
+                    self._hass, notification_id)
+        except Exception:  # noqa: BLE001 - notifications are best effort
+            _LOGGER.debug(
+                "Compatibility notification failed", exc_info=True)
+
     def _async_sync_profile_updates(self) -> None:
         """Refresh update entities and persistent notifications."""
         if not hasattr(self._hass, "async_create_task"):
@@ -859,6 +889,7 @@ class BrokerProfileAdapter:
                 "Profile catalog revision %s does not match the revision "
                 "endpoint %s", self.catalog_version, self.revision)
         self.registry = ProfileRegistry.from_catalog(catalog)
+        self._sync_compatibility_notification()
         _LOGGER.info(
             "Device profile engine %s: %d profile(s) loaded, %d skipped, "
             "%d catalog error(s)",

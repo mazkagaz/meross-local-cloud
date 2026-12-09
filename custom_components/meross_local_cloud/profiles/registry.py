@@ -31,6 +31,8 @@ class ProfileRegistry:
     profiles: Dict[str, ProfileMeta] = field(default_factory=dict)
     skipped: List[SkippedProfile] = field(default_factory=list)
     errors: List[str] = field(default_factory=list)
+    engine_manifest: Dict[str, Any] = field(default_factory=dict)
+    requires_integration_update: bool = False
 
     @classmethod
     def from_catalog(cls, payload: Optional[Dict[str, Any]]) -> "ProfileRegistry":
@@ -47,10 +49,17 @@ class ProfileRegistry:
         else:
             errors = [f"malformed catalog errors: {raw_errors!r}"]
 
+        engine_manifest = payload.get("engine")
+        if engine_manifest is None:
+            engine_manifest = {}
+        elif not isinstance(engine_manifest, dict):
+            errors.append("malformed catalog: engine is not an object")
+            engine_manifest = {}
         registry = cls(
             revision=payload.get("revision"),
             schema_version=payload.get("schema_version"),
             errors=errors,
+            engine_manifest=dict(engine_manifest),
         )
         if registry.revision is None:
             _LOGGER.warning("Profile catalog has no revision")
@@ -94,6 +103,13 @@ class ProfileRegistry:
                 continue
             registry.profiles[profile_id] = meta
 
+        engine_version = registry.engine_manifest.get("version")
+        registry.requires_integration_update = bool(
+            any(item.reason.startswith("requires engine")
+                for item in registry.skipped)
+            or (isinstance(engine_version, str)
+                and engine_version != ENGINE_VERSION)
+        )
         return registry
 
     def summary(self) -> Dict[str, Any]:
@@ -104,6 +120,8 @@ class ProfileRegistry:
             "profiles_loaded": len(self.profiles),
             "profiles_skipped": len(self.skipped),
             "registry_errors": list(self.errors),
+            "engine_manifest": dict(self.engine_manifest),
+            "requires_integration_update": self.requires_integration_update,
             "skipped_profiles": [
                 {"id": item.id, "reason": item.reason}
                 for item in self.skipped

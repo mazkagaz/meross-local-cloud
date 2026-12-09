@@ -241,3 +241,27 @@ def test_engine_requirements():
 
 def test_release_engine_version_is_installed():
     assert ENGINE_VERSION == "2.8.0"
+
+
+def test_skipped_engine_profile_requests_integration_update():
+    payload = catalog(entry("future", ">=99.0"))
+    payload["engine"] = {"version": ENGINE_VERSION, "modules": []}
+
+    registry = ProfileRegistry.from_catalog(payload)
+
+    assert registry.requires_integration_update is True
+    assert registry.summary()["requires_integration_update"] is True
+
+
+def test_engine_manifest_is_exposed_in_summary():
+    payload = catalog(entry("a"))
+    payload["engine"] = {
+        "version": ENGINE_VERSION,
+        "module_registry": "abc",
+        "modules": [],
+    }
+
+    registry = ProfileRegistry.from_catalog(payload)
+
+    assert registry.requires_integration_update is False
+    assert registry.summary()["engine_manifest"]["module_registry"] == "abc"

@@ -95,6 +95,7 @@ def compile_profile(profile: ProfileMeta,
         version=profile.version,
         schema_version=data.get("schema_version"),
         description=description if isinstance(description, str) else None,
+        abilities=tuple(sorted(ability_set)),
     )
     compiled.namespaces = _compile_namespaces(
         profile.id, data, compiled, ability_set)

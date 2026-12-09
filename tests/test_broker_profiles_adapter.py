@@ -657,3 +657,39 @@ async def test_without_a_catalog_nothing_is_matched():
     assert summary["devices_matched"] == 0
     assert summary["devices_unmatched"] == 1
     assert summary["profiles_compiled"] == 0
+
+
+async def test_compatibility_notification_requests_integration_update(
+        hass, monkeypatch):
+    from homeassistant.components import persistent_notification
+
+    coordinator = SimpleNamespace(
+        config_entry_id="entry-1",
+        client=object(),
+        http_api_endpoint="https://broker:2004",
+        credentials=SimpleNamespace(token="t"),
+        mqtt_ssl_context=object(),
+    )
+    adapter = BrokerProfileAdapter(hass, coordinator)
+    adapter.registry = SimpleNamespace(
+        requires_integration_update=True,
+        engine_manifest={"version": "2.8.0"},
+    )
+    created, dismissed = [], []
+    monkeypatch.setattr(
+        persistent_notification, "async_create",
+        lambda *args, **kwargs: created.append((args, kwargs)))
+    monkeypatch.setattr(
+        persistent_notification, "async_dismiss",
+        lambda *args, **kwargs: dismissed.append((args, kwargs)))
+
+    adapter._sync_compatibility_notification()
+
+    assert created
+    assert created[0][1]["notification_id"] == (
+        "meross_local_cloud_profile_engine_update")
+
+    adapter.registry.requires_integration_update = False
+    adapter._sync_compatibility_notification()
+
+    assert dismissed

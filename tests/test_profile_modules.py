@@ -19,6 +19,7 @@ from custom_components.meross_local_cloud.profiles.modules import (
     ModuleRegistry,
     RuntimeContext,
 )
+from custom_components.meross_local_cloud.profiles.runtime import DeviceRuntime
 
 TOGGLE_NS = "Appliance.Control.ToggleX"
 MODULE_NS = "Appliance.Control.Module"
@@ -275,3 +276,32 @@ def test_module_cannot_replace_a_profile_namespace():
         meta(profile([behavior()])), modules=ModuleRegistry([module]))
 
     assert any("already declared" in error for error in compiled.errors)
+
+
+class CountingRuntime:
+    def __init__(self, context):
+        self.context = context
+        self.calls = []
+
+    def dispatch(self, namespace, method, payload, sample_time):
+        self.calls.append((namespace, method, payload))
+        return 1
+
+
+def test_device_runtime_attaches_and_dispatches_module_runtime():
+    def runtime_fn(context, options):
+        return CountingRuntime(context)
+
+    module = ModuleDefinition(
+        name="test.module", version="1", min_engine=">=2.8.0",
+        compile_fn=lambda context, options: None,
+        runtime_fn=runtime_fn,
+    )
+    compiled = compile_profile(
+        meta(profile([behavior()])), modules=ModuleRegistry([module]))
+    runtime = DeviceRuntime("u1", compiled)
+
+    assert len(runtime.module_runtimes) == 1
+    assert runtime.dispatch(TOGGLE_NS, "PUSH", {"onoff": 1}) == 2
+    assert runtime.module_runtimes[0].calls == [
+        (TOGGLE_NS, "PUSH", {"onoff": 1})]

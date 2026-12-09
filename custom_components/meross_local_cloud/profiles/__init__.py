@@ -14,6 +14,8 @@ from .match import (
 from .modules import (
     CommandRequest,
     CompileContext,
+    DEFAULT_REGISTRY,
+    EMPTY_REGISTRY,
     ModuleContractError,
     ModuleDefinition,
     ModuleRegistry,
@@ -50,6 +52,8 @@ __all__ = [
     "MISSING",
     "MatchContext",
     "MatchResult",
+    "DEFAULT_REGISTRY",
+    "EMPTY_REGISTRY",
     "ModuleContractError",
     "ModuleDefinition",
     "ModuleRegistry",
