@@ -105,3 +105,35 @@ async def test_f_energy_module_creates_energy_entities(hass):
     assert "sensor:#BASE:u1:0:energy_total" in ids
     assert "sensor:#BASE:u1:0:energy_today" in ids
     assert "sensor:#BASE:u1:0:energy_hour" in ids
+
+
+async def test_f_thermostat_module_creates_climate_entity(hass):
+    import yaml
+    from pathlib import Path
+
+    from custom_components.meross_local_cloud.common import HA_CLIMATE
+    from custom_components.meross_local_cloud.profiles import compile_profile
+
+    fixture = Path(__file__).parent.parent / "fixtures" / "profiles" / "mts200.yaml"
+    data = yaml.safe_load(fixture.read_text())
+    data["entities"] = [
+        entity for entity in data["entities"] if entity["key"] != "climate"
+    ]
+    data["behavior"] = [{
+        "name": "meross.thermostat",
+        "version": "1",
+        "options": {"family": "mts200"},
+    }]
+    compiled = compile_profile(
+        ProfileMeta("meross.mts200", data["profile"]["version"],
+                    "test", None, None, data),
+        abilities=["Appliance.Control.Thermostat.Mode"],
+    )
+    assert compiled.errors == []
+    runtime_obj = DeviceRuntime("u1", compiled)
+    adapter = FakeAdapter(runtime_obj)
+
+    entities = await setup_entities(hass, adapter, HA_CLIMATE, entry())
+
+    assert [entity.unique_id for entity in entities.entities] == [
+        "climate:#BASE:u1:0"]

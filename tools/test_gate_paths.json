@@ -70,7 +70,8 @@
       {
         "source": "custom_components/meross_local_cloud/profiles/builtin.py",
         "tests": [
-          "tests/test_profile_energy.py"
+          "tests/test_profile_energy.py",
+          "tests/test_profile_thermostat.py"
         ]
       },
       {
