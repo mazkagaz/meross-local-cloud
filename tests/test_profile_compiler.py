@@ -1357,3 +1357,12 @@ def test_compiler_cache_is_keyed_by_abilities():
     assert "optional" not in without.entities
     assert "optional" in with_ability.entities
     assert compiler.cache_size == 2
+
+
+def test_behavior_without_registry_is_a_compile_error():
+    data = doc()
+    data["behavior"] = [{"name": "missing.module", "version": "1"}]
+
+    compiled = compile_profile(meta(data))
+
+    assert any("unknown module" in error for error in compiled.errors)

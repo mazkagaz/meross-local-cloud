@@ -262,5 +262,6 @@ class CompiledProfile:
     entities: Dict[str, EntitySpec] = field(default_factory=dict)
     subdevices: Tuple[SubDeviceTemplate, ...] = ()
     energy: Optional[EnergySpec] = None
+    modules: Tuple[str, ...] = ()
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)

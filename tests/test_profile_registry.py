@@ -68,11 +68,11 @@ def test_requires_engine_too_recent_is_skipped():
     assert "requires engine" in registry.skipped[0].reason
 
 
-def test_engine_2_7_1_is_required_for_the_current_engine():
+def test_engine_2_8_0_is_required_for_the_current_engine():
     accepted = ProfileRegistry.from_catalog(
-        catalog(entry("msl610", ">=2.7.1")))
+        catalog(entry("msl610", ">=2.8.0")))
     rejected = ProfileRegistry.from_catalog(
-        catalog(entry("msl610", ">=2.7.2")))
+        catalog(entry("msl610", ">=2.8.1")))
 
     assert list(accepted.profiles) == ["msl610"]
     assert rejected.profiles == {}
@@ -240,4 +240,4 @@ def test_engine_requirements():
 
 
 def test_release_engine_version_is_installed():
-    assert ENGINE_VERSION == "2.7.1"
+    assert ENGINE_VERSION == "2.8.0"

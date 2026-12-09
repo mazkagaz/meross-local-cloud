@@ -19,6 +19,7 @@ from .models import (
     StateSpec,
     SubDeviceTemplate,
 )
+from .modules import EMPTY_REGISTRY, ModuleRegistry, apply_behaviors
 from .paths import InvalidPath, find_tokens, parse_path, validate_tokens
 
 _LOGGER = logging.getLogger(__name__)
@@ -76,7 +77,8 @@ def _is_number(value: Any) -> bool:
 
 
 def compile_profile(profile: ProfileMeta,
-                    abilities: Optional[Iterable[str]] = None) -> CompiledProfile:
+                    abilities: Optional[Iterable[str]] = None,
+                    modules: Optional[ModuleRegistry] = None) -> CompiledProfile:
     """Compile one profile; entity errors stay isolated.
 
     ``abilities`` filters declarations carrying a ``requires`` block. The
@@ -107,6 +109,8 @@ def compile_profile(profile: ProfileMeta,
     _compile_energy(profile.id, data, compiled, ability_set)
     compiled.subdevices = _compile_subdevices(
         profile.id, data, compiled, ability_set)
+    apply_behaviors(profile.id, profile.version, data, compiled,
+                    ability_set, modules or EMPTY_REGISTRY)
     return compiled
 
 
@@ -150,18 +154,21 @@ def _channel_name(name: Optional[str], channel: int) -> Optional[str]:
 class ProfileCompiler:
     """Lazy compilation cache keyed by (id, version, hash)."""
 
-    def __init__(self) -> None:
-        self._cache: Dict[Tuple[str, Optional[str], Optional[str], Tuple[str, ...]],
-                          CompiledProfile] = {}
+    def __init__(self, modules: Optional[ModuleRegistry] = None) -> None:
+        self.modules = modules or EMPTY_REGISTRY
+        self._cache: Dict[
+            Tuple[str, Optional[str], Optional[str], Tuple[str, ...],
+                  Tuple[Tuple[str, str], ...]],
+            CompiledProfile] = {}
 
     def compile(self, profile: ProfileMeta,
                 abilities: Optional[Iterable[str]] = None) -> CompiledProfile:
         ability_set = frozenset(abilities or ())
         key = (profile.id, profile.version, profile.digest,
-               tuple(sorted(ability_set)))
+               tuple(sorted(ability_set)), self.modules.fingerprint)
         compiled = self._cache.get(key)
         if compiled is None:
-            compiled = compile_profile(profile, ability_set)
+            compiled = compile_profile(profile, ability_set, self.modules)
             self._cache[key] = compiled
         return compiled
 

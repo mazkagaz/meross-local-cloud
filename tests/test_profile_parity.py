@@ -274,3 +274,8 @@ def test_compiled_specs_default_to_no_requirements():
 
     assert profile.entities["switch"].requires == ()
     assert profile.namespaces[TOGGLE].requires == ()
+
+
+def test_compiled_profiles_use_no_behavior_modules_by_default():
+    for name in ("mss", "mss310", "msl610", "mrs100"):
+        assert compiled(name).modules == ()
