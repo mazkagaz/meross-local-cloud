@@ -36,6 +36,7 @@ Dernière revue : **2026-12-05**
 - [ ] La CI de la branche est verte.
 - [ ] Le manifest et le tag vont porter la même version.
 - [ ] `CHANGELOG.md` contient l’entrée de version.
+- [ ] La section de changelog et le corps de release sont en anglais.
 - [ ] Le README EN/FR et `docs/translations.json` sont à jour.
 - [ ] Les pins broker/intégration sont cohérents avec les versions publiées.
 - [ ] Les images broker et le tag d’intégration sont testés.

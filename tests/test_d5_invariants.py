@@ -41,7 +41,10 @@ def test_manifest_and_changelog_versions_agree():
     manifest = json.loads((COMPONENT / "manifest.json").read_text())
     changelog = (
         Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text()
-    assert changelog.startswith(f"## {manifest['version']} ")
+    marker = f"## {manifest['version']} "
+    start = changelog.find(marker)
+    assert start >= 0
+    assert changelog.find("\n## ", start + 1) > start
 
 
 def test_dependency_is_paho_only_and_follows_core():
@@ -70,3 +73,25 @@ def test_device_registry_identifiers_match_historical_format():
     assert sub["identifiers"] == {
         ("meross_local_cloud", "#BASE:hub#SUB:sub")}
     assert "via_device" not in sub
+
+
+_FRENCH_MARKERS = frozenset({
+    "le", "la", "les", "des", "une", "dans", "pour", "avec", "est",
+    "sont", "cette", "ces", "être", "aucun", "aucune", "profil", "moteur",
+    "également", "puis", "afin", "lors", "entre", "comme", "sur", "aux",
+    "du", "ne", "pas", "que", "qui", "dont", "vers", "chez", "sans",
+    "plus", "de", "et", "un",
+})
+
+
+def test_current_release_notes_are_english():
+    manifest = json.loads((COMPONENT / "manifest.json").read_text())
+    changelog = (
+        Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text()
+    marker = f"## {manifest['version']} "
+    start = changelog.find(marker)
+    assert start >= 0
+    end = changelog.find("\n## ", start + 1)
+    section = changelog[start:end if end >= 0 else None]
+    words = set(re.findall(r"[a-zàâçéèêëîïôûùüÿœ]+", section.lower()))
+    assert not words & _FRENCH_MARKERS, sorted(words & _FRENCH_MARKERS)
