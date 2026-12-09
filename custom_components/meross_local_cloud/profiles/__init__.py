@@ -13,6 +13,7 @@ from .match import (
 )
 from .builtin import DEFAULT_REGISTRY
 from .modules import (
+    CalendarEventView,
     CommandRequest,
     CompileContext,
     EMPTY_REGISTRY,
@@ -40,6 +41,7 @@ from .scheduler import DeviceScheduler
 
 __all__ = [
     "ENGINE_VERSION",
+    "CalendarEventView",
     "CommandRequest",
     "CommandSpec",
     "CompileContext",

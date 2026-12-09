@@ -15,6 +15,11 @@ from homeassistant.components.binary_sensor import (
 )
 from homeassistant.components import persistent_notification
 from homeassistant.components.button import ButtonEntity
+from homeassistant.components.calendar import (
+    CalendarEntity,
+    CalendarEntityFeature,
+    CalendarEvent,
+)
 from homeassistant.components.climate import (
     ClimateEntity,
     ClimateEntityFeature,
@@ -47,6 +52,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity, EntityCategory
+from homeassistant.util import dt as dt_util
 
 from .broker_config import ChannelState
 from .common import (
@@ -1077,6 +1083,87 @@ def async_setup_profile_updates(hass, config_entry, async_add_entities
     adapter.add_ready_listener(add_now)
 
 
+
+
+class ProfileCalendar(ProfileBaseEntity, CalendarEntity):
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+
+    @property
+    def supported_features(self):
+        runtime = self._calendar_runtime()
+        return CalendarEntityFeature(
+            getattr(runtime, "calendar_features", 0) if runtime else 0)
+
+    def _calendar_runtime(self):
+        for runtime in self._runtime.module_runtimes:
+            if hasattr(runtime, "calendar_events"):
+                return runtime
+        return None
+
+    @staticmethod
+    def _event_from_view(view) -> CalendarEvent:
+        return CalendarEvent(
+            start=view.start,
+            end=view.end,
+            summary=view.summary,
+            uid=view.uid,
+            description=view.description,
+            rrule=view.rrule,
+        )
+
+    @property
+    def event(self):
+        runtime = self._calendar_runtime()
+        if runtime is None:
+            return None
+        view = runtime.calendar_next(dt_util.now())
+        return self._event_from_view(view) if view is not None else None
+
+    async def async_get_events(self, hass, start_date, end_date):
+        runtime = self._calendar_runtime()
+        if runtime is None:
+            return []
+        return [
+            self._event_from_view(view)
+            for view in runtime.calendar_events(start_date, end_date)
+        ]
+
+    async def async_create_event(self, **kwargs):
+        runtime = self._calendar_runtime()
+        if runtime is None or not runtime.calendar_features & int(
+                CalendarEntityFeature.CREATE_EVENT):
+            raise HomeAssistantError("This schedule is read-only")
+        request = runtime.calendar_create_event(kwargs)
+        await self._adapter.async_send(
+            self._device_uuid, request.namespace, request.method,
+            request.payload)
+        self._write_state()
+
+    async def async_update_event(self, uid, event, recurrence_id=None,
+                                 recurrence_range=None):
+        runtime = self._calendar_runtime()
+        if runtime is None or not runtime.calendar_features & int(
+                CalendarEntityFeature.UPDATE_EVENT):
+            raise HomeAssistantError("This schedule is read-only")
+        request = runtime.calendar_update_event(uid, event)
+        await self._adapter.async_send(
+            self._device_uuid, request.namespace, request.method,
+            request.payload)
+        self._write_state()
+
+    async def async_delete_event(self, uid, recurrence_id=None,
+                                 recurrence_range=None):
+        runtime = self._calendar_runtime()
+        if runtime is None or not runtime.calendar_features & int(
+                CalendarEntityFeature.DELETE_EVENT):
+            raise HomeAssistantError("This schedule is read-only")
+        request = runtime.calendar_delete_event(uid)
+        await self._adapter.async_send(
+            self._device_uuid, request.namespace, request.method,
+            request.payload)
+        self._write_state()
+
 PLATFORM_CLASSES = {
     "switch": ProfileSwitch,
     "light": ProfileLight,
@@ -1088,6 +1175,7 @@ PLATFORM_CLASSES = {
     "climate": ProfileClimate,
     "fan": ProfileFan,
     "humidifier": ProfileHumidifier,
+    "calendar": ProfileCalendar,
 }
 
 

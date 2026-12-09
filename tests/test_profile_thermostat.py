@@ -93,3 +93,77 @@ def test_thermostat_configuration_is_off_by_default():
         _meta(_module_profile("mts200", "mts200"), "meross.mts200"))
 
     assert set(compiled.entities) == {"climate"}
+
+
+def test_thermostat_calendar_reads_schedule_events():
+    from datetime import datetime, timezone
+    from custom_components.meross_local_cloud.profiles.runtime import DeviceRuntime
+
+    data = _module_profile("mts200", "mts200")
+    data["behavior"][0]["options"]["calendar"] = True
+    compiled = compile_profile(_meta(data, "meross.mts200"))
+    assert "schedule" in compiled.entities
+
+    runtime = DeviceRuntime("u1", compiled)
+    schedule_ns = "Appliance.Control.Thermostat.Schedule"
+    assert runtime.dispatch(schedule_ns, "PUSH", {
+        "mon": [[60, 200], [60, 180]],
+    }) == 1
+
+    thermostat = next(
+        item for item in runtime.module_runtimes
+        if hasattr(item, "calendar_events"))
+    start = datetime(2026, 1, 5, 0, 0, tzinfo=timezone.utc)  # Monday
+    events = thermostat.calendar_events(
+        start, start.replace(hour=23, minute=59))
+
+    assert len(events) == 2
+    assert events[0].summary == "20 °C"
+    assert events[0].uid == "mon#0"
+    assert events[0].start == start
+    assert events[0].end == start.replace(hour=1)
+
+
+def test_thermostat_calendar_is_writable_for_mts200():
+    from datetime import datetime, timezone
+    from custom_components.meross_local_cloud.profiles.runtime import DeviceRuntime
+
+    data = _module_profile("mts200", "mts200")
+    data["behavior"][0]["options"]["calendar"] = True
+    compiled = compile_profile(_meta(data, "meross.mts200"))
+    runtime = DeviceRuntime("u1", compiled)
+    thermostat = next(
+        item for item in runtime.module_runtimes
+        if hasattr(item, "calendar_create_event"))
+    assert thermostat.calendar_features == 7
+    start = datetime(2026, 1, 5, 0, 0, tzinfo=timezone.utc)
+    runtime.dispatch("Appliance.Control.Thermostat.Schedule", "PUSH", {
+        "mon": [[600, 180], [840, 200]],
+    })
+
+    request = thermostat.calendar_create_event({
+        "start": start.replace(hour=10),
+        "end": start.replace(hour=11),
+        "summary": "21 °C",
+    })
+
+    assert request.namespace == "Appliance.Control.Thermostat.Schedule"
+    assert request.payload["mon"][0] == [600, 180]
+    assert any(entry[1] == 210 for entry in request.payload["mon"])
+    events = thermostat.calendar_events(
+        start, start.replace(hour=23, minute=59))
+    assert any(event.summary == "21 °C" for event in events)
+
+
+def test_thermostat_calendar_is_read_only_for_mts300():
+    data = _module_profile("mts300", "mts300")
+    data["behavior"][0]["options"]["calendar"] = True
+    compiled = compile_profile(_meta(data, "meross.mts300"))
+    assert compiled.errors == []
+
+    from custom_components.meross_local_cloud.profiles.runtime import DeviceRuntime
+    runtime = DeviceRuntime("u1", compiled)
+    thermostat = next(
+        item for item in runtime.module_runtimes
+        if hasattr(item, "calendar_events"))
+    assert thermostat.calendar_features == 0
