@@ -50,14 +50,16 @@
         "source": "custom_components/meross_local_cloud/profiles/__init__.py",
         "tests": [
           "tests/test_profile_modules.py",
-          "tests/test_profile_energy.py"
+          "tests/test_profile_energy.py",
+          "tests/test_profile_thermostat.py"
         ]
       },
       {
         "source": "custom_components/meross_local_cloud/profiles/modules.py",
         "tests": [
           "tests/test_profile_modules.py",
-          "tests/test_profile_energy.py"
+          "tests/test_profile_energy.py",
+          "tests/test_profile_thermostat.py"
         ]
       },
       {
@@ -70,7 +72,8 @@
       {
         "source": "custom_components/meross_local_cloud/profiles/builtin.py",
         "tests": [
-          "tests/test_profile_energy.py"
+          "tests/test_profile_energy.py",
+          "tests/test_profile_thermostat.py"
         ]
       },
       {
@@ -94,9 +97,23 @@
         ]
       },
       {
+        "source": "custom_components/meross_local_cloud/profile_entities.py",
+        "tests": [
+          "tests/test_profile_entities.py",
+          "tests/test_profile_thermostat.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/calendar.py",
+        "tests": [
+          "tests/test_platform_wrappers.py"
+        ]
+      },
+      {
         "source": "custom_components/meross_local_cloud/common.py",
         "tests": [
-          "tests/test_contracts.py"
+          "tests/test_contracts.py",
+          "tests/test_profile_thermostat.py"
         ]
       },
       {

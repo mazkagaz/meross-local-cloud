@@ -10,6 +10,7 @@ from custom_components.meross_local_cloud.common import (
     DOMAIN,
     HA_BINARY_SENSOR,
     HA_BUTTON,
+    HA_CALENDAR,
     HA_CLIMATE,
     HA_COVER,
     HA_FAN,
@@ -25,6 +26,7 @@ from custom_components.meross_local_cloud.common import (
 PLATFORMS = [
     ("binary_sensor", HA_BINARY_SENSOR),
     ("button", HA_BUTTON),
+    ("calendar", HA_CALENDAR),
     ("climate", HA_CLIMATE),
     ("cover", HA_COVER),
     ("fan", HA_FAN),

@@ -117,6 +117,18 @@ class CommandRequest:
 
 
 @dataclass(frozen=True)
+class CalendarEventView:
+    """A calendar event produced by a behavior runtime."""
+
+    start: Any
+    end: Any
+    summary: str
+    uid: str
+    description: str = ""
+    rrule: Optional[str] = None
+
+
+@dataclass(frozen=True)
 class SubDeviceDiscovery:
     """A discovered subdevice, always backed by a registered template."""
 
@@ -349,6 +361,7 @@ def apply_behaviors(profile_id: str, profile_version: Optional[str],
 
 
 __all__ = [
+    "CalendarEventView",
     "CommandRequest",
     "CompileContext",
     "ModuleContractError",
