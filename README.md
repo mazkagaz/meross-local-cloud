@@ -50,7 +50,7 @@ HP110.
 | MSG100 (garage doors)    | Yes             | Reported working            |
 | Other catalog families   | Yes             | Not validated               |
 
-21 shipped profiles across the catalog.
+22 shipped profiles across the catalog.
 
 <!-- END SUPPORT SUMMARY -->
 
@@ -89,7 +89,7 @@ MRS100 ──MQTT/TLS──> Meross Local Broker add-on ──API/MQTT──> th
 | Component           | Current version | Notes                                                                                                                                                                                                                                   |
 | ------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Meross Local Cloud  | 4.1.3           | Profile engine 2.7.1; **3.0.0-beta.3+** for immediate Unbind.                                                                                                                                                                             |
-| Meross Local Broker | 1.10.3 | Minimum 1.2.1 (1.3.0 for the integration); **1.4.8+** for MRS100 Position; **1.5.0+** for HA Container; **1.9.2** for active time rules; **1.9.3** for the persistent Local Agent secret; **1.10.2** for Local Agent TLS serialization. |
+| Meross Local Broker | 1.10.5 | Minimum 1.2.1 (1.3.0 for the integration); **1.4.8+** for MRS100 Position; **1.5.0+** for HA Container; **1.9.2** for active time rules; **1.9.3** for the persistent Local Agent secret; **1.10.2** for Local Agent TLS serialization. |
 | Meross Local Pairer | 2.5.1           | HTTPS 2004 only; Android 7.0+.                                                                                                                                                                                                          |
 | Home Assistant      | 2025.6          | Minimum 2025.6; tested with 2026.12.                                                                                                                                                                                                    |
 
