@@ -16,7 +16,7 @@ le workflow de release refuse un tag dont la version diffère.
 
 | Canal | Version | Tag | Release GitHub |
 | ----- | ------- | --- | -------------- |
-| stable | `4.1.7` | `v4.1.7` | normale |
+| stable | `5.0.0` | `v5.0.0` | normale |
 | test | `3.0.0-beta.4` | `v3.0.0-beta.4` | **pre-release** |
 
 ## Schéma 4 — releases 5.0 / 2.0 / 3.0
