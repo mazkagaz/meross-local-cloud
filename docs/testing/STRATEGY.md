@@ -40,6 +40,13 @@ Voir `docs/testing/DOCKER-E2E.md`.
 Référence broker :
 [SCHEMA4-COMPATIBILITY](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/SCHEMA4-COMPATIBILITY.md).
 
+## Parité de migration schéma 4
+
+Tout profil v4 qui remplace un profil v3 validé doit passer le test de parité
+broker/cloud avant activation production : mêmes entités, commandes,
+classifiers et `unique_id`. Voir
+[SCHEMA4-MIGRATION-PARITY](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/SCHEMA4-MIGRATION-PARITY.md).
+
 ## Règles
 
 - Chaque fonctionnalité couvre le cas standard et au moins un cas dégradé

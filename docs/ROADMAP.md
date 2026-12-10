@@ -1,7 +1,7 @@
 # Meross Local Cloud — Roadmap
 
 **Last verified:** 2026-12-10
-**Current version:** 4.1.7
+**Current version:** 5.0.0
 
 ## Déjà livré
 
@@ -14,7 +14,7 @@ Cette section est une synthèse. L’historique exhaustif reste dans le changelo
 - support MRS100, dont rétroéclairage, cible et mouvement ;
 - support MSS110 validé sur firmware réel ;
 - compatibilité broker, pairer et HACS ;
-- alignement de compatibilité et du pin CI sur le broker **1.10.0** ;
+- alignement de compatibilité et du pin CI sur le broker **2.0.0** ;
 - validation du harness Home Assistant 2026.12 (`pytest-homeassistant`) ;
 - MSS305 validé matériellement (firmware 8.3.15, broker 1.9.2) ;
 - releases jusqu’à **5.0.0** ; socle M1 (schéma 4, engine 3.0) livré sans activation production.
@@ -46,10 +46,10 @@ Canonical broker decisions: [ADR 003](https://github.com/mazkagaz/meross-local-b
 | --- | --- | --- | --- | --- |
 | C-S4-0 | P1 | done | ADR-0004, docs consommateur et fixtures unique_id | Livré avant/avec 5.0.0 |
 | C-S4-1 | P0 | done | Moteur 3.0, compilation schéma 3/4, intégration 5.0 | M1 livré en 5.0.0 : capabilities, compilateur pilote, engine 3.0 et manifeste ; aucune activation production |
-| C-S4-2 | P0 | planned | Matrice ancien/nouveau broker, pins, identités | Broker 1.11 et 2.0 ; aucun `unique_id` modifié |
-| C-S4-3 | P1 | planned | Diagnostics exceptions, abilities et couverture | Bloc diagnostic schéma 4, repairs abilities |
-| C-S4-4 | P1 | planned | Pilotes M2 : toggle/onoff + energy, profils MSS | Goldens MSS/MSS310, testeur |
-| C-S4-5 | P1 | planned | Migration 5.0 et notes de release | Brouillon [MIGRATION-5.0](MIGRATION-5.0.fr.md) ; notes anglaises, rollback M1/M2 |
+| C-S4-2 | P0 | in-progress | Matrice ancien/nouveau broker, pins, identités | Pins M1/2.0.0 alignés ; matrice d’activation M2 à compléter |
+| C-S4-3 | P1 | in-progress | Diagnostics exceptions, abilities et couverture | Diagnostic de base M1 ; exceptions/abilities M2 à exposer |
+| C-S4-4 | P1 | in-progress | Pilotes M2 : toggle/onoff + energy, profils MSS | M2 en préparation ; voir le [plan M2](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/M2-PLAN.md) ; MSS110/MSS305/MSS310, goldens et parité, testeur |
+| C-S4-5 | P1 | done | Migration 5.0 et notes de release | [MIGRATION-5.0](MIGRATION-5.0.fr.md) publiée ; notes anglaises et rollback M1 |
 
 ### Compatibility gates
 
