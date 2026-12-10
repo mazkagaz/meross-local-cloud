@@ -12,6 +12,10 @@ from custom_components.meross_local_cloud.broker_adapter import (
     _subdevice_descriptors,
 )
 from custom_components.meross_local_cloud.broker_http import BrokerHttpError
+from custom_components.meross_local_cloud.profiles import (
+    ENGINE_VERSION,
+    ProfileRegistry,
+)
 from custom_components.meross_local_cloud.vendor.merossclient import DeviceDescriptor
 from custom_components.meross_local_cloud.vendor.merossclient.protocol.message import (
     MerossResponse,
@@ -692,6 +696,55 @@ async def test_compatibility_notification_requests_integration_update(
     adapter.registry.requires_integration_update = False
     adapter._sync_compatibility_notification()
 
+    assert dismissed
+
+
+async def test_legacy_engine_profile_does_not_request_integration_update(
+        hass, monkeypatch):
+    from homeassistant.components import persistent_notification
+
+    coordinator = SimpleNamespace(
+        config_entry_id="entry-1",
+        client=object(),
+        http_api_endpoint="https://broker:2004",
+        credentials=SimpleNamespace(token="t"),
+        mqtt_ssl_context=object(),
+    )
+    adapter = BrokerProfileAdapter(hass, coordinator)
+    adapter.registry = ProfileRegistry.from_catalog({
+        "schema_version": 2,
+        "revision": "legacy",
+        "engine": {"version": ENGINE_VERSION, "modules": []},
+        "profiles": [{
+            "id": "legacy",
+            "version": "1",
+            "requires_engine": "<2.8",
+            "source": "bundled",
+            "hash": "h",
+            "profile": {
+                "schema_version": 2,
+                "profile": {
+                    "id": "legacy",
+                    "version": "1",
+                    "requires_engine": "<2.8",
+                },
+                "match": {"type": ["x"]},
+                "payloads": {},
+                "entities": [{"key": "sw", "platform": "switch"}],
+            },
+        }],
+    })
+    created, dismissed = [], []
+    monkeypatch.setattr(
+        persistent_notification, "async_create",
+        lambda *args, **kwargs: created.append((args, kwargs)))
+    monkeypatch.setattr(
+        persistent_notification, "async_dismiss",
+        lambda *args, **kwargs: dismissed.append((args, kwargs)))
+
+    adapter._sync_compatibility_notification()
+
+    assert created == []
     assert dismissed
 
 

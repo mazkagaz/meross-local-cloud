@@ -20,6 +20,7 @@ _REQUIREMENT_RE = re.compile(r"^\s*(>=|<=|==|>|<)?\s*([0-9][0-9A-Za-z.\-]*)\s*$"
 class SkippedProfile:
     id: str
     reason: str
+    requires_newer_engine: bool = False
 
 
 @dataclass
@@ -90,11 +91,15 @@ class ProfileRegistry:
             requires = ((data.get("profile") or {}).get("requires_engine")
                         or entry.get("requires_engine"))
             if requires and not engine_satisfies(str(requires)):
+                requirement = str(requires)
                 registry.skipped.append(
                     SkippedProfile(
                         profile_id,
-                        f"requires engine {requires} (running "
-                        f"{ENGINE_VERSION})"))
+                        f"requires engine {requirement} (running "
+                        f"{ENGINE_VERSION})",
+                        requires_newer_engine=(
+                            engine_requirement_needs_newer(requirement)),
+                    ))
                 continue
             meta = ProfileMeta.from_entry(entry)
             if not meta.version:
@@ -105,10 +110,8 @@ class ProfileRegistry:
 
         engine_version = registry.engine_manifest.get("version")
         registry.requires_integration_update = bool(
-            any(item.reason.startswith("requires engine")
-                for item in registry.skipped)
-            or (isinstance(engine_version, str)
-                and engine_version != ENGINE_VERSION)
+            any(item.requires_newer_engine for item in registry.skipped)
+            or engine_manifest_is_newer(engine_version)
         )
         return registry
 
@@ -127,6 +130,42 @@ class ProfileRegistry:
                 for item in self.skipped
             ],
         }
+
+
+def engine_requirement_needs_newer(requirement: str) -> bool:
+    """Return True when only a newer engine could satisfy the requirement.
+
+    A profile requiring an older engine (for example ``<2.8``) is obsolete
+    for the current engine, not a reason to ask the user to update the
+    integration.
+    """
+    match = _REQUIREMENT_RE.fullmatch(requirement)
+    if match is None:
+        return False
+    operator = match.group(1) or ">="
+    try:
+        required = Version(match.group(2))
+        current = Version(ENGINE_VERSION)
+    except InvalidVersion:
+        return False
+    if operator == ">=":
+        return current < required
+    if operator == ">":
+        return current <= required
+    if operator == "==":
+        return required > current
+    return False
+
+
+def engine_manifest_is_newer(value: Any) -> bool:
+    """Return True when the broker engine is newer than this integration."""
+    if not isinstance(value, str):
+        return False
+    try:
+        return Version(value) > Version(ENGINE_VERSION)
+    except InvalidVersion:
+        _LOGGER.warning("Invalid engine manifest version %r", value)
+        return False
 
 
 def engine_satisfies(requirement: str) -> bool:
