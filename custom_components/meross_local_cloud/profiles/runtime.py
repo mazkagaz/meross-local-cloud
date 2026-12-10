@@ -146,6 +146,23 @@ class DeviceRuntime:
             except Exception as ex:  # noqa: BLE001 - isolate a module
                 self._error(
                     f"module dispatch failed: {type(ex).__name__}: {ex}")
+            if hasattr(module_runtime, "discover_subdevices"):
+                try:
+                    for found in module_runtime.discover_subdevices(
+                            namespace, method, payload):
+                        template = next(
+                            (item for item in self.profile.subdevices
+                             if item.uid == found.template_name
+                             or item.name == found.template_name), None)
+                        if (template is not None
+                                and found.subdevice_id not in self.subdevices):
+                            self.add_subdevice(
+                                found.subdevice_id, template)
+                            applied += 1
+                except Exception as ex:  # noqa: BLE001 - isolate a module
+                    self._error(
+                        f"module discovery failed: "
+                        f"{type(ex).__name__}: {ex}")
 
         if applied:
             self.updates += applied

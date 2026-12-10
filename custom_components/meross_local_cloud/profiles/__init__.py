@@ -12,6 +12,7 @@ from .match import (
     match_profile,
 )
 from .builtin import DEFAULT_REGISTRY
+from .hub import HUB_MODULE
 from .modules import (
     CalendarEventView,
     CommandRequest,
@@ -52,6 +53,7 @@ __all__ = [
     "EntityState",
     "FieldSpec",
     "MISSING",
+    "HUB_MODULE",
     "MatchContext",
     "MatchResult",
     "DEFAULT_REGISTRY",

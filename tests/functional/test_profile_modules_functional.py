@@ -169,3 +169,55 @@ async def test_f_thermostat_calendar_entity_is_created(hass):
 
     assert [entity.unique_id for entity in entities.entities] == [
         "calendar:#BASE:u1:0"]
+
+
+async def test_f_hub_module_discovers_registered_subdevice(hass):
+    from custom_components.meross_local_cloud.profiles.hub import HUB_MODULE
+    from custom_components.meross_local_cloud.profiles.modules import (
+        ModuleRegistry,
+    )
+
+    data = {
+        "schema_version": 3,
+        "profile": {"id": "test.hub.functional", "version": "1"},
+        "match": {"kind": "hub", "type": ["msh"]},
+        "payloads": {
+            "Appliance.System.Online": {
+                "methods": ["GETACK", "PUSH"],
+                "content": "state",
+                "fields": {"online": {"type": "object"}},
+            },
+        },
+        "entities": [],
+        "subdevices": [{
+            "name": "ms100",
+            "match": {"type": ["ms1"]},
+            "payloads": {
+                "Appliance.Hub.Sensor.All": {
+                    "methods": ["GET", "GETACK", "PUSH"],
+                    "content": "sensor_slow",
+                    "fields": {"all": {"type": "array"}},
+                },
+            },
+            "entities": [{
+                "key": "temperature", "platform": "sensor",
+                "state": {"namespace": "Appliance.Hub.Sensor.All",
+                          "fields": {"value": "temperature.latest"}},
+            }],
+        }],
+        "behavior": [{"name": "meross.hub", "version": "1"}],
+    }
+    compiled = compile_profile(
+        ProfileMeta("test.hub.functional", "1", "test", None, None, data),
+        modules=ModuleRegistry([HUB_MODULE]),
+    )
+    runtime_obj = DeviceRuntime("hub1", compiled)
+    adapter = FakeAdapter(runtime_obj)
+
+    runtime_obj.dispatch("Appliance.Hub.Sensor.All", "PUSH", {
+        "all": [{"id": "s1", "ms1": {}}],
+    })
+
+    assert "s1" in runtime_obj.subdevices
+    entities = await setup_entities(hass, adapter, "sensor", entry())
+    assert any("s1" in entity.unique_id for entity in entities.entities)
