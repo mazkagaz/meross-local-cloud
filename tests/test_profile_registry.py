@@ -265,3 +265,14 @@ def test_engine_manifest_is_exposed_in_summary():
 
     assert registry.requires_integration_update is False
     assert registry.summary()["engine_manifest"]["module_registry"] == "abc"
+
+
+def test_legacy_mss_optional_is_skipped_by_the_current_engine():
+    payload = catalog(entry("legacy", "<2.8"))
+    payload["engine"] = {"version": ENGINE_VERSION, "modules": []}
+
+    registry = ProfileRegistry.from_catalog(payload)
+
+    assert registry.profiles == {}
+    assert registry.skipped[0].id == "legacy"
+    assert registry.requires_integration_update is True

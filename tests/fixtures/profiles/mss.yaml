@@ -1,7 +1,7 @@
 schema_version: 3
 profile:
   id: meross.mss
-  version: "2026.11.0"
+  version: "2026.12.0"
   requires_engine: ">=2.2"
   description: "Famille prises et interrupteurs Meross (canal 0)."
 match:
@@ -24,6 +24,20 @@ payloads:
           fields:
             channel: { type: integer }
             onoff: { type: integer, values: { 0: off, 1: on } }
+  Appliance.Control.Electricity:
+    requires:
+      abilities: [Appliance.Control.Electricity]
+    methods: [GETACK, PUSH]
+    content: sensor_fast
+    fields:
+      channel: { type: integer }
+      electricity:
+        type: object
+        fields:
+          current: { type: number, unit: A, scale: 0.001 }
+          voltage: { type: number, unit: V, scale: 0.1 }
+          power: { type: number, unit: W, scale: 0.001 }
+          consumption: { type: number, unit: "kWh", scale: 0.001 }
 entities:
   - key: switch
     platform: switch
@@ -41,3 +55,67 @@ entities:
       turn_off:
         namespace: Appliance.Control.ToggleX
         payload: { togglex: { channel: $channel, onoff: 0 } }
+
+  - key: power
+    platform: sensor
+    requires:
+      abilities: [Appliance.Control.Electricity]
+    channel: 0
+    name: "Power"
+    legacy_classifiers: [power, W]
+    unit: W
+    device_class: power
+    state:
+      namespace: Appliance.Control.Electricity
+      channel: $channel
+      fields: { value: { path: electricity.power, scale: 0.001 } }
+
+  - key: voltage
+    platform: sensor
+    requires:
+      abilities: [Appliance.Control.Electricity]
+    channel: 0
+    name: "Voltage"
+    legacy_classifiers: [voltage, V]
+    unit: V
+    device_class: voltage
+    state:
+      namespace: Appliance.Control.Electricity
+      channel: $channel
+      fields: { value: { path: electricity.voltage, scale: 0.1 } }
+
+  - key: current
+    platform: sensor
+    requires:
+      abilities: [Appliance.Control.Electricity]
+    channel: 0
+    name: "Current"
+    legacy_classifiers: [current, A]
+    unit: A
+    device_class: current
+    state:
+      namespace: Appliance.Control.Electricity
+      channel: $channel
+      fields: { value: { path: electricity.current, scale: 0.001 } }
+
+  - key: consumption
+    platform: sensor
+    requires:
+      abilities: [Appliance.Control.Electricity]
+    channel: 0
+    name: "Energy"
+    legacy_classifiers: [consumption, kWh]
+    unit: kWh
+    device_class: energy
+    state:
+      namespace: Appliance.Control.Electricity
+      channel: $channel
+      fields: { value: { path: electricity.consumption, scale: 0.001 } }
+
+behavior:
+  - name: meross.energy
+    version: "1"
+    requires:
+      abilities: [Appliance.Control.Electricity]
+    options:
+      source: power
