@@ -48,7 +48,7 @@ Canonical broker decisions: [ADR 003](https://github.com/mazkagaz/meross-local-b
 | C-S4-1 | P0 | done | Moteur 3.0, compilation schéma 3/4, intégration 5.0 | M1 livré en 5.0.0 : capabilities, compilateur pilote, engine 3.0 et manifeste ; aucune activation production |
 | C-S4-2 | P0 | in-progress | Matrice ancien/nouveau broker, pins, identités | Pins M1/2.0.0 alignés ; matrice d’activation M2 à compléter |
 | C-S4-3 | P1 | in-progress | Diagnostics exceptions, abilities et couverture | Diagnostic de base M1 ; exceptions/abilities M2 à exposer |
-| C-S4-4 | P1 | in-progress | Pilotes M2 : toggle/onoff + energy, profils MSS | M2 en préparation ; voir le [plan M2](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/M2-PLAN.md) ; MSS110/MSS305/MSS310, goldens et parité, testeur |
+| C-S4-4 | P1 | in-progress | Pilotes M2 : toggle/onoff + energy, profils MSS | M2 code en place ; voir le [plan M2](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/M2-PLAN.md) ; MSS110/MSS305/MSS310, goldens et parité, testeur, release à suivre |
 | C-S4-5 | P1 | done | Migration 5.0 et notes de release | [MIGRATION-5.0](MIGRATION-5.0.fr.md) publiée ; notes anglaises et rollback M1 |
 
 ### Compatibility gates

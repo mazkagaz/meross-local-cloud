@@ -43,9 +43,7 @@ def test_schema4_compiles_toggle_entity():
     assert entity.platform == "switch"
     assert entity.channel == 0
     assert entity.state.namespace == "Appliance.Control.ToggleX"
-    assert entity.state.select_path == "togglex"
-    assert entity.state.select_key == "channel"
-    assert "onoff" in entity.state.fields
+    assert entity.state.fields["onoff"].path == "togglex[0].onoff"
     assert set(entity.commands) == {"turn_on", "turn_off"}
     assert entity.commands["turn_on"].payload["togglex"]["onoff"] == 1
     assert compiled.modules == ("meross.toggle@2",)

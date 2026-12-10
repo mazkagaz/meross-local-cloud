@@ -60,7 +60,10 @@
           "tests/test_profile_compiler_v4.py",
           "tests/test_profile_entity_modules.py",
           "tests/test_profile_toggle.py",
-          "tests/test_profile_manifest.py"
+          "tests/test_profile_manifest.py",
+          "tests/test_profile_energy_caps.py",
+          "tests/test_profile_energy_entity.py",
+          "tests/test_profile_mss_migration.py"
         ]
       },
       {
@@ -92,7 +95,10 @@
           "tests/test_profile_compiler_v4.py",
           "tests/test_profile_entity_modules.py",
           "tests/test_profile_toggle.py",
-          "tests/test_profile_manifest.py"
+          "tests/test_profile_manifest.py",
+          "tests/test_profile_energy_caps.py",
+          "tests/test_profile_energy_entity.py",
+          "tests/test_profile_mss_migration.py"
         ]
       },
       {

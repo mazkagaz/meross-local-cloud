@@ -1,0 +1,117 @@
+schema_version: 4
+profile:
+  id: meross.mss310.v4
+  version: 2026.12.1
+  requires_engine: ">=3.1"
+match:
+  kind: device
+  type:
+    - mss310
+  priority: 100
+  abilities:
+    all:
+      - Appliance.Control.ToggleX
+payloads:
+  Appliance.Control.ToggleX:
+    methods:
+      - SET
+      - SETACK
+      - PUSH
+    content: control
+    digest: digest
+    fields:
+      channel:
+        type: integer
+      togglex:
+        type: array
+        items:
+          type: object
+          fields:
+            channel:
+              type: integer
+            onoff:
+              type: integer
+              values:
+                0: false
+                1: true
+  Appliance.Control.Electricity:
+    methods:
+      - GETACK
+      - PUSH
+    content: sensor_fast
+    fields:
+      channel:
+        type: integer
+      electricity:
+        type: object
+        fields:
+          current:
+            type: number
+            unit: A
+            scale: 0.001
+          voltage:
+            type: number
+            unit: V
+            scale: 0.1
+          power:
+            type: number
+            unit: W
+            scale: 0.001
+          consumption:
+            type: number
+            unit: kWh
+            scale: 0.001
+entities:
+  - key: switch
+    platform: switch
+    channel: 0
+  - key: power
+    platform: sensor
+    channel: 0
+    name: Power
+    device_class: power
+    unit: W
+    legacy_classifiers:
+      - power
+      - W
+  - key: voltage
+    platform: sensor
+    channel: 0
+    name: Voltage
+    device_class: voltage
+    unit: V
+    legacy_classifiers:
+      - voltage
+      - V
+  - key: current
+    platform: sensor
+    channel: 0
+    name: Current
+    device_class: current
+    unit: A
+    legacy_classifiers:
+      - current
+      - A
+  - key: consumption
+    platform: sensor
+    channel: 0
+    name: Energy
+    device_class: energy
+    unit: kWh
+    legacy_classifiers:
+      - consumption
+      - kWh
+modules:
+  - name: meross.toggle
+    version: "2"
+    options:
+      entity: switch
+      capabilities:
+        onoff:
+          select: meross.cap.onoff.togglex
+          options:
+            payload_shape: object
+  - name: meross.energy
+    version: "2"
+    options:
+      source: power

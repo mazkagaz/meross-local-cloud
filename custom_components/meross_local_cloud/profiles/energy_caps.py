@@ -1,0 +1,136 @@
+"""Energy measurement capabilities for schema 4 MSS profiles."""
+from __future__ import annotations
+
+from typing import Any, Mapping, Optional
+
+from .capabilities import CapabilityDefinition
+
+
+def _parse_electricity(payload: Mapping[str, Any],
+                       options: Optional[Mapping[str, Any]] = None,
+                       channel: Optional[int] = None) -> dict:
+    body = payload.get("electricity")
+    if not isinstance(body, dict):
+        return {}
+    if channel is not None and payload.get("channel") not in (None, channel):
+        return {}
+    return {
+        key: body[key]
+        for key in ("power", "voltage", "current", "consumption")
+        if key in body
+    }
+
+
+def _parse_list(namespace: str):
+    def parse(payload: Mapping[str, Any],
+              options: Optional[Mapping[str, Any]] = None,
+              channel: Optional[int] = None) -> dict:
+        values = payload.get(namespace)
+        if isinstance(values, dict):
+            values = [values]
+        if not isinstance(values, list):
+            return {}
+        for item in values:
+            if not isinstance(item, dict):
+                continue
+            if channel is not None and item.get("channel") not in (None, channel):
+                continue
+            if "value" in item:
+                return {"consumption": item["value"]}
+        return {}
+    return parse
+
+
+ELECTRICITY = CapabilityDefinition(
+    name="meross.cap.energy.electricity",
+    version="1.0.0",
+    priority=10,
+    requires_abilities=("Appliance.Control.Electricity",),
+    consumes_namespaces=("Appliance.Control.Electricity",),
+    fields={
+        "power": {"type": "number", "unit": "W"},
+        "voltage": {"type": "number", "unit": "V"},
+        "current": {"type": "number", "unit": "A"},
+        "consumption": {"type": "number", "unit": "kWh"},
+    },
+    state={
+        "namespace": "Appliance.Control.Electricity",
+        "fields": {
+            "power": {"path": "electricity.power", "scale": 0.001},
+            "voltage": {"path": "electricity.voltage", "scale": 0.1},
+            "current": {"path": "electricity.current", "scale": 0.001},
+            "consumption": {"path": "electricity.consumption", "scale": 0.001},
+        },
+    },
+    contract_semantics="Electricity power/voltage/current/consumption",
+    parse_fn=_parse_electricity,
+)
+
+ELECTRICITYX = CapabilityDefinition(
+    name="meross.cap.energy.electricityx",
+    version="1.0.0",
+    priority=20,
+    requires_abilities=("Appliance.Control.ElectricityX",),
+    consumes_namespaces=("Appliance.Control.ElectricityX",),
+    fields={
+        "power": {"type": "number", "unit": "W"},
+        "voltage": {"type": "number", "unit": "V"},
+        "current": {"type": "number", "unit": "A"},
+    },
+    state={
+        "namespace": "Appliance.Control.ElectricityX",
+        "fields": {
+            "power": {"path": "electricity.power", "scale": 0.001},
+            "voltage": {"path": "electricity.voltage", "scale": 0.001},
+            "current": {"path": "electricity.current", "scale": 0.001},
+        },
+    },
+    contract_semantics="ElectricityX power/voltage/current",
+    parse_fn=_parse_electricity,
+)
+
+CONSUMPTIONX = CapabilityDefinition(
+    name="meross.cap.energy.consumptionx",
+    version="1.0.0",
+    priority=10,
+    requires_abilities=("Appliance.Control.ConsumptionX",),
+    consumes_namespaces=("Appliance.Control.ConsumptionX",),
+    fields={"consumption": {"type": "number", "unit": "kWh"}},
+    state={
+        "namespace": "Appliance.Control.ConsumptionX",
+        "select_path": "consumptionX",
+        "select_key": "channel",
+        "fields": {"consumption": {"path": "value", "scale": 0.001}},
+    },
+    contract_semantics="daily consumption",
+    parse_fn=_parse_list("consumptionX"),
+)
+
+CONSUMPTIONH = CapabilityDefinition(
+    name="meross.cap.energy.consumptionh",
+    version="1.0.0",
+    priority=10,
+    requires_abilities=("Appliance.Control.ConsumptionH",),
+    consumes_namespaces=("Appliance.Control.ConsumptionH",),
+    fields={"consumption": {"type": "number", "unit": "kWh"}},
+    state={
+        "namespace": "Appliance.Control.ConsumptionH",
+        "select_path": "consumptionH",
+        "select_key": "channel",
+        "fields": {"consumption": {"path": "value", "scale": 0.001}},
+    },
+    contract_semantics="hourly consumption",
+    parse_fn=_parse_list("consumptionH"),
+)
+
+ENERGY_CAPABILITIES = (
+    ELECTRICITY, ELECTRICITYX, CONSUMPTIONX, CONSUMPTIONH,
+)
+
+__all__ = [
+    "CONSUMPTIONH",
+    "CONSUMPTIONX",
+    "ELECTRICITY",
+    "ELECTRICITYX",
+    "ENERGY_CAPABILITIES",
+]
