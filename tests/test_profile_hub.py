@@ -52,11 +52,14 @@ def test_hub_module_discovers_a_registered_template():
     assert compiled.errors == []
     runtime = DeviceRuntime("hub1", compiled)
 
+    discovered = []
+    runtime.add_discovery_listener(lambda: discovered.append(True))
     applied = runtime.dispatch(HUB_NS, "PUSH", {
         "all": [{"id": "s1", "ms1": {}}],
     })
 
     assert applied == 1
+    assert discovered == [True]
     assert "s1" in runtime.subdevices
     assert runtime.subdevices["s1"].template.name == "ms100"
 

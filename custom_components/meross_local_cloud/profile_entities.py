@@ -1081,6 +1081,8 @@ def async_setup_profile_updates(hass, config_entry, async_add_entities
             async_add_entities(entities, False)
 
     adapter.add_ready_listener(add_now)
+    if hasattr(adapter, "add_entity_listener"):
+        adapter.add_entity_listener(add_now)
 
 
 

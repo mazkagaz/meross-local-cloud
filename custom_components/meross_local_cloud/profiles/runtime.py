@@ -58,6 +58,7 @@ class DeviceRuntime:
     energy_state: EnergyState = field(default_factory=EnergyState)
     last_touched: set = field(default_factory=set)
     module_runtimes: List[Any] = field(default_factory=list)
+    discovery_listeners: List[Callable[[], None]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         for entity in self.profile.entities.values():
@@ -103,6 +104,7 @@ class DeviceRuntime:
             return self._ignore("payload too large")
 
         applied = 0
+        discovered = False
         for entity in self.profile.entities.values():
             for state in (entity.state, entity.movement):
                 if state is not None and state.namespace == namespace:
@@ -159,6 +161,7 @@ class DeviceRuntime:
                             self.add_subdevice(
                                 found.subdevice_id, template)
                             applied += 1
+                            discovered = True
                 except Exception as ex:  # noqa: BLE001 - isolate a module
                     self._error(
                         f"module discovery failed: "
@@ -167,6 +170,8 @@ class DeviceRuntime:
         if applied:
             self.updates += applied
             self._notify()
+            if discovered:
+                self._notify_discovery()
         else:
             self.ignored += 1
         return applied
@@ -179,6 +184,23 @@ class DeviceRuntime:
                 self.listeners.remove(callback)
 
         return remove
+
+    def add_discovery_listener(
+            self, callback: Callable[[], None]) -> Callable[[], None]:
+        self.discovery_listeners.append(callback)
+
+        def remove() -> None:
+            with contextlib.suppress(ValueError):
+                self.discovery_listeners.remove(callback)
+
+        return remove
+
+    def _notify_discovery(self) -> None:
+        for callback in list(self.discovery_listeners):
+            try:
+                callback()
+            except Exception:  # noqa: BLE001 - a listener never breaks state
+                _LOGGER.debug("Discovery listener failed", exc_info=True)
 
     def _notify(self) -> None:
         for callback in list(self.listeners):

@@ -128,6 +128,7 @@ class BrokerProfileAdapter:
         self._unmatched: Dict[str, Dict[str, Any]] = {}
         self._ready_listeners: list = []
         self._listeners: list = []
+        self._entity_listeners: list = []
         self._ever_connected = False
         self._transport_lost = False
         self._reconnect_task: Optional[asyncio.Task] = None
@@ -149,6 +150,23 @@ class BrokerProfileAdapter:
                 self._listeners.remove(callback)
 
         return remove
+
+    def add_entity_listener(self, callback):
+        """Register a callback invoked after a runtime discovery."""
+        self._entity_listeners.append(callback)
+
+        def remove() -> None:
+            if callback in self._entity_listeners:
+                self._entity_listeners.remove(callback)
+
+        return remove
+
+    def _notify_entity_refresh(self) -> None:
+        for callback in list(self._entity_listeners):
+            try:
+                callback()
+            except Exception:  # noqa: BLE001 - entity refresh is best effort
+                _LOGGER.debug("Entity refresh listener failed", exc_info=True)
 
     def _notify_changed(self) -> None:
         for callback in list(self._listeners):
@@ -434,6 +452,7 @@ class BrokerProfileAdapter:
                     self.compile_errors.append(error)
             runtime = DeviceRuntime(device_uuid, compiled)
             runtime.add_listener(self._schedule_state_save)
+            runtime.add_discovery_listener(self._notify_entity_refresh)
             if descriptor["subdevices"]:
                 bindings = self._match_subdevices(
                     compiled, descriptor["subdevices"])

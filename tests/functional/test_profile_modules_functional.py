@@ -220,4 +220,5 @@ async def test_f_hub_module_discovers_registered_subdevice(hass):
 
     assert "s1" in runtime_obj.subdevices
     entities = await setup_entities(hass, adapter, "sensor", entry())
+    adapter._notify_entity_refresh()
     assert any("s1" in entity.unique_id for entity in entities.entities)
