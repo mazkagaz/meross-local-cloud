@@ -1,0 +1,59 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "backlight": "switch:00000000-0000-0000-0000-000000000001:0",
+    "backlight_level": "number:00000000-0000-0000-0000-000000000001:0",
+    "close_duration": "number:00000000-0000-0000-0000-000000000001:0:close_timer",
+    "cover": "cover:00000000-0000-0000-0000-000000000001:0",
+    "open_duration": "number:00000000-0000-0000-0000-000000000001:0:open_timer",
+    "position": "number:00000000-0000-0000-0000-000000000001:0:position",
+    "start_calibration": "button:00000000-0000-0000-0000-000000000001:0:calibrate"
+  },
+  "identity": {
+    "backlight": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "switch"
+    },
+    "backlight_level": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "number"
+    },
+    "close_duration": {
+      "channel": 0,
+      "legacy_classifiers": [
+        "close_timer"
+      ],
+      "platform": "number"
+    },
+    "cover": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "cover"
+    },
+    "open_duration": {
+      "channel": 0,
+      "legacy_classifiers": [
+        "open_timer"
+      ],
+      "platform": "number"
+    },
+    "position": {
+      "channel": 0,
+      "legacy_classifiers": [
+        "position"
+      ],
+      "platform": "number"
+    },
+    "start_calibration": {
+      "channel": 0,
+      "legacy_classifiers": [
+        "calibrate"
+      ],
+      "platform": "button"
+    }
+  },
+  "profile": "meross.mrs100",
+  "source": "synthetic-baseline"
+}

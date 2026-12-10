@@ -1,0 +1,39 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "consumption": "sensor:00000000-0000-0000-0000-000000000001:0",
+    "current": "sensor:00000000-0000-0000-0000-000000000001:0",
+    "power": "sensor:00000000-0000-0000-0000-000000000001:0",
+    "power_factor": "sensor:00000000-0000-0000-0000-000000000001:0",
+    "voltage": "sensor:00000000-0000-0000-0000-000000000001:0"
+  },
+  "identity": {
+    "consumption": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    },
+    "current": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    },
+    "power": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    },
+    "power_factor": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    },
+    "voltage": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    }
+  },
+  "profile": "meross.em",
+  "source": "synthetic-baseline"
+}

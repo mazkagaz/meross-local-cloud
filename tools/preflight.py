@@ -84,6 +84,10 @@ def docs_checks(fix: bool) -> None:
                "--update" if fix else "--check"]
     print("$ " + " ".join(command))
     subprocess.run(command, cwd=ROOT, check=True)
+    identity = ROOT / "tools" / "check_unique_id_fixtures.py"
+    command = [sys.executable, str(identity)]
+    print("$ " + " ".join(command))
+    subprocess.run(command, cwd=ROOT, check=True)
 
 
 def main() -> int:

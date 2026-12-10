@@ -1,0 +1,27 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "distance": "sensor:00000000-0000-0000-0000-000000000001:0",
+    "illuminance": "sensor:00000000-0000-0000-0000-000000000001:0",
+    "presence": "sensor:00000000-0000-0000-0000-000000000001:0"
+  },
+  "identity": {
+    "distance": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    },
+    "illuminance": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    },
+    "presence": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    }
+  },
+  "profile": "meross.ms600",
+  "source": "synthetic-baseline"
+}

@@ -1,0 +1,135 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "meross.msh300:subdevice:0:humidity": "sensor:meross.msh300:subdevice:0:0:humidity:%",
+    "meross.msh300:subdevice:0:temperature": "sensor:meross.msh300:subdevice:0:0:temperature:\u00b0C",
+    "meross.msh300:subdevice:0:voltage": "sensor:meross.msh300:subdevice:0:0:voltage:V",
+    "meross.msh300:subdevice:1:humidity": "sensor:meross.msh300:subdevice:1:0:humidity:%",
+    "meross.msh300:subdevice:1:temperature": "sensor:meross.msh300:subdevice:1:0:temperature:\u00b0C",
+    "meross.msh300:subdevice:2:climate": "climate:meross.msh300:subdevice:2:0",
+    "meross.msh300:subdevice:3:window": "binary_sensor:meross.msh300:subdevice:3:0",
+    "meross.msh300:subdevice:4:water_leak": "binary_sensor:meross.msh300:subdevice:4:0",
+    "meross.msh300:subdevice:5:fault": "binary_sensor:meross.msh300:subdevice:5:0",
+    "meross.msh300:subdevice:5:interconnect": "sensor:meross.msh300:subdevice:5:0",
+    "meross.msh300:subdevice:5:muted": "binary_sensor:meross.msh300:subdevice:5:0",
+    "meross.msh300:subdevice:5:smoke": "binary_sensor:meross.msh300:subdevice:5:0",
+    "meross.msh300:subdevice:6:duration": "number:meross.msh300:subdevice:6:0",
+    "meross.msh300:subdevice:6:water_flow": "binary_sensor:meross.msh300:subdevice:6:0",
+    "meross.msh300:subdevice:6:watering": "switch:meross.msh300:subdevice:6:0",
+    "online": "binary_sensor:00000000-0000-0000-0000-000000000001:0"
+  },
+  "identity": {
+    "meross.msh300:subdevice:0:humidity": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:0",
+      "legacy_classifiers": [
+        "humidity",
+        "%"
+      ],
+      "platform": "sensor"
+    },
+    "meross.msh300:subdevice:0:temperature": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:0",
+      "legacy_classifiers": [
+        "temperature",
+        "\u00b0C"
+      ],
+      "platform": "sensor"
+    },
+    "meross.msh300:subdevice:0:voltage": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:0",
+      "legacy_classifiers": [
+        "voltage",
+        "V"
+      ],
+      "platform": "sensor"
+    },
+    "meross.msh300:subdevice:1:humidity": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:1",
+      "legacy_classifiers": [
+        "humidity",
+        "%"
+      ],
+      "platform": "sensor"
+    },
+    "meross.msh300:subdevice:1:temperature": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:1",
+      "legacy_classifiers": [
+        "temperature",
+        "\u00b0C"
+      ],
+      "platform": "sensor"
+    },
+    "meross.msh300:subdevice:2:climate": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:2",
+      "legacy_classifiers": [],
+      "platform": "climate"
+    },
+    "meross.msh300:subdevice:3:window": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:3",
+      "legacy_classifiers": [],
+      "platform": "binary_sensor"
+    },
+    "meross.msh300:subdevice:4:water_leak": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:4",
+      "legacy_classifiers": [],
+      "platform": "binary_sensor"
+    },
+    "meross.msh300:subdevice:5:fault": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:5",
+      "legacy_classifiers": [],
+      "platform": "binary_sensor"
+    },
+    "meross.msh300:subdevice:5:interconnect": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:5",
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    },
+    "meross.msh300:subdevice:5:muted": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:5",
+      "legacy_classifiers": [],
+      "platform": "binary_sensor"
+    },
+    "meross.msh300:subdevice:5:smoke": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:5",
+      "legacy_classifiers": [],
+      "platform": "binary_sensor"
+    },
+    "meross.msh300:subdevice:6:duration": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:6",
+      "legacy_classifiers": [],
+      "platform": "number"
+    },
+    "meross.msh300:subdevice:6:water_flow": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:6",
+      "legacy_classifiers": [],
+      "platform": "binary_sensor"
+    },
+    "meross.msh300:subdevice:6:watering": {
+      "channel": 0,
+      "device_uuid": "meross.msh300:subdevice:6",
+      "legacy_classifiers": [],
+      "platform": "switch"
+    },
+    "online": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "binary_sensor"
+    }
+  },
+  "profile": "meross.msh300",
+  "source": "synthetic-baseline"
+}
