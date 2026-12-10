@@ -123,6 +123,11 @@ jobs:
       - name: Check documentation translations
         run: python tools/check_docs_translations.py
 
+      - name: Test unique_id fixtures
+        run: |
+          .venv/bin/python tools/test_check_unique_id_fixtures.py
+          .venv/bin/python tools/check_unique_id_fixtures.py
+
       - name: Full suite with JUnit report
         run: |
           .venv/bin/python -m pytest tests -q --durations=30 \

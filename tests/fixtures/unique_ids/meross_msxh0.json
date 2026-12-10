@@ -1,0 +1,27 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "light": "light:00000000-0000-0000-0000-000000000001:0",
+    "spray": "switch:00000000-0000-0000-0000-000000000001:0",
+    "spray_mode": "number:00000000-0000-0000-0000-000000000001:0"
+  },
+  "identity": {
+    "light": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "light"
+    },
+    "spray": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "switch"
+    },
+    "spray_mode": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "number"
+    }
+  },
+  "profile": "meross.msxh0",
+  "source": "synthetic-baseline"
+}

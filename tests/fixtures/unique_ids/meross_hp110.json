@@ -1,0 +1,21 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "light": "light:00000000-0000-0000-0000-000000000001:0",
+    "power": "switch:00000000-0000-0000-0000-000000000001:0"
+  },
+  "identity": {
+    "light": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "light"
+    },
+    "power": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "switch"
+    }
+  },
+  "profile": "meross.hp110",
+  "source": "synthetic-baseline"
+}

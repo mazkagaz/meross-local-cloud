@@ -39,6 +39,16 @@
 - les entités `raw` sont transitoires, sans module, et suivent la
   dépréciation.
 
+## Fixtures d’identité
+
+- le broker teste les `EntitySpec` : clé, plateforme, canal, classifiers,
+  commandes ;
+- l’intégration teste le `unique_id` final via
+  `tests/fixtures/unique_ids/<profil>.json` ;
+- le `unique_id` dépend de l’UUID appareil et de `calculate_id` ;
+- les sous-appareils utilisent leur UUID de référence dans la fixture ;
+- aucune fixture broker ne contient de `unique_id` HA.
+
 ## Disponibilité
 
 Une entité est disponible si :

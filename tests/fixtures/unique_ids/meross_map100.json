@@ -1,0 +1,21 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "fan": "fan:00000000-0000-0000-0000-000000000001:0",
+    "filter": "sensor:00000000-0000-0000-0000-000000000001:0"
+  },
+  "identity": {
+    "fan": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "fan"
+    },
+    "filter": {
+      "channel": 0,
+      "legacy_classifiers": [],
+      "platform": "sensor"
+    }
+  },
+  "profile": "meross.map100",
+  "source": "synthetic-baseline"
+}
