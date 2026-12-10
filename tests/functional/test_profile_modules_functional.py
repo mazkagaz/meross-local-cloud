@@ -222,3 +222,31 @@ async def test_f_hub_module_discovers_registered_subdevice(hass):
     entities = await setup_entities(hass, adapter, "sensor", entry())
     adapter._notify_entity_refresh()
     assert any("s1" in entity.unique_id for entity in entities.entities)
+
+
+async def test_f_garage_configuration_module_creates_entities(hass):
+    import yaml
+    from pathlib import Path
+
+    from custom_components.meross_local_cloud.profiles import compile_profile
+
+    data = yaml.safe_load((
+        Path(__file__).parent.parent / "fixtures" / "profiles" / "garage.yaml"
+    ).read_text())
+    data["behavior"] = [{
+        "name": "meross.garage", "version": "1",
+        "options": {"configuration": True},
+    }]
+    compiled = compile_profile(
+        ProfileMeta("meross.garage", data["profile"]["version"],
+                    "test", None, None, data),
+        abilities=["Appliance.GarageDoor.State"],
+    )
+    assert compiled.errors == []
+    runtime_obj = DeviceRuntime("g1", compiled)
+    adapter = FakeAdapter(runtime_obj)
+
+    switches = await setup_entities(hass, adapter, "switch", entry())
+
+    ids = {entity.unique_id for entity in switches.entities}
+    assert "switch:#BASE:g1:0" in ids
