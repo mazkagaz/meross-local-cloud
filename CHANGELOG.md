@@ -8,7 +8,7 @@ English entries from 4.1.3 onward. Older entries remain in French.
 - power, voltage, current, consumption and derived energy are exposed only when Electricity is advertised;
 - exact `mss305` and `mss310` profiles remain unchanged;
 - `mss.optional` becomes legacy-only (`requires_engine: "<2.8"`);
-- installations that used `mss.optional` may see entity identities change;
+- existing MSS entities keep the same Home Assistant `unique_id` because their platform, channel and historical classifiers are unchanged; only optional energy entities may be added;
 - no production profile is bundled with this integration release; the catalog comes from the broker;
 - broker **1.10.8** is recommended;
 - tests: **722 passed**.
