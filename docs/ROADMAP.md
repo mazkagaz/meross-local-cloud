@@ -34,6 +34,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | F-Droid / distribution | deferred | Pairer is handled in its own repository | Not applicable here |
 | Test suite review | done | Complete audit of unit, functional, E2E and CI gates | [Report](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/TEST-REVIEW.md) |
 | Profile telemetry | in-progress | Content policy, clock diagnostics, generic energy | [Architecture](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md); tracked by PT-I1…PT-I4 |
+| BM-5 — Modules volets et garage | in-progress | Modules `meross.cover` et `meross.garage` ajoutés, dormants ; lumière retirée de BM-5 et reportée à l'analyse dédiée | Aucun profil de production activé ; tests unitaires et fonctionnels |
 
 ## Test review actions
 

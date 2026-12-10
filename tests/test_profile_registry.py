@@ -1,10 +1,16 @@
 import logging
 
+import pytest
+
 from custom_components.meross_local_cloud.profiles import (
     ENGINE_VERSION,
     ProfileRegistry,
 )
-from custom_components.meross_local_cloud.profiles.registry import engine_satisfies
+from custom_components.meross_local_cloud.profiles.registry import (
+    engine_manifest_is_newer,
+    engine_requirement_needs_newer,
+    engine_satisfies,
+)
 
 
 def entry(profile_id, requires=None):
@@ -275,4 +281,81 @@ def test_legacy_mss_optional_is_skipped_by_the_current_engine():
 
     assert registry.profiles == {}
     assert registry.skipped[0].id == "legacy"
-    assert registry.requires_integration_update is True
+    assert registry.skipped[0].requires_newer_engine is False
+    assert registry.requires_integration_update is False
+
+
+@pytest.mark.parametrize(
+    ("requirement", "expected"),
+    [
+        ("<2.8", False),
+        ("<=2.7", False),
+        ("==2.7", False),
+        (">=2.9", True),
+        (">2.8", True),
+        ("==2.9", True),
+        ("nonsense", False),
+        ("==2..8", False),
+    ],
+)
+def test_skipped_engine_profile_update_flag_is_directional(
+        requirement, expected):
+    payload = catalog(entry("profile", requirement))
+    payload["engine"] = {"version": ENGINE_VERSION, "modules": []}
+
+    registry = ProfileRegistry.from_catalog(payload)
+
+    assert registry.profiles == {}
+    assert registry.skipped[0].id == "profile"
+    assert registry.skipped[0].requires_newer_engine is expected
+    assert registry.requires_integration_update is expected
+
+
+@pytest.mark.parametrize(
+    "requirement",
+    [">=2.8", ">2.7", "<=2.8", "<2.9", "==2.8"],
+)
+def test_satisfied_engine_profile_is_loaded_without_update(requirement):
+    payload = catalog(entry("profile", requirement))
+    payload["engine"] = {"version": ENGINE_VERSION, "modules": []}
+
+    registry = ProfileRegistry.from_catalog(payload)
+
+    assert list(registry.profiles) == ["profile"]
+    assert registry.requires_integration_update is False
+
+
+@pytest.mark.parametrize(
+    ("version", "expected"),
+    [
+        ("2.7.0", False),
+        ("2.8.0", False),
+        ("2.9.0", True),
+        ("nonsense", False),
+    ],
+)
+def test_engine_manifest_update_flag_is_directional(version, expected):
+    payload = catalog(entry("profile"))
+    payload["engine"] = {"version": version, "modules": []}
+
+    registry = ProfileRegistry.from_catalog(payload)
+
+    assert list(registry.profiles) == ["profile"]
+    assert registry.requires_integration_update is expected
+
+
+def test_engine_requirement_helpers():
+    assert engine_requirement_needs_newer(">=2.9") is True
+    assert engine_requirement_needs_newer(">2.8") is True
+    assert engine_requirement_needs_newer("==2.9") is True
+    assert engine_requirement_needs_newer("<2.8") is False
+    assert engine_requirement_needs_newer("<=2.7") is False
+    assert engine_requirement_needs_newer("==2.7") is False
+    assert engine_requirement_needs_newer("nonsense") is False
+    assert engine_requirement_needs_newer("==2..8") is False
+
+    assert engine_manifest_is_newer("2.9.0") is True
+    assert engine_manifest_is_newer("2.8.0") is False
+    assert engine_manifest_is_newer("2.7.0") is False
+    assert engine_manifest_is_newer(None) is False
+    assert engine_manifest_is_newer("nonsense") is False

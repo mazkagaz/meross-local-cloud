@@ -12,6 +12,8 @@ from .match import (
     match_profile,
 )
 from .builtin import DEFAULT_REGISTRY
+from .cover import COVER_MODULE
+from .garage import GARAGE_MODULE
 from .hub import HUB_MODULE
 from .modules import (
     CalendarEventView,
@@ -53,6 +55,8 @@ __all__ = [
     "EntityState",
     "FieldSpec",
     "MISSING",
+    "COVER_MODULE",
+    "GARAGE_MODULE",
     "HUB_MODULE",
     "MatchContext",
     "MatchResult",
