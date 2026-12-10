@@ -1,0 +1,42 @@
+"""Tests for schema 4 energy capabilities."""
+from __future__ import annotations
+
+from custom_components.meross_local_cloud.profiles.energy_caps import (
+    CONSUMPTIONH,
+    CONSUMPTIONX,
+    ELECTRICITY,
+    ELECTRICITYX,
+)
+
+
+def test_electricity_parses_fields():
+    payload = {"channel": 0, "electricity": {
+        "power": 1000, "voltage": 2300, "current": 50, "consumption": 12}}
+
+    parsed = ELECTRICITY.parse(payload, channel=0)
+
+    assert parsed == {
+        "power": 1000, "voltage": 2300, "current": 50, "consumption": 12}
+
+
+def test_electricity_ignores_other_channel():
+    payload = {"channel": 1, "electricity": {"power": 1000}}
+
+    assert ELECTRICITY.parse(payload, channel=0) == {}
+
+
+def test_energy_capabilities_have_state_and_contract():
+    for capability in (ELECTRICITY, ELECTRICITYX, CONSUMPTIONX, CONSUMPTIONH):
+        manifest = capability.manifest()
+        assert manifest["state"]["namespace"]
+        assert manifest["provides"]["fields"]
+        assert len(manifest["contract_hash"]) == 64
+
+
+def test_consumption_capabilities_parse_list_and_object():
+    assert CONSUMPTIONX.parse(
+        {"consumptionX": [{"channel": 0, "value": 10}]}, channel=0) == {
+            "consumption": 10}
+    assert CONSUMPTIONH.parse(
+        {"consumptionH": {"channel": 0, "value": 2}}, channel=0) == {
+            "consumption": 2}

@@ -14,6 +14,8 @@ from .entity_modules import (
 from .models import (
     CommandSpec,
     CompiledProfile,
+    EnergyMeter,
+    EnergySpec,
     EntitySpec,
     FieldSpec,
     ProfileMeta,
@@ -44,17 +46,34 @@ def _candidate_capability(
     return None
 
 
-def _state_spec(capability: CapabilityDefinition,
-                channel: int) -> StateSpec:
+def _field_spec(value: Any, default_path: str) -> FieldSpec:
+    if isinstance(value, dict):
+        return FieldSpec(
+            path=str(value.get("path", default_path)),
+            scale=value.get("scale"),
+            offset=value.get("offset"),
+            on_values=tuple(value["on_values"])
+            if value.get("on_values") else None,
+        )
+    if isinstance(value, str):
+        return FieldSpec(path=value)
+    return FieldSpec(path=default_path)
+
+
+def _state_spec(capability: CapabilityDefinition, channel: int,
+                field: str = "", state_key: str = "value") -> Optional[StateSpec]:
     state = capability.state or {}
-    fields = {
-        name: FieldSpec(path=path)
-        for name, path in (state.get("fields") or {}).items()
-    }
-    if not fields:
+    raw_fields = state.get("fields")
+    if raw_fields is None:
+        raw_fields = {name: name for name in (capability.fields or {})}
+    if field:
+        if field not in raw_fields:
+            return None
+        fields = {state_key: _field_spec(raw_fields[field], field)}
+    else:
         fields = {
-            name: FieldSpec(path=name)
-            for name in (capability.fields or {})
+            name: _field_spec(value, name)
+            for name, value in raw_fields.items()
         }
     return StateSpec(
         namespace=state.get("namespace", ""),
@@ -86,6 +105,29 @@ def _identity(profile: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
 def _module_options(module: Mapping[str, Any]) -> Mapping[str, Any]:
     options = module.get("options")
     return options if isinstance(options, dict) else {}
+
+
+def _select_capability(
+        module: EntityModuleDefinition,
+        options: Mapping[str, Any],
+        abilities: frozenset[str],
+        capabilities: CapabilityRegistry,
+) -> Optional[CapabilityDefinition]:
+    for composition in module.composes:
+        if isinstance(composition, CapabilityGroup):
+            group_options = (options.get("capabilities") or {}).get(
+                composition.group) or {}
+            capability = _candidate_capability(
+                composition, group_options, abilities, capabilities)
+            if capability is not None:
+                return capability
+        else:
+            capability = capabilities.find(
+                composition.name, composition.range)
+            if (capability is not None
+                    and set(capability.requires_abilities).issubset(abilities)):
+                return capability
+    return None
 
 
 def compile_profile_v4(
@@ -123,10 +165,17 @@ def compile_profile_v4(
             continue
         module_names.append(f"{name}@{version}")
         options = _module_options(module_entry)
+        selected = None
         for template in module.entities:
-            key = options.get("entity") or template.key
+            mapped = (options.get("entities") or {}).get(template.key)
+            if mapped is None:
+                mapped = (options.get("entity")
+                          if len(module.entities) == 1 else template.key)
+            key = mapped or template.key
             identity = identities.get(key)
             if identity is None:
+                if template.optional:
+                    continue
                 compiled.errors.append(
                     f"{module.name}: missing entity identity {key!r}")
                 continue
@@ -136,30 +185,24 @@ def compile_profile_v4(
                     f"{module.name}: entity {key!r} platform {platform!r} "
                     f"does not match {template.platform!r}")
                 continue
-            selected = None
-            for composition in module.composes:
-                if isinstance(composition, CapabilityGroup):
-                    group_options = (options.get("capabilities") or {}).get(
-                        composition.group) or {}
-                    capability = _candidate_capability(
-                        composition, group_options, ability_set, cap_registry)
-                    if capability is not None:
-                        selected = capability
-                        break
-                else:
-                    capability = cap_registry.find(
-                        composition.name, composition.range)
-                    if (capability is not None
-                            and set(capability.requires_abilities).issubset(
-                                ability_set)):
-                        selected = capability
-                        break
+            if selected is None:
+                selected = _select_capability(
+                    module, options, ability_set, cap_registry)
             if selected is None:
                 compiled.errors.append(
                     f"{module.name}: no capability selected for {key!r}")
                 continue
             channel = identity.get("channel")
             channel_int = int(channel) if isinstance(channel, int) else 0
+            state = _state_spec(
+                selected, channel_int, template.field, template.state_key)
+            if state is None:
+                if template.optional:
+                    continue
+                compiled.errors.append(
+                    f"{module.name}: capability {selected.name} has no field "
+                    f"{template.field!r}")
+                continue
             entity = EntitySpec(
                 uid=key,
                 key=key,
@@ -176,7 +219,7 @@ def compile_profile_v4(
                 device=identity.get("device", "hub"),
                 channel_template=channel == "$channels",
                 mode=identity.get("mode"),
-                state=_state_spec(selected, channel_int),
+                state=state,
                 commands=_commands(selected),
                 capabilities=dict(selected.fields),
                 legacy_classifiers=tuple(identity.get("legacy_classifiers") or ()),
@@ -184,6 +227,39 @@ def compile_profile_v4(
             )
             compiled.entities[key] = entity
 
+    for module_entry in data.get("modules") or []:
+        if not isinstance(module_entry, dict):
+            continue
+        if module_entry.get("name") != "meross.energy":
+            continue
+        options = _module_options(module_entry)
+        source = options.get("source", "power")
+        if source not in compiled.entities:
+            compiled.errors.append(
+                f"meross.energy: missing source entity {source!r}")
+            continue
+        compiled.energy = EnergySpec(
+            source=source,
+            total=EnergyMeter(key="energy_total", name="Energy total"),
+            today=EnergyMeter(key="energy_today", name="Energy today"),
+            hour=EnergyMeter(key="energy_hour", name="Energy hour"),
+        )
+        source_spec = compiled.entities[source]
+        for key, name in (
+                ("energy_total", "Energy total"),
+                ("energy_today", "Energy today"),
+                ("energy_hour", "Energy hour")):
+            compiled.entities[key] = EntitySpec(
+                uid=f"{profile.id}:energy:{key}",
+                key=key,
+                platform="sensor",
+                channel=source_spec.channel,
+                name=name,
+                device_class="energy",
+                unit="kWh",
+                legacy_classifiers=(key,),
+            )
+        break
     compiled.modules = tuple(module_names)
     return compiled
 

@@ -11,8 +11,9 @@ from custom_components.meross_local_cloud.profiles.entity_modules import (
 from custom_components.meross_local_cloud.profiles.toggle import TOGGLE_MODULE
 
 
-def test_default_entity_modules_contain_toggle():
+def test_default_entity_modules_contain_toggle_and_energy():
     assert DEFAULT_ENTITY_MODULES.get("meross.toggle", "2") is TOGGLE_MODULE
+    assert DEFAULT_ENTITY_MODULES.get("meross.energy", "2") is not None
 
 
 def test_entity_module_manifest():

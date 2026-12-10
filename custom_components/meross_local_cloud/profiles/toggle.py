@@ -13,7 +13,7 @@ TOGGLE_MODULE = EntityModuleDefinition(
     version="2",
     min_engine=">=3.0",
     entities=(
-        EntityTemplate(key="switch", platform="switch"),
+        EntityTemplate(key="switch", platform="switch", field="onoff", state_key="onoff"),
     ),
     composes=(
         CapabilityGroup(

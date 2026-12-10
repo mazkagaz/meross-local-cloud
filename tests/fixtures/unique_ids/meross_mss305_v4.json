@@ -1,0 +1,73 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "current": "sensor:00000000-0000-0000-0000-000000000001:0:current:A",
+    "energy_hour": "sensor:00000000-0000-0000-0000-000000000001:0:energy_hour",
+    "energy_today": "sensor:00000000-0000-0000-0000-000000000001:0:energy_today",
+    "energy_total": "sensor:00000000-0000-0000-0000-000000000001:0:energy_total",
+    "power": "sensor:00000000-0000-0000-0000-000000000001:0:power:W",
+    "switch": "switch:00000000-0000-0000-0000-000000000001:0",
+    "voltage": "sensor:00000000-0000-0000-0000-000000000001:0:voltage:V"
+  },
+  "identity": {
+    "current": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [
+        "current",
+        "A"
+      ],
+      "platform": "sensor"
+    },
+    "energy_hour": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [
+        "energy_hour"
+      ],
+      "platform": "sensor"
+    },
+    "energy_today": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [
+        "energy_today"
+      ],
+      "platform": "sensor"
+    },
+    "energy_total": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [
+        "energy_total"
+      ],
+      "platform": "sensor"
+    },
+    "power": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [
+        "power",
+        "W"
+      ],
+      "platform": "sensor"
+    },
+    "switch": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [],
+      "platform": "switch"
+    },
+    "voltage": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [
+        "voltage",
+        "V"
+      ],
+      "platform": "sensor"
+    }
+  },
+  "profile": "meross.mss305_v4",
+  "source": "synthetic-baseline"
+}

@@ -57,9 +57,7 @@ TOGGLEX_ONOFF = CapabilityDefinition(
     },
     state={
         "namespace": "Appliance.Control.ToggleX",
-        "select_path": "togglex",
-        "select_key": "channel",
-        "fields": {"onoff": "onoff"},
+        "fields": {"onoff": "togglex[0].onoff"},
     },
     options_schema={
         "type": "object",

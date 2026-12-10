@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field as dc_field
 from typing import Any, Dict, Iterable, Mapping, Optional, Tuple
 
 
@@ -19,7 +19,10 @@ class EntityModuleContractError(ValueError):
 class EntityTemplate:
     key: str
     platform: str
-    defaults: Mapping[str, Any] = field(default_factory=dict)
+    field: str = ""
+    state_key: str = "value"
+    optional: bool = False
+    defaults: Mapping[str, Any] = dc_field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -45,7 +48,7 @@ class EntityModuleDefinition:
     min_engine: str
     entities: Tuple[EntityTemplate, ...]
     composes: Tuple[Composition, ...] = ()
-    options_schema: Mapping[str, Any] = field(default_factory=dict)
+    options_schema: Mapping[str, Any] = dc_field(default_factory=dict)
     runtime: Optional[str] = None
 
     def manifest(self) -> Dict[str, Any]:
@@ -71,7 +74,12 @@ class EntityModuleDefinition:
             "min_engine": self.min_engine,
             "provides": {
                 "entities": [
-                    {"key": entity.key, "platform": entity.platform}
+                    {
+                        "key": entity.key,
+                        "platform": entity.platform,
+                        **({"field": entity.field} if entity.field else {}),
+                        **({"optional": True} if entity.optional else {}),
+                    }
                     for entity in self.entities
                 ],
             },
