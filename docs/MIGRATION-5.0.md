@@ -1,8 +1,8 @@
 **English** · [Français](MIGRATION-5.0.fr.md)
 
-# Migrating to 5.0 — M1 draft
+# Migrating to 5.0 — M1 release
 
-**Status: design draft. Do not publish before the M1 release.**
+**Status: published with 5.0.0.**
 **Scope: integration 5.0, broker 2.0, engine 3.0, profile schema 4.**
 
 ## What changes

@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: mazkagaz/meross-local-broker
-          ref: 98fddc496f8060c434ab267bc5465c0ed7510256
+          ref: 46940252c3d3827e982b4b94565a84db76fe3c38
           path: broker-src
 
       - uses: actions/setup-python@v7

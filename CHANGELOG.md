@@ -2,6 +2,19 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.0.0 — schema 4 socle: capabilities, pilot compiler and engine 3.0
+
+- profile engine **3.0.0** introduces schema 4: shared capabilities, entity modules and generated engine manifests;
+- add the capability registry and `meross.cap.onoff.togglex`;
+- add the entity-module registry and the `meross.toggle` pilot;
+- add the schema 4 pilot compiler: profile identity, capability selection, entity state, commands and classifiers;
+- schema 3 profiles keep the legacy compiler and existing behavior;
+- no production schema 4 profile is activated in this release; device behavior and `unique_id` values are unchanged;
+- the integration loads schema 4 profiles from the catalog and exposes diagnostics for the new engine;
+- broker **2.0.0** is recommended for the schema 4 catalog and engine manifest; broker **1.10.9** remains compatible in schema 3 mode;
+- this is a major release because the shared engine, catalog contract and release pairing change;
+- tests: **788 passed**; schema 4 adapter functional test passed.
+
 ## 4.1.7 — cover and garage modules, update-notification fix
 
 - add the dormant `meross.cover` and `meross.garage` profile behavior modules;

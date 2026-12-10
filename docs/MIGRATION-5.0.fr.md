@@ -1,8 +1,8 @@
 [English](MIGRATION-5.0.md) · **Français**
 
-# Migration vers la 5.0 — brouillon M1
+# Migration vers la 5.0 — release M1
 
-**Statut : brouillon de conception. Ne pas publier avant la release M1.**
+**Statut : publié avec la 5.0.0.**
 **Portée : intégration 5.0, broker 2.0, moteur 3.0, schéma de profil 4.**
 
 ## Ce qui change
