@@ -24,11 +24,26 @@
 - L’ajout du profil et le changement de révision du catalogue effacent la
   réparation.
 
+## Schéma 4, abilities et dépréciation
+
+- `abilities_failed` ou `abilities_empty` persistant : réparation
+  « capacités non lues » avec **Réessayer** et **Ouvrir un rapport**.
+- Un appareil matché via `allow_unknown_abilities` : réparation « support
+  partiel ».
+- Une exception normale ne crée pas de réparation.
+- Une entité désactivée ou retirée reste `unavailable` ; le repair propose
+  **Supprimer maintenant** ou **Conserver**.
+- À l’expiration de la fenêtre de dépréciation, le repair réapparaît.
+- Aucune suppression automatique ; le user déclenche le nettoyage.
+- La clé et le `unique_id` restent réservés.
+
 ## Diagnostics
 
 - L’état de l’adapter expose : état, révision, nombre de profils, appareils
   associés/non associés, erreurs de compilation, compteurs runtime/scheduler,
   signature et empreinte de clé.
+- En schéma 4, il expose aussi : état des abilities, exceptions appliquées,
+  modules/capabilities actifs et statut de couverture.
 
 ## Critères d’acceptation
 

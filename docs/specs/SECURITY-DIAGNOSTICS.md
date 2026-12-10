@@ -17,7 +17,11 @@ Le téléchargement des diagnostics contient :
 - identifiants stockés expurgés (`token`, `key`, `password`, `issued_on`) ;
 - CA, empreinte, validité, certificat serveur ;
 - appareils issus de `devList` et état ONLINE/OFFLINE ;
-- résumé du backend profils et compteurs.
+- résumé du backend profils et compteurs ;
+- en schéma 4 : abilities brutes/effectives, source, tentatives, latence,
+  exceptions appliquées avec `reason`/`evidence`/`firmware`, modules et
+  capabilities actifs, statut de couverture ;
+- le hash de couverture vérifié et l’état de la signature.
 
 ## Règles
 

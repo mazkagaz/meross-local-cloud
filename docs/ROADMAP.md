@@ -34,7 +34,32 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | F-Droid / distribution | deferred | Pairer is handled in its own repository | Not applicable here |
 | Test suite review | done | Complete audit of unit, functional, E2E and CI gates | [Report](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/TEST-REVIEW.md) |
 | Profile telemetry | in-progress | Content policy, clock diagnostics, generic energy | [Architecture](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md); tracked by PT-I1…PT-I4 |
-| BM-5 — Modules volets et garage | in-progress | Modules `meross.cover` et `meross.garage` ajoutés, dormants ; lumière retirée de BM-5 et reportée à l'analyse dédiée | Aucun profil de production activé ; tests unitaires et fonctionnels |
+| BM-5 — Modules volets et garage | done | Modules `meross.cover` et `meross.garage` livrés et dormants ; lumière retirée de BM-5 | Aucun profil de production activé ; tests unitaires et fonctionnels ; activation reportée à C-S4-4 |
+
+## Schema 4 — consommation et compatibilité
+
+Canonical broker decisions: [ADR 003](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/architecture/ADR-003-capability-modules.md),
+[ADR 004](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/architecture/ADR-004-schema4-compatibility.md) and
+[RELEASE-COMPATIBILITY](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/specs/RELEASE-COMPATIBILITY.md).
+
+| ID | Priority | Status | Scope | Validation / notes |
+| --- | --- | --- | --- | --- |
+| C-S4-0 | P1 | in-progress | ADR-0004 et docs consommateur | Docs rédigées ; PR en attente ; aucun code |
+| C-S4-1 | P0 | planned | Moteur 3.0, compilation schéma 3/4, intégration 5.0 | Aucune activation production en M1 ; tests schéma 3/4 |
+| C-S4-2 | P0 | planned | Matrice ancien/nouveau broker, pins, identités | Broker 1.11 et 2.0 ; aucun `unique_id` modifié |
+| C-S4-3 | P1 | planned | Diagnostics exceptions, abilities et couverture | Bloc diagnostic schéma 4, repairs abilities |
+| C-S4-4 | P1 | planned | Pilotes M2 : toggle/onoff + energy, profils MSS | Goldens MSS/MSS310, testeur |
+| C-S4-5 | P1 | planned | Migration 5.0 et notes de release | Brouillon [MIGRATION-5.0](MIGRATION-5.0.fr.md) ; notes anglaises, rollback M1/M2 |
+
+### Compatibility gates
+
+- catalogue en `schema_version: 2` ;
+- tout profil schéma 4 porte `requires_engine >=3.0` ;
+- l’intégration 5.0 compile le schéma 3 ;
+- l’intégration 4.1.x saute le schéma 4 ;
+- aucun `unique_id` ni entité validée ne change ;
+- M1 sans activation production ;
+- downgrade sans suppression automatique.
 
 ## Test review actions
 

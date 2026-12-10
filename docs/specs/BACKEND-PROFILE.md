@@ -13,6 +13,12 @@ du broker et les descriptors MQTT.
   Ed25519 vérifiée. Une signature absente est signalée `absent` ; une signature
   invalide met l’adapter en erreur et interdit la création d’entités.
 - La révision surveillée toutes les 60 s ; un changement recharge l’entrée.
+- Le catalogue reste en `schema_version: 2` ; le schéma 4 est un schéma de
+  profil.
+- Un profil schéma 4 porte `requires_engine: ">=3.0"`. L’intégration refuse un
+  profil schéma 4 sans cette garde.
+- Le moteur 3.0 compile le schéma 3 (legacy) et le schéma 4. Un profil ne
+  mélange jamais les deux.
 
 ## Découverte et matching
 
@@ -29,6 +35,42 @@ du broker et les descriptors MQTT.
   préfixe le plus long, puis `*`.
 - Une ambiguïté est comptée ; un appareil sans profil est signalé par une
   réparation et ne crée aucune entité.
+
+## Compilation schéma 4
+
+- Un profil schéma 4 déclare ses identités dans `entities`, ses modules dans
+  `modules`, ses exceptions dans `exceptions`.
+- Le compilateur résout les groupes de capabilities :
+  - `select` du profil force le candidat ;
+  - `enabled: false` le retire ;
+  - `priority` départage les candidats automatiques ;
+  - une égalité de priorité est une erreur.
+- Il assemble un `EntityPlan` avec provenance, détecte les collisions de
+  champs/commandes/entités, puis produit l’`EntitySpec` existant.
+- Une capability ne crée jamais d’entité ; un module ne crée que les entités
+  qu’il déclare.
+- Les identités (`key`, `platform`, `channel`, `legacy_classifiers`) viennent
+  du profil et ne changent pas.
+- Un profil schéma 3 continue à utiliser le compilateur legacy, figé.
+
+### Abilities et exceptions
+
+- describe avec timeout 15 s, 3 tentatives (1/3/9 s, jitter), escalade 30 s
+  pour l’appareil concerné, describes en parallèle borné ;
+- états distincts : `abilities_ok`, `abilities_empty`, `abilities_failed`,
+  `abilities_partial` ;
+- fallback digest, puis `allow_unknown_abilities` opt-in ;
+- les exceptions signées du profil sont appliquées avant l’activation ;
+- une ability vide ou un describe échoué ne doit pas être masqué par une
+  exception.
+
+### Diagnostics et couverture
+
+- le diagnostic expose abilities brutes/effectives, source, tentatives,
+  latence, exceptions appliquées, modules/capabilities actifs et statut de
+  couverture ;
+- le hash de couverture du manifeste est vérifié ;
+- une exception inutilisée ou un namespace `unknown` est signalé, sans spam.
 
 ## Persistance d’état
 

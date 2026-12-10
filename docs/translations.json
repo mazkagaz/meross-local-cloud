@@ -18,6 +18,12 @@
       "translation": "docs/MIGRATION-4.0.md",
       "source_sha256": "a179be4c16c730ac7b212d6e83e189f30887af33d4707f0ac2e6b76db6588814",
       "translation_sha256": "c681f2aac43a55fbbaeb145fb3adfbddb74362dc6df3ac55e7289f3216d04099"
+    },
+    {
+      "source": "docs/MIGRATION-5.0.fr.md",
+      "translation": "docs/MIGRATION-5.0.md",
+      "source_sha256": "29b5447b41a685de1b3585a3df96419ce3b5c5e637a92e280c9d385a3a4562c0",
+      "translation_sha256": "949011272c245f77f9e31853131dbb0f68f0b5e404ce1d9cd5d6b56d9add4592"
     }
   ]
 }

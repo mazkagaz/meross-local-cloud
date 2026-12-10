@@ -8,6 +8,10 @@ réelle, avec la version stable `4.0.9` et un broker `1.8.1` ou plus récent.
 > La 4.1.1 doit encore être revalidée sur les autres familles avant d’être
 > déclarée validée sur matériel. Le MSS305 est validé depuis le 2026-12-04
 > (broker 1.9.2, firmware 8.3.15) ; le MSS310 reste en cours (issue #45).
+>
+> Le schéma 4 ne modifie pas cette checklist matérielle. Les fixtures de
+> compilation par appareil sont suivies côté broker :
+> [DEVICE-FIXTURES](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/DEVICE-FIXTURES.md).
 
 ## Prérequis
 

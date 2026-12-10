@@ -22,6 +22,7 @@
 - [Configuration et réparations](specs/CONFIG-REPAIRS.md)
 - [Sécurité et diagnostics](specs/SECURITY-DIAGNOSTICS.md)
 - [Contrats broker](specs/CONTRACTS.md)
+- [Schéma 4 — référence canonique broker](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/specs/PROFILE-SCHEMA-4.md)
 
 ### Conception
 
@@ -30,6 +31,7 @@
 - [ADR-0001 — Backend profils obligatoire](design/ADR-0001-profile-only.md)
 - [ADR-0002 — Identité historique](design/ADR-0002-historical-identity.md)
 - [ADR-0003 — Transport et disponibilité](design/ADR-0003-transport-availability.md)
+- [ADR-0004 — Intégration 5.0 et schéma 4](design/ADR-0004-schema4-consumer.md)
 
 ### Tests
 
@@ -46,6 +48,7 @@
 ### Migration
 
 - [Migration vers la 4.0.0 — changement de domaine](MIGRATION-4.0.fr.md)
+- [Migration vers la 5.0 — brouillon M1](MIGRATION-5.0.fr.md) · [English](MIGRATION-5.0.md)
 
 ### Traductions
 
