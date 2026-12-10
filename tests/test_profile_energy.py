@@ -142,3 +142,44 @@ def test_energy_module_matches_the_mss305_pilot_identity():
     assert {key: entity.uid for key, entity in module.entities.items()} == {
         key: entity.uid for key, entity in baseline.entities.items()}
     assert module.energy.total.key == baseline.energy.total.key
+
+
+def test_generic_mss_uses_builtin_energy_module():
+    import yaml
+    from pathlib import Path
+
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        compile_profile,
+    )
+    from custom_components.meross_local_cloud.profiles.models import ProfileMeta
+
+    data = yaml.safe_load(
+        (Path(__file__).parent / "fixtures" / "profiles" / "mss.yaml").read_text())
+    compiled = compile_profile(ProfileMeta(
+        "meross.mss", data["profile"]["version"], "test", None, None, data),
+        abilities=["Appliance.Control.ToggleX", ELECTRICITY])
+
+    assert compiled.errors == []
+    assert {"switch", "power", "voltage", "current", "consumption",
+            "energy_total", "energy_today", "energy_hour"} <= set(
+        compiled.entities)
+    assert compiled.modules == ("meross.energy@1",)
+
+
+def test_mss_without_electricity_keeps_only_the_switch():
+    import yaml
+    from pathlib import Path
+
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        compile_profile,
+    )
+    from custom_components.meross_local_cloud.profiles.models import ProfileMeta
+
+    data = yaml.safe_load(
+        (Path(__file__).parent / "fixtures" / "profiles" / "mss.yaml").read_text())
+    compiled = compile_profile(ProfileMeta(
+        "meross.mss", data["profile"]["version"], "test", None, None, data),
+        abilities=["Appliance.Control.ToggleX"])
+
+    assert set(compiled.entities) == {"switch"}
+    assert compiled.modules == ()
