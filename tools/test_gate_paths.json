@@ -103,7 +103,8 @@
         "source": "custom_components/meross_local_cloud/profile_entities.py",
         "tests": [
           "tests/test_profile_entities.py",
-          "tests/test_profile_thermostat.py"
+          "tests/test_profile_thermostat.py",
+          "tests/test_broker_profiles_adapter.py"
         ]
       },
       {
