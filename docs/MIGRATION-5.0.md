@@ -1,3 +1,5 @@
+**English** · [Français](MIGRATION-5.0.fr.md)
+
 # Migrating to 5.0 — M1 draft
 
 **Status: design draft. Do not publish before the M1 release.**

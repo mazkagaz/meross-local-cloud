@@ -1,3 +1,5 @@
+[English](MIGRATION-5.0.md) · **Français**
+
 # Migration vers la 5.0 — brouillon M1
 
 **Statut : brouillon de conception. Ne pas publier avant la release M1.**
