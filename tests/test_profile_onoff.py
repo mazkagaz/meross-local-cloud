@@ -12,3 +12,7 @@ def test_onoff_capability_name_and_priority():
 def test_onoff_capability_build_defaults_to_object():
     assert TOGGLEX_ONOFF.build("turn_on", channel=0) == {
         "togglex": {"channel": 0, "onoff": 1}}
+
+
+def test_onoff_state_path_is_exact_togglex_path():
+    assert TOGGLEX_ONOFF.state["fields"]["onoff"] == "togglex[0].onoff"
