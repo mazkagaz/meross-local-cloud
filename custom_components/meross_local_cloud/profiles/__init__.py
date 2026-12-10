@@ -5,16 +5,37 @@ from .compiler import (
     expand_channel_entities,
 )
 from .constants import ENGINE_VERSION
+from .manifest import build_engine_manifest
 from .match import (
     MatchContext,
     MatchResult,
     match_candidates,
     match_profile,
 )
-from .builtin import DEFAULT_REGISTRY
+from .builtin import (
+    DEFAULT_CAPABILITIES,
+    DEFAULT_ENTITY_MODULES,
+    DEFAULT_REGISTRY,
+)
+from .capabilities import (
+    CapabilityContractError,
+    CapabilityDefinition,
+    CapabilityRegistry,
+    EMPTY_CAPABILITIES,
+)
 from .cover import COVER_MODULE
+from .entity_modules import (
+    CapabilityCandidate,
+    CapabilityGroup,
+    EMPTY_ENTITY_MODULES,
+    EntityModuleContractError,
+    EntityModuleDefinition,
+    EntityModuleRegistry,
+    EntityTemplate,
+)
 from .garage import GARAGE_MODULE
 from .hub import HUB_MODULE
+from .onoff import TOGGLEX_ONOFF
 from .modules import (
     CalendarEventView,
     CommandRequest,
@@ -44,6 +65,20 @@ from .scheduler import DeviceScheduler
 
 __all__ = [
     "ENGINE_VERSION",
+    "CapabilityContractError",
+    "CapabilityDefinition",
+    "CapabilityRegistry",
+    "DEFAULT_CAPABILITIES",
+    "DEFAULT_ENTITY_MODULES",
+    "EMPTY_ENTITY_MODULES",
+    "EntityModuleContractError",
+    "EntityModuleDefinition",
+    "EntityModuleRegistry",
+    "EntityTemplate",
+    "CapabilityCandidate",
+    "CapabilityGroup",
+    "EMPTY_CAPABILITIES",
+    "TOGGLEX_ONOFF",
     "CalendarEventView",
     "CommandRequest",
     "CommandSpec",
@@ -75,6 +110,7 @@ __all__ = [
     "SubDeviceDiscovery",
     "SubDeviceRuntime",
     "SubDeviceTemplate",
+    "build_engine_manifest",
     "compile_profile",
     "expand_channel_entities",
     "get_path",

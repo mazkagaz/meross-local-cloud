@@ -54,7 +54,13 @@
           "tests/test_profile_energy.py",
           "tests/test_profile_garage.py",
           "tests/test_profile_thermostat.py",
-          "tests/test_profile_hub.py"
+          "tests/test_profile_hub.py",
+          "tests/test_profile_capabilities.py",
+          "tests/test_profile_onoff.py",
+          "tests/test_profile_compiler_v4.py",
+          "tests/test_profile_entity_modules.py",
+          "tests/test_profile_toggle.py",
+          "tests/test_profile_manifest.py"
         ]
       },
       {
@@ -69,7 +75,8 @@
         "source": "custom_components/meross_local_cloud/profiles/compiler.py",
         "tests": [
           "tests/test_profile_compiler.py",
-          "tests/test_profile_energy.py"
+          "tests/test_profile_energy.py",
+          "tests/test_profile_compiler_v4.py"
         ]
       },
       {
@@ -79,7 +86,13 @@
           "tests/test_profile_energy.py",
           "tests/test_profile_garage.py",
           "tests/test_profile_thermostat.py",
-          "tests/test_profile_hub.py"
+          "tests/test_profile_hub.py",
+          "tests/test_profile_capabilities.py",
+          "tests/test_profile_onoff.py",
+          "tests/test_profile_compiler_v4.py",
+          "tests/test_profile_entity_modules.py",
+          "tests/test_profile_toggle.py",
+          "tests/test_profile_manifest.py"
         ]
       },
       {

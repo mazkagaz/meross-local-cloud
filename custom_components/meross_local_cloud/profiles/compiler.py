@@ -88,6 +88,9 @@ def compile_profile(profile: ProfileMeta,
     """
     ability_set = frozenset(abilities or ())
     data = profile.data if isinstance(profile.data, dict) else {}
+    if data.get("schema_version") == 4:
+        from .compiler_v4 import compile_profile_v4
+        return compile_profile_v4(profile, abilities)
     profile_doc = data.get("profile")
     description = (profile_doc.get("description")
                    if isinstance(profile_doc, dict) else None)

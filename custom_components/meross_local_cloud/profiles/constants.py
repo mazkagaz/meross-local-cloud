@@ -1,2 +1,2 @@
 """Profile engine version."""
-ENGINE_VERSION = "2.8.0"
+ENGINE_VERSION = "3.0.0"
