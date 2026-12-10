@@ -1,7 +1,7 @@
 # Meross Local Cloud — Roadmap
 
 **Last verified:** 2026-12-10
-**Current version:** 4.1.5
+**Current version:** 4.1.6
 
 ## Déjà livré
 
@@ -17,7 +17,7 @@ Cette section est une synthèse. L’historique exhaustif reste dans le changelo
 - alignement de compatibilité et du pin CI sur le broker **1.10.0** ;
 - validation du harness Home Assistant 2026.12 (`pytest-homeassistant`) ;
 - MSS305 validé matériellement (firmware 8.3.15, broker 1.9.2) ;
-- releases jusqu’à **4.1.5**.
+- releases jusqu’à **4.1.6**.
 
 Voir [le changelog](../CHANGELOG.md) et les [releases](https://github.com/mazkagaz/meross-local-cloud/releases).
 
