@@ -144,7 +144,7 @@ async def setup_entities(hass, adapter, platform, config_entry):
     return component
 
 
-async def start_adapter_with_bus(hass, bus, profiles, uuids):
+async def start_adapter_with_bus(hass, bus, profiles, uuids, catalog=None):
     from custom_components.meross_local_cloud.broker_adapter import (
         BrokerProfileAdapter,
     )
@@ -167,13 +167,15 @@ async def start_adapter_with_bus(hass, bus, profiles, uuids):
             patch(
                 "custom_components.meross_local_cloud.broker_adapter."
                 "async_fetch_revision", AsyncMock(return_value={
-                    "revision": "rev1", "count": len(profiles)})), \
+                    "revision": "rev1",
+                    "count": len(catalog["profiles"]) if catalog else len(profiles)})), \
             patch(
                 "custom_components.meross_local_cloud.broker_adapter."
-                "async_fetch_catalog", AsyncMock(return_value={
-                    "schema_version": 1, "revision": "rev1",
-                    "profiles": [catalog_entry(name)
-                                 for name in profiles]})):
+                "async_fetch_catalog", AsyncMock(return_value=(
+                    catalog if catalog is not None else {
+                        "schema_version": 1, "revision": "rev1",
+                        "profiles": [catalog_entry(name)
+                                     for name in profiles]}))):
         adapter = BrokerProfileAdapter(hass, coordinator)
         await adapter.async_start()
     bus.message_listener = adapter._dispatch_message

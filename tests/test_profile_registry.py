@@ -74,11 +74,11 @@ def test_requires_engine_too_recent_is_skipped():
     assert "requires engine" in registry.skipped[0].reason
 
 
-def test_engine_2_8_0_is_required_for_the_current_engine():
+def test_engine_3_0_0_is_required_for_the_current_engine():
     accepted = ProfileRegistry.from_catalog(
-        catalog(entry("msl610", ">=2.8.0")))
+        catalog(entry("msl610", ">=3.0.0")))
     rejected = ProfileRegistry.from_catalog(
-        catalog(entry("msl610", ">=2.8.1")))
+        catalog(entry("msl610", ">=3.0.1")))
 
     assert list(accepted.profiles) == ["msl610"]
     assert rejected.profiles == {}
@@ -246,7 +246,7 @@ def test_engine_requirements():
 
 
 def test_release_engine_version_is_installed():
-    assert ENGINE_VERSION == "2.8.0"
+    assert ENGINE_VERSION == "3.0.0"
 
 
 def test_skipped_engine_profile_requests_integration_update():
@@ -288,12 +288,12 @@ def test_legacy_mss_optional_is_skipped_by_the_current_engine():
 @pytest.mark.parametrize(
     ("requirement", "expected"),
     [
-        ("<2.8", False),
-        ("<=2.7", False),
-        ("==2.7", False),
-        (">=2.9", True),
-        (">2.8", True),
-        ("==2.9", True),
+        ("<3.0", False),
+        ("<=2.9", False),
+        ("==2.9", False),
+        (">=3.1", True),
+        (">3.0", True),
+        ("==3.1", True),
         ("nonsense", False),
         ("==2..8", False),
     ],
@@ -313,7 +313,7 @@ def test_skipped_engine_profile_update_flag_is_directional(
 
 @pytest.mark.parametrize(
     "requirement",
-    [">=2.8", ">2.7", "<=2.8", "<2.9", "==2.8"],
+    [">=3.0", ">2.9", "<=3.0", "<3.1", "==3.0"],
 )
 def test_satisfied_engine_profile_is_loaded_without_update(requirement):
     payload = catalog(entry("profile", requirement))
@@ -328,9 +328,9 @@ def test_satisfied_engine_profile_is_loaded_without_update(requirement):
 @pytest.mark.parametrize(
     ("version", "expected"),
     [
-        ("2.7.0", False),
-        ("2.8.0", False),
-        ("2.9.0", True),
+        ("2.9.0", False),
+        ("3.0.0", False),
+        ("3.1.0", True),
         ("nonsense", False),
     ],
 )
@@ -345,17 +345,46 @@ def test_engine_manifest_update_flag_is_directional(version, expected):
 
 
 def test_engine_requirement_helpers():
-    assert engine_requirement_needs_newer(">=2.9") is True
-    assert engine_requirement_needs_newer(">2.8") is True
-    assert engine_requirement_needs_newer("==2.9") is True
-    assert engine_requirement_needs_newer("<2.8") is False
-    assert engine_requirement_needs_newer("<=2.7") is False
-    assert engine_requirement_needs_newer("==2.7") is False
+    assert engine_requirement_needs_newer(">=3.1") is True
+    assert engine_requirement_needs_newer(">3.0") is True
+    assert engine_requirement_needs_newer("==3.1") is True
+    assert engine_requirement_needs_newer("<3.0") is False
+    assert engine_requirement_needs_newer("<=2.9") is False
+    assert engine_requirement_needs_newer("==2.9") is False
     assert engine_requirement_needs_newer("nonsense") is False
     assert engine_requirement_needs_newer("==2..8") is False
 
-    assert engine_manifest_is_newer("2.9.0") is True
-    assert engine_manifest_is_newer("2.8.0") is False
-    assert engine_manifest_is_newer("2.7.0") is False
+    assert engine_manifest_is_newer("3.1.0") is True
+    assert engine_manifest_is_newer("3.0.0") is False
+    assert engine_manifest_is_newer("2.9.0") is False
     assert engine_manifest_is_newer(None) is False
     assert engine_manifest_is_newer("nonsense") is False
+
+
+def test_schema4_profile_is_loaded_by_engine_3():
+    data = {
+        "schema_version": 4,
+        "profile": {
+            "id": "meross.schema4",
+            "version": "1",
+            "requires_engine": ">=3.0",
+        },
+        "match": {"kind": "device", "type": ["schema4"]},
+        "entities": [{"key": "switch", "platform": "switch", "channel": 0}],
+        "modules": [{"name": "meross.toggle", "version": "2"}],
+    }
+    payload = catalog({
+        "id": "meross.schema4",
+        "version": "1",
+        "requires_engine": ">=3.0",
+        "source": "test",
+        "hash": "h",
+        "profile": data,
+    })
+    payload["engine"] = {"version": ENGINE_VERSION, "modules": []}
+
+    registry = ProfileRegistry.from_catalog(payload)
+
+    assert list(registry.profiles) == ["meross.schema4"]
+    assert registry.skipped == []
+    assert registry.requires_integration_update is False

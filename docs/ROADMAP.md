@@ -45,7 +45,7 @@ Canonical broker decisions: [ADR 003](https://github.com/mazkagaz/meross-local-b
 | ID | Priority | Status | Scope | Validation / notes |
 | --- | --- | --- | --- | --- |
 | C-S4-0 | P1 | in-progress | ADR-0004, docs consommateur et fixtures unique_id | Docs et fixtures `unique_id` M0 en place ; PR en attente ; aucun code runtime |
-| C-S4-1 | P0 | planned | Moteur 3.0, compilation schéma 3/4, intégration 5.0 | Aucune activation production en M1 ; tests schéma 3/4 |
+| C-S4-1 | P0 | in-progress | Moteur 3.0, compilation schéma 3/4, intégration 5.0 | M1-A/B/C : capabilities, compilateur pilote, engine 3.0 et manifeste ; release à suivre |
 | C-S4-2 | P0 | planned | Matrice ancien/nouveau broker, pins, identités | Broker 1.11 et 2.0 ; aucun `unique_id` modifié |
 | C-S4-3 | P1 | planned | Diagnostics exceptions, abilities et couverture | Bloc diagnostic schéma 4, repairs abilities |
 | C-S4-4 | P1 | planned | Pilotes M2 : toggle/onoff + energy, profils MSS | Goldens MSS/MSS310, testeur |
