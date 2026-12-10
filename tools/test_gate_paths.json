@@ -50,7 +50,9 @@
         "source": "custom_components/meross_local_cloud/profiles/__init__.py",
         "tests": [
           "tests/test_profile_modules.py",
+          "tests/test_profile_cover.py",
           "tests/test_profile_energy.py",
+          "tests/test_profile_garage.py",
           "tests/test_profile_thermostat.py",
           "tests/test_profile_hub.py"
         ]
@@ -73,7 +75,9 @@
       {
         "source": "custom_components/meross_local_cloud/profiles/builtin.py",
         "tests": [
+          "tests/test_profile_cover.py",
           "tests/test_profile_energy.py",
+          "tests/test_profile_garage.py",
           "tests/test_profile_thermostat.py",
           "tests/test_profile_hub.py"
         ]
