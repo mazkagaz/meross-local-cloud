@@ -2,6 +2,17 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 4.1.5 — controlled hub discovery foundation
+
+- profile engine remains **2.8.0**;
+- add the built-in **`meross.hub@1`** module;
+- support controlled discovery through templates already declared by the profile;
+- add dynamic Home Assistant entity creation for discovered hub subdevices;
+- reject unknown subdevice types and never remove discovered subdevices automatically;
+- no production profile activation: no entity, polling or catalog behavior change in this release;
+- broker **1.10.6** remains compatible; broker **1.10.7** will publish the hub module manifest;
+- tests: **719 passed**.
+
 ## 4.1.4 — profile behavior module foundation
 
 - profile engine updated to **2.8.0**;
