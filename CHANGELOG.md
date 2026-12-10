@@ -2,6 +2,21 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.1.0 — schema 4 MSS energy pilot
+
+- profile engine **3.1.0** adds the M2 activation gate and the first production schema 4 profiles;
+- add `meross.cap.energy.electricity`, `electricityx`, `consumptionx` and `consumptionh`;
+- add the `meross.energy` entity module with power, voltage, current, consumption and derived `energy_total`/`energy_today`/`energy_hour`;
+- activate exact schema 4 profiles for **MSS310**, **MSS305** and **MSS110**;
+- MSS110 remains switch-only: its capture has no `Electricity`, so no energy entity is created;
+- MSS305 has no consumption entity, matching the validated capture;
+- schema 3 profiles remain in the catalog as the fallback for older integrations and rollback;
+- schema 4 profiles use `match.priority` so integration **5.1.0** selects them while integration **5.0.0** skips them;
+- the generic `mss` profile stays on schema 3 during M2;
+- existing MSS entity keys, platforms, channels, classifiers and `unique_id` values are unchanged;
+- broker **2.1.0** serves the schema 4 MSS profiles; broker **2.0.0** remains compatible in schema 3 mode;
+- tests: **808 passed**; frame-driven schema 3/schema 4 parity passed for MSS110, MSS305 and MSS310.
+
 ## 5.0.0 — schema 4 socle: capabilities, pilot compiler and engine 3.0
 
 - profile engine **3.0.0** introduces schema 4: shared capabilities, entity modules and generated engine manifests;
