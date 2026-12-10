@@ -693,3 +693,22 @@ async def test_compatibility_notification_requests_integration_update(
     adapter._sync_compatibility_notification()
 
     assert dismissed
+
+
+async def test_entity_listener_refreshes_after_discovery(hass):
+    coordinator = SimpleNamespace(
+        config_entry_id="entry-1",
+        client=object(),
+        http_api_endpoint="https://broker:2004",
+        credentials=SimpleNamespace(token="t"),
+        mqtt_ssl_context=object(),
+    )
+    adapter = BrokerProfileAdapter(hass, coordinator)
+    calls = []
+    remove = adapter.add_entity_listener(lambda: calls.append(True))
+
+    adapter._notify_entity_refresh()
+    assert calls == [True]
+    remove()
+    adapter._notify_entity_refresh()
+    assert calls == [True]

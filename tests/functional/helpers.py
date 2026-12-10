@@ -55,6 +55,7 @@ class FakeAdapter:
         self.reloads = 0
         self.device_online = {}
         self.listeners = []
+        self.entity_listeners = []
 
     def add_listener(self, callback):
         self.listeners.append(callback)
@@ -64,6 +65,19 @@ class FakeAdapter:
                 self.listeners.remove(callback)
 
         return remove
+
+    def add_entity_listener(self, callback):
+        self.entity_listeners.append(callback)
+
+        def remove():
+            if callback in self.entity_listeners:
+                self.entity_listeners.remove(callback)
+
+        return remove
+
+    def _notify_entity_refresh(self):
+        for callback in list(self.entity_listeners):
+            callback()
 
     def device_available(self, device_uuid):
         return self.state == "connected" and self.device_online.get(
