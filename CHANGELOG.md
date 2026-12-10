@@ -2,6 +2,16 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 4.1.7 — cover and garage modules, update-notification fix
+
+- add the dormant `meross.cover` and `meross.garage` profile behavior modules;
+- no production profile activates them yet; device behavior is unchanged;
+- remove the unfinished `meross.light.dnd` module from this release;
+- fix the false “integration update required” notification: legacy profiles such as `mss_optional` (`requires_engine: "<2.8"`) are now skipped silently;
+- the notification now fires only when a profile needs a newer engine, or when the broker engine is newer;
+- broker **1.10.9** is recommended; broker **1.10.8** remains compatible;
+- tests: **753 passed**, coverage **86.78 %**.
+
 ## 4.1.6 — generic MSS energy and legacy profile retirement
 
 - generic `meross.mss` now receives the energy module from broker **1.10.8**;
