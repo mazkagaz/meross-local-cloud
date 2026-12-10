@@ -16,7 +16,7 @@ appareils en entités Home Assistant. Depuis la 3.0, l’intégration est
 | Transport MQTT | `broker_transport.py` | une connexion applicative, requêtes, ACK, pushes |
 | Client HTTP | `broker_http.py` | enveloppe signée, login, contrats API |
 | Adapter profils | `broker_adapter.py` | catalogue, matching, runtimes, scheduler, réparations |
-| Compilateur | `profiles/` | schéma, chemins, matching, runtime, scheduler |
+| Compilateur | `profiles/` | schéma 3/4, modules, capabilities, `EntityPlan`, chemins, matching, runtime, scheduler |
 | Entités | `profile_entities.py` | plateformes HA, identités, commandes, disponibilité |
 | Réparations | `missing_devices.py`, `repairs.py` | absence 48 h, Unbind, appareil sans profil |
 | Diagnostics | `diagnostics.py` | état TLS, appareils, catalogue, compteurs |
@@ -39,6 +39,10 @@ HA config entry
 - Une seule connexion MQTT applicative par entrée de configuration.
 - Le catalogue broker est la seule source des appareils et des entités.
 - Les `unique_id` et identifiants d’appareil historiques sont conservés.
+- Le catalogue reste en `schema_version: 2` ; le schéma 4 est un schéma de
+  profil et porte `requires_engine >=3.0`.
+- Une capability ne crée jamais d’entité ; le profil possède l’identité et le
+  module possède le comportement.
 - La disponibilité combine `devList`, pushes `Online` et état du transport.
 - Un appareil sans profil ne crée pas d’entité et déclenche une réparation.
 - Les commandes passent par le runtime et rafraîchissent le namespace concerné.

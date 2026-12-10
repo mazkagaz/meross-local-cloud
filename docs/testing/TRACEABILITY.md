@@ -23,6 +23,11 @@ Exigences → spécification → décision → code → tests.
 | INT-CONTRACT-001 | Contrats broker sans dérive | CONTRACTS | — | `broker_devices.py`, `broker_profiles.py`, `broker_config.py` | `test_contracts.py` | F6 |
 | INT-FUNC-001 | Familles réelles sur bus MQTT | BACKEND-PROFILE | ADR-0001 | profils + adapter | `tests/functional/*` | F3, F4, F5 |
 | INT-REL-001 | Bêta et rollback | D5-VALIDATION | ADR-0001 | métadonnées, docs | `test_d5_invariants.py` | manuel |
+| INT-S4-001 | Compilation schéma 3/4, identités stables | BACKEND-PROFILE | ADR-0004 | `profiles/compiler.py`, `profiles/registry.py` | `test_profile_registry.py`, `test_profile_compiler.py` | F6 |
+| INT-S4-002 | Garde `requires_engine` et skip ancien moteur | BACKEND-PROFILE | ADR-0004 | `profiles/registry.py` | `test_profile_registry.py`, `test_broker_profiles_adapter.py` | F6 |
+| INT-S4-003 | Compatibilité broker 1.11/2.0 et intégration 5.0 | CONTRACTS | ADR-0004 | `broker_profiles.py`, docs | `test_contracts.py`, `test_broker_profiles_adapter.py` | F6, F8 |
+| INT-S4-004 | Diagnostics abilities/exceptions/couverture | SECURITY-DIAGNOSTICS | ADR-0004 | `diagnostics.py`, `broker_adapter.py` | `test_diagnostics.py` | F1 |
+| INT-S4-005 | Repairs abilities et dépréciation | CONFIG-REPAIRS | ADR-0004 | `repairs.py`, `missing_devices.py` | `test_repairs.py` | F7 |
 
 ## Profile telemetry
 

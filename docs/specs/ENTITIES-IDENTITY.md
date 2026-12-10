@@ -26,6 +26,19 @@
 - Au démarrage, les entités de la bêta 2.5 sans `#BASE:` sont supprimées ;
   les entrées historiques sont conservées.
 
+## Propriété en schéma 4
+
+- le **profil** possède l’identité : `key`, `platform`, `channel`,
+  `legacy_classifiers` ;
+- l’**entity module** possède le type et le comportement de l’entité ;
+- une **capability** fournit des champs et des commandes, jamais une entité ;
+- le compilateur assemble un `EntityPlan` avec provenance, puis l’`EntitySpec`
+  existant ;
+- deux entity modules ne peuvent pas créer la même clé ;
+- une migration de module conserve plateforme, canal et classifiers ;
+- les entités `raw` sont transitoires, sans module, et suivent la
+  dépréciation.
+
 ## Disponibilité
 
 Une entité est disponible si :

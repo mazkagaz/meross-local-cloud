@@ -27,6 +27,19 @@ Le test E2E Docker se lance manuellement (Docker requis) :
 `CLOUD_ROOT=… HA_PYTHON=… bash ../meross-local-broker/tests/docker/run.sh`.
 Voir `docs/testing/DOCKER-E2E.md`.
 
+## Schéma 4
+
+- compilation schéma 3 legacy et schéma 4 ;
+- garde `requires_engine >=3.0` et skip par un ancien moteur ;
+- matrice broker 1.11/2.0 × intégration 5.0/4.1.x ;
+- goldens entités/commandes/`unique_id` par appareil ;
+- diagnostics abilities/exceptions/couverture ;
+- repairs `abilities_failed/empty` et dépréciation ;
+- downgrade M1 sans perte, M2/M3 avec profil schéma 3 de repli.
+
+Référence broker :
+[SCHEMA4-COMPATIBILITY](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/SCHEMA4-COMPATIBILITY.md).
+
 ## Règles
 
 - Chaque fonctionnalité couvre le cas standard et au moins un cas dégradé

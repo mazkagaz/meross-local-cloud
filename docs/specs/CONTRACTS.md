@@ -12,6 +12,18 @@ L’intégration consomme les contrats API versionnés du dépôt broker.
 Référence normative :
 [broker/docs/specs/API-CONTRACTS.md](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/specs/API-CONTRACTS.md).
 
+## Schéma 4
+
+- Le contrat API reste en version **1**.
+- Le catalogue reste en `schema_version: 2` ; les profils schéma 4 sont
+  additifs et portent `requires_engine: ">=3.0"`.
+- Le manifeste moteur 3.0 expose modules, capabilities, contrats et hash de
+  couverture ; il est couvert par la signature Ed25519 du catalogue.
+- Une intégration 4.1.x saute les profils schéma 4 et continue avec le
+  schéma 3.
+- Aucun endpoint nouveau n’est requis en M1.
+- Les fixtures de contrat doivent rester identiques dans les deux dépôts.
+
 ## Règle de changement
 
 Tout changement cassant exige une nouvelle version de contrat et une release
