@@ -24,6 +24,13 @@ from .capabilities import (
     EMPTY_CAPABILITIES,
 )
 from .cover import COVER_MODULE
+from .entity_plan import (
+    EntityPlan,
+    PlanCommand,
+    PlanField,
+    PlanState,
+    Provenance,
+)
 from .entity_modules import (
     CapabilityCandidate,
     CapabilityGroup,
@@ -75,6 +82,11 @@ __all__ = [
     "EntityModuleDefinition",
     "EntityModuleRegistry",
     "EntityTemplate",
+    "EntityPlan",
+    "PlanCommand",
+    "PlanField",
+    "PlanState",
+    "Provenance",
     "CapabilityCandidate",
     "CapabilityGroup",
     "EMPTY_CAPABILITIES",

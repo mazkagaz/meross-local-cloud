@@ -235,3 +235,15 @@ async def test_m3_2_b_capabilities_own_payloads_in_ha_context(hass):
         capability = DEFAULT_CAPABILITIES.find(name, "^2")
         assert capability is not None, name
         assert namespace in capability.payloads, name
+
+
+async def test_entity_plan_provenance_in_ha_context(hass):
+    compiled = _compile("msl610_v4s.yaml", [
+        "Appliance.Control.Light", "Appliance.Control.ToggleX"])
+    assert compiled.errors == []
+    plan = compiled.plans["light"]
+    assert plan.field_provenance("brightness").source == "capability"
+    assert plan.field_provenance("brightness").name == (
+        "meross.cap.light.light")
+    assert plan.command_provenance("turn_on").name == (
+        "meross.cap.light.light")
