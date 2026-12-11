@@ -1051,11 +1051,10 @@ class ProfileUpdateEntity(UpdateEntity):
 def _async_migrate_profile_update_unique_ids(hass, config_entry,
                                                  adapter) -> None:
     """Migrate profile-id-based update identities to the stable identity."""
-    entry_id = getattr(config_entry, "entry_id", None)
-    if not entry_id:
-        return
     registry = er.async_get(hass)
-    entries = list(er.async_entries_for_config_entry(registry, entry_id))
+    # Scan the whole registry: old entries may be orphaned (no config entry)
+    # after an upgrade, and async_entries_for_config_entry would miss them.
+    entries = list(registry.entities.values())
     targets = {}
     for device_uuid, runtime in adapter.runtimes.items():
         targets[_update_unique_id(device_uuid)] = (
@@ -1116,6 +1115,9 @@ def async_setup_profile_updates(hass, config_entry, async_add_entities
     _async_migrate_profile_update_unique_ids(hass, config_entry, adapter)
 
     def add_now() -> None:
+        # The platform is mounted before the probe fills adapter.runtimes.
+        # Migrate here, when the target identities are actually known.
+        _async_migrate_profile_update_unique_ids(hass, config_entry, adapter)
         entities: List[Entity] = []
 
         def add(device_uuid, runtime, subdevice_id=None, template=None):
