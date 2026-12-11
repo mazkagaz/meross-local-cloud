@@ -2,6 +2,18 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.2.0 — schema 4 family pilot: light, cover and dormant modules
+
+- profile engine **3.2.0** extends schema 4 with multi-source state, movement, dependent commands, runtime modules and subdevices;
+- add light, cover, thermostat, garage and hub capabilities and entity modules;
+- activate the exact **MSL610** schema 4 profile;
+- keep **MRS100** in fixtures pending final hardware confirmation;
+- keep thermostat, garage and hub profiles dormant: modules and fixtures only, no catalog publication;
+- preserve schema 3 profiles as the fallback and keep generic `msl`, `garage` and thermostat profiles on schema 3;
+- enforce per-device reproduction of the schema 3 reference for every schema 4 profile, including dormant fixtures;
+- broker **2.2.0** serves the schema 4 family engine and the MSL610 profile;
+- tests: **842 passed**; frame-driven parity for MSL610 and MRS100; fixture parity for all six M3 families.
+
 ## 5.1.0 — schema 4 MSS energy pilot
 
 - profile engine **3.1.0** adds the M2 activation gate and the first production schema 4 profiles;

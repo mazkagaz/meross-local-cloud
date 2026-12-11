@@ -51,7 +51,7 @@ Canonical broker decisions: [ADR 003](https://github.com/mazkagaz/meross-local-b
 | C-S4-3 | P1 | in-progress | Diagnostics exceptions, abilities et couverture | Diagnostic de base M1 ; exposition des exceptions/abilities des familles M3 à compléter |
 | C-S4-4 | P1 | done | Pilotes M2 : toggle/onoff + energy, profils MSS | Livré en 5.1.0 ; [plan M2](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/M2-PLAN.md) ; MSS110/MSS305/MSS310, parité et repli schéma 3 |
 | C-S4-5 | P1 | done | Migration 5.0 et notes de release | [MIGRATION-5.0](MIGRATION-5.0.fr.md) publiée ; notes anglaises et rollback M1 |
-| C-S4-6 | P1 | in-progress | Préparation M3 : familles lumière, volet, thermostat, garage et hub | [Plan M3](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/M3-PLAN.md) ; M3 en implémentation : moteur 3.2, MSL610 activable, MRS100 en fixtures, thermostat/garage/hub dormants |
+| C-S4-6 | P1 | done | Familles M3 : lumière, volet, thermostat, garage et hub | Livré en 5.2.0 : moteur 3.2, MSL610 actif, MRS100 en fixtures, thermostat/garage/hub dormants ; [plan M3](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/M3-PLAN.md) |
 
 ### Compatibility gates
 
