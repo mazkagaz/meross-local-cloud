@@ -9,6 +9,7 @@ import yaml
 from custom_components.meross_local_cloud.profiles import (
     DEFAULT_CAPABILITIES,
     DEFAULT_ENTITY_MODULES,
+    DeviceRuntime,
     ProfileMeta,
     compile_profile,
 )
@@ -317,3 +318,66 @@ def test_entity_plan_rejects_duplicate_entity_key():
     compiled = _plan_profile(EntityModuleRegistry([module]))
     assert any("collision on entity key" in error
                for error in compiled.errors)
+
+
+def _compile_with_modules(name, abilities, versions):
+    data = yaml.safe_load((FIXTURES / name).read_text(encoding="utf-8"))
+    data["modules"] = [
+        {**module, "version": versions.get(module["name"], module["version"])}
+        for module in data["modules"]
+    ]
+    return compile_profile(ProfileMeta(
+        id=data["profile"]["id"], version=data["profile"]["version"],
+        source="test", digest=None,
+        requires_engine=data["profile"].get("requires_engine"), data=data),
+        abilities)
+
+
+def test_toggle_v3_matches_the_v2_module():
+    v2 = _compile_with_modules(
+        "mss110_v4.yaml", ["Appliance.Control.ToggleX"], {})
+    v3 = _compile_with_modules(
+        "mss110_v4.yaml", ["Appliance.Control.ToggleX"],
+        {"meross.toggle": "3"})
+    assert v3.errors == []
+    assert v3.entities["switch"].commands == v2.entities["switch"].commands
+    v2_runtime = DeviceRuntime("u1", v2)
+    v3_runtime = DeviceRuntime("u1", v3)
+    frame = {"togglex": [{"channel": 0, "onoff": 1}]}
+    assert v2_runtime.dispatch("Appliance.Control.ToggleX", "PUSH", frame) > 0
+    assert v3_runtime.dispatch("Appliance.Control.ToggleX", "PUSH", frame) > 0
+    assert v2_runtime.entities["switch"].values["onoff"] == 1
+    assert v3_runtime.entities["switch"].values["onoff"] == 1
+    assert v3.plans["switch"].command_provenance("turn_on").name == (
+        "meross.cap.onoff.togglex")
+
+
+def test_energy_v3_matches_the_v2_module():
+    versions = {"meross.toggle": "3", "meross.energy": "3"}
+    abilities = ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"]
+    v2 = _compile_with_modules("mss305_v4.yaml", abilities, {})
+    v3 = _compile_with_modules("mss305_v4.yaml", abilities, versions)
+    assert v3.errors == []
+    assert sorted(v3.entities) == sorted(v2.entities)
+    v2_runtime = DeviceRuntime("u1", v2)
+    v3_runtime = DeviceRuntime("u1", v3)
+    frame = {"channel": 0, "electricity": {
+        "power": 1234, "voltage": 2301, "current": 536}}
+    assert v2_runtime.dispatch(
+        "Appliance.Control.Electricity", "PUSH", frame) > 0
+    assert v3_runtime.dispatch(
+        "Appliance.Control.Electricity", "PUSH", frame) > 0
+    assert v2_runtime.entities["power"].values["value"] == 1.234
+    assert v3_runtime.entities["power"].values["value"] == 1.234
+    assert v3.plans["power"].field_provenance("value").name == (
+        "meross.cap.energy.electricity")
+
+
+def test_energy_v3_skips_optional_consumption_for_electricityx():
+    versions = {"meross.toggle": "3", "meross.energy": "3"}
+    v3 = _compile_with_modules(
+        "mss305_v4.yaml", ["Appliance.Control.ToggleX",
+                           "Appliance.Control.ElectricityX"], versions)
+    assert v3.errors == []
+    assert "consumption" not in v3.entities
+    assert "power" in v3.entities

@@ -6,6 +6,7 @@ from .entity_modules import (
     CapabilityGroup,
     EntityModuleDefinition,
     EntityTemplate,
+    FieldBinding,
 )
 
 ENERGY_ENTITY_MODULE = EntityModuleDefinition(
@@ -51,4 +52,50 @@ ENERGY_ENTITY_MODULE = EntityModuleDefinition(
     runtime="energy_runtime@2",
 )
 
-__all__ = ["ENERGY_ENTITY_MODULE"]
+ENERGY_ENTITY_MODULE_V3 = EntityModuleDefinition(
+    name="meross.energy",
+    version="3",
+    min_engine=">=3.3",
+    entities=(
+        EntityTemplate(
+            key="power", platform="sensor",
+            defaults={"device_class": "power", "unit": "W"},
+            state=(FieldBinding("electricity", "power", "value"),)),
+        EntityTemplate(
+            key="voltage", platform="sensor",
+            defaults={"device_class": "voltage", "unit": "V"},
+            state=(FieldBinding("electricity", "voltage", "value"),)),
+        EntityTemplate(
+            key="current", platform="sensor",
+            defaults={"device_class": "current", "unit": "A"},
+            state=(FieldBinding("electricity", "current", "value"),)),
+        EntityTemplate(
+            key="consumption", platform="sensor", optional=True,
+            defaults={"device_class": "energy", "unit": "kWh"},
+            state=(FieldBinding("electricity", "consumption", "value"),)),
+    ),
+    composes=(
+        CapabilityGroup(
+            group="electricity",
+            candidates=(
+                CapabilityCandidate(
+                    name="meross.cap.energy.electricityx", range="^2",
+                    priority=20),
+                CapabilityCandidate(
+                    name="meross.cap.energy.electricity", range="^2",
+                    priority=10),
+            ),
+        ),
+    ),
+    options_schema={
+        "type": "object",
+        "properties": {
+            "entities": {"type": "object"},
+            "capabilities": {"type": "object"},
+        },
+        "additionalProperties": True,
+    },
+    runtime="energy_runtime@2",
+)
+
+__all__ = ["ENERGY_ENTITY_MODULE", "ENERGY_ENTITY_MODULE_V3"]

@@ -15,3 +15,15 @@ def test_toggle_module_maps_onoff_field():
     assert entity.key == "switch"
     assert entity.field == "onoff"
     assert entity.state_key == "onoff"
+
+
+def test_toggle_v3_uses_the_v2_togglex_capability():
+    from custom_components.meross_local_cloud.profiles.toggle import (
+        TOGGLE_MODULE_V3,
+    )
+
+    assert TOGGLE_MODULE_V3.version == "3"
+    assert TOGGLE_MODULE_V3.min_engine == ">=3.3"
+    group = TOGGLE_MODULE_V3.composes[0]
+    assert group.candidates[0].range == "^2"
+    assert TOGGLE_MODULE_V3.entities[0].commands
