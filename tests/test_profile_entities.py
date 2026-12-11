@@ -1444,3 +1444,74 @@ async def test_toggle_array_payload_is_used_by_the_ha_entity(hass):
     assert adapter.sent[-1] == (
         "u1", "Appliance.Control.ToggleX", "SET",
         {"togglex": [{"channel": 0, "onoff": 1}]})
+
+
+async def test_ha_engine_upgrade_downgrade_reuses_the_same_entity(
+        hass, monkeypatch):
+    from homeassistant.helpers import entity_registry as er
+    from custom_components.meross_local_cloud.profiles import (
+        MatchContext, ProfileRegistry, match_profile,
+    )
+    from custom_components.meross_local_cloud.profiles import registry as mod
+
+    def profile_entry(name):
+        data = yaml.safe_load((FIXTURES / f"{name}.yaml").read_text())
+        return {
+            "id": data["profile"]["id"],
+            "version": data["profile"].get("version"),
+            "requires_engine": data["profile"].get("requires_engine"),
+            "source": "bundled", "hash": "h", "profile": data,
+        }
+
+    entries = [
+        profile_entry("mss310"),
+        profile_entry("mss310_v4"),
+        profile_entry("mss310_v4s"),
+    ]
+    abilities = ["Appliance.Control.ToggleX",
+                 "Appliance.Control.Electricity"]
+
+    def selected(version):
+        monkeypatch.setattr(mod, "ENGINE_VERSION", version)
+        registry = ProfileRegistry.from_catalog({
+            "schema_version": 2,
+            "revision": "rev1",
+            "profiles": entries,
+        })
+        result = match_profile(
+            registry,
+            MatchContext(type="mss310",
+                         abilities=frozenset(abilities)))
+        assert result.profile is not None
+        return result.profile
+
+    async def add_switch(meta):
+        compiled = compile_profile(meta, abilities)
+        assert compiled.errors == []
+        device = DeviceRuntime("u1", compiled)
+        adapter = FakeAdapter(device)
+        component = await setup_entities(hass, adapter, HA_SWITCH)
+        entity = next(iter(component.entities))
+        return component, entity
+
+    registry = er.async_get(hass)
+    component, slim = await add_switch(selected("3.3.0"))
+    original_id = slim.entity_id
+    original_unique = slim.unique_id
+    await component.async_remove_entity(slim.entity_id)
+    await hass.async_block_till_done()
+
+    component, full = await add_switch(selected("3.2.0"))
+    assert full.entity_id == original_id
+    assert full.unique_id == original_unique
+    await component.async_remove_entity(full.entity_id)
+    await hass.async_block_till_done()
+
+    component, schema = await add_switch(selected("3.2.0"))
+    assert schema.entity_id == original_id
+    assert schema.unique_id == original_unique
+    matching = [
+        item for item in registry.entities.values()
+        if item.domain == "switch" and item.unique_id == original_unique
+    ]
+    assert len(matching) == 1
