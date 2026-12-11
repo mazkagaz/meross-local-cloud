@@ -1125,3 +1125,140 @@ async def test_update_identity_migrates_profile_id_based_entries(hass):
     ]
     assert remaining == [f"{DOMAIN}:{device.uuid}:update:profile"]
     assert len(component.entities) == 1
+
+
+async def test_update_identity_migrates_after_runtime_discovery(hass):
+    """Platform setup happens before probe; migration must run at add time."""
+    from homeassistant.helpers import entity_registry as er
+
+    device = runtime("msl610")
+    adapter = FakeAdapter(device, state="disconnected")
+    adapter.runtimes = {}
+    adapter._entry_id = "entry1"
+    config_entry = MockConfigEntry(domain=DOMAIN, entry_id="entry1")
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for suffix in ("meross.msl610.v4", "meross.msl610"):
+        registry.async_get_or_create(
+            domain="update", platform=DOMAIN,
+            unique_id=f"{DOMAIN}:{device.uuid}:update:{suffix}",
+            config_entry=config_entry,
+            suggested_object_id=f"profile_{suffix.replace('.', '_')}")
+    hass.data[DOMAIN] = {
+        BROKER_ADAPTER: adapter,
+        "ADDED_ENTITIES_IDS": set(),
+    }
+    component = EntityComponent(_LOGGER, HA_UPDATE, hass)
+
+    def add(entities, update_before_add=False):
+        hass.async_create_task(component.async_add_entities(
+            entities, update_before_add=update_before_add))
+
+    async_setup_profile_updates(hass, config_entry, add)
+    await hass.async_block_till_done()
+
+    assert len(registry.entities) == 2
+    assert not component.entities
+
+    adapter.runtimes = {device.uuid: device}
+    adapter.state = "connected"
+    for callback in list(adapter.ready):
+        callback()
+    await hass.async_block_till_done()
+
+    remaining = [
+        item.unique_id for item in registry.entities.values()
+        if item.domain == "update" and item.platform == DOMAIN
+    ]
+    assert remaining == [f"{DOMAIN}:{device.uuid}:update:profile"]
+    assert len(component.entities) == 1
+    assert len(hass.states.async_entity_ids("update")) == 1
+
+
+async def test_update_identity_migrates_orphaned_registry_entries(hass):
+    """Residues detached from the config entry must be swept too."""
+    from homeassistant.helpers import entity_registry as er
+
+    device = runtime("msl610")
+    adapter = FakeAdapter(device)
+    adapter._entry_id = "entry1"
+    config_entry = MockConfigEntry(domain=DOMAIN, entry_id="entry1")
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for suffix in ("meross.msl610.v4", "meross.msl610"):
+        registry.async_get_or_create(
+            domain="update", platform=DOMAIN,
+            unique_id=f"{DOMAIN}:{device.uuid}:update:{suffix}",
+            config_entry=None,
+            suggested_object_id=f"orphan_{suffix.replace('.', '_')}")
+    hass.data[DOMAIN] = {
+        BROKER_ADAPTER: adapter,
+        "ADDED_ENTITIES_IDS": set(),
+    }
+    component = EntityComponent(_LOGGER, HA_UPDATE, hass)
+
+    def add(entities, update_before_add=False):
+        hass.async_create_task(component.async_add_entities(
+            entities, update_before_add=update_before_add))
+
+    async_setup_profile_updates(hass, config_entry, add)
+    await hass.async_block_till_done()
+
+    remaining = [
+        item.unique_id for item in registry.entities.values()
+        if item.domain == "update" and item.platform == DOMAIN
+    ]
+    assert remaining == [f"{DOMAIN}:{device.uuid}:update:profile"]
+    assert len(component.entities) == 1
+
+
+async def test_update_identity_migrates_subdevices_after_discovery(hass):
+    from homeassistant.helpers import entity_registry as er
+
+    hub = runtime("msh300", uuid="hub1")
+    template = next(
+        item for item in hub.profile.subdevices if item.name == "ms100")
+    hub.add_subdevice("sub1", template)
+    adapter = FakeAdapter(hub, state="disconnected")
+    adapter.runtimes = {}
+    adapter._entry_id = "entry1"
+    config_entry = MockConfigEntry(domain=DOMAIN, entry_id="entry1")
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for unique_id in (
+            f"{DOMAIN}:hub1:update:meross.msh300",
+            f"{DOMAIN}:hub1:update:meross.msh300.v4",
+            f"{DOMAIN}:hub1:sub1:update:meross.ms100",
+            f"{DOMAIN}:sub1:update:meross.ms100"):
+        registry.async_get_or_create(
+            domain="update", platform=DOMAIN, unique_id=unique_id,
+            config_entry=config_entry,
+            suggested_object_id=unique_id.rsplit(":", 1)[-1])
+    hass.data[DOMAIN] = {
+        BROKER_ADAPTER: adapter,
+        "ADDED_ENTITIES_IDS": set(),
+    }
+    component = EntityComponent(_LOGGER, HA_UPDATE, hass)
+
+    def add(entities, update_before_add=False):
+        hass.async_create_task(component.async_add_entities(
+            entities, update_before_add=update_before_add))
+
+    async_setup_profile_updates(hass, config_entry, add)
+    await hass.async_block_till_done()
+    assert not component.entities
+
+    adapter.runtimes = {hub.uuid: hub}
+    adapter.state = "connected"
+    for callback in list(adapter.ready):
+        callback()
+    await hass.async_block_till_done()
+
+    remaining = sorted(
+        item.unique_id for item in registry.entities.values()
+        if item.domain == "update" and item.platform == DOMAIN)
+    assert remaining == [
+        f"{DOMAIN}:hub1:sub1:update:profile",
+        f"{DOMAIN}:hub1:update:profile",
+    ]
+    assert len(component.entities) == 2
