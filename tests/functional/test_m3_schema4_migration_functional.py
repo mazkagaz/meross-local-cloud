@@ -13,6 +13,7 @@ from mqtt_bus import InMemoryMqttBus
 from custom_components.meross_local_cloud.common import calculate_id
 from custom_components.meross_local_cloud.profiles import (
     ENGINE_VERSION,
+    DeviceRuntime,
     ProfileMeta,
     compile_profile,
 )
@@ -289,3 +290,35 @@ async def test_thermostat_garage_hub_v3_in_ha_context(hass):
             digest=None, requires_engine=">=3.3", data=data), abilities)
         assert compiled.errors == [], name
         assert compiled.plans, name
+
+
+async def test_activated_slim_profiles_in_ha_context(hass):
+    cases = (
+        ("mss110_v4s.yaml", ["Appliance.Control.ToggleX"]),
+        ("mss305_v4s.yaml", ["Appliance.Control.ToggleX",
+                             "Appliance.Control.Electricity"]),
+        ("mss310_v4s.yaml", ["Appliance.Control.ToggleX",
+                             "Appliance.Control.Electricity"]),
+        ("mts200_v4s.yaml", ["Appliance.Control.Thermostat.Mode"]),
+        ("mts300_v4s.yaml", ["Appliance.Control.Thermostat.Mode"]),
+        ("garage_v4s.yaml", ["Appliance.GarageDoor.State"]),
+        ("msh300_v4s.yaml", ["Appliance.System.Online"]),
+    )
+    for name, abilities in cases:
+        compiled = _compile(name, abilities)
+        assert compiled.errors == [], name
+        assert compiled.plans, name
+
+    mss = _compile(
+        "mss310_v4s.yaml",
+        ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"])
+    runtime = DeviceRuntime("u1", mss)
+    runtime.dispatch("Appliance.Control.ToggleX", "PUSH", {
+        "togglex": [{"channel": 0, "onoff": 1}]})
+    runtime.dispatch("Appliance.Control.Electricity", "PUSH", {
+        "channel": 0,
+        "electricity": {"power": 1234, "voltage": 2301,
+                        "current": 536, "consumption": 5000},
+    })
+    assert runtime.entities["switch"].values["onoff"] == 1
+    assert runtime.entities["power"].values["value"] == 1.234

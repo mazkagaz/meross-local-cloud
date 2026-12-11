@@ -2,22 +2,22 @@ schema_version: 4
 profile:
   id: meross.mrs100.v4
   version: 2026.11.6
-  requires_engine: '>=3.2'
+  requires_engine: ">=3.2"
 match:
   type:
-  - mrs100
+    - mrs100
   sub_type:
-  - '*'
+    - "*"
   abilities:
     all:
-    - Appliance.RollerShutter.State
+      - Appliance.RollerShutter.State
   priority: 100
 payloads:
   Appliance.RollerShutter.State:
     x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
-    - GETACK
-    - PUSH
+      - GETACK
+      - PUSH
     content: state
     fields:
       channel:
@@ -35,22 +35,22 @@ payloads:
   Appliance.RollerShutter.Position:
     x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
-    - GETACK
-    - SETACK
-    - PUSH
+      - GETACK
+      - SETACK
+      - PUSH
     content: control
     fields:
       channel:
         type: integer
       position:
         type: integer
-        unit: '%'
+        unit: "%"
   Appliance.RollerShutter.Config:
     x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
-    - SET
-    - SETACK
-    - PUSH
+      - SET
+      - SETACK
+      - PUSH
     content: config
     fields:
       channel:
@@ -66,9 +66,9 @@ payloads:
   Appliance.Control.Light:
     x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
-    - SET
-    - SETACK
-    - PUSH
+      - SET
+      - SETACK
+      - PUSH
     content: control
     fields:
       channel:
@@ -85,15 +85,15 @@ payloads:
               1: true
           luminance:
             type: integer
-            unit: '%'
+            unit: "%"
           capacity:
             type: integer
   Appliance.RollerShutter.Adjust:
     x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
-    - SET
-    - SETACK
-    - PUSH
+      - SET
+      - SETACK
+      - PUSH
     content: control
     fields:
       channel:
@@ -103,67 +103,67 @@ payloads:
       status:
         type: integer
 entities:
-- key: cover
-  platform: cover
-  channel: 0
-- key: position
-  platform: number
-  channel: 0
-  name: Position
-  unit: '%'
-  min_value: 0
-  max_value: 100
-  step: 1
-  mode: slider
-  legacy_classifiers:
-  - position
-- key: open_duration
-  platform: number
-  channel: 0
-  name: Open duration
-  device_class: duration
-  entity_category: config
-  unit: s
-  min_value: 10
-  max_value: 120
-  step: 1
-  mode: box
-  legacy_classifiers:
-  - open_timer
-- key: close_duration
-  platform: number
-  channel: 0
-  name: Close duration
-  device_class: duration
-  entity_category: config
-  unit: s
-  min_value: 10
-  max_value: 120
-  step: 1
-  mode: box
-  legacy_classifiers:
-  - close_timer
-- key: start_calibration
-  platform: button
-  channel: 0
-  name: Start calibration
-  entity_category: config
-  legacy_classifiers:
-  - calibrate
-- key: backlight
-  platform: switch
-  channel: 0
-  name: Backlight
-- key: backlight_level
-  platform: number
-  channel: 0
-  name: Backlight level
-  unit: '%'
-  min_value: 1
-  max_value: 100
-  step: 1
-  mode: slider
+  - key: cover
+    platform: cover
+    channel: 0
+  - key: position
+    platform: number
+    channel: 0
+    name: Position
+    unit: "%"
+    min_value: 0
+    max_value: 100
+    step: 1
+    mode: slider
+    legacy_classifiers:
+      - position
+  - key: open_duration
+    platform: number
+    channel: 0
+    name: Open duration
+    device_class: duration
+    entity_category: config
+    unit: s
+    min_value: 10
+    max_value: 120
+    step: 1
+    mode: box
+    legacy_classifiers:
+      - open_timer
+  - key: close_duration
+    platform: number
+    channel: 0
+    name: Close duration
+    device_class: duration
+    entity_category: config
+    unit: s
+    min_value: 10
+    max_value: 120
+    step: 1
+    mode: box
+    legacy_classifiers:
+      - close_timer
+  - key: start_calibration
+    platform: button
+    channel: 0
+    name: Start calibration
+    entity_category: config
+    legacy_classifiers:
+      - calibrate
+  - key: backlight
+    platform: switch
+    channel: 0
+    name: Backlight
+  - key: backlight_level
+    platform: number
+    channel: 0
+    name: Backlight level
+    unit: "%"
+    min_value: 1
+    max_value: 100
+    step: 1
+    mode: slider
 modules:
-- name: meross.cover
-  version: '2'
-  options: {}
+  - name: meross.cover
+    version: "2"
+    options: {}

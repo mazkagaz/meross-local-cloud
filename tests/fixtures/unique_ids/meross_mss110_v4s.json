@@ -1,0 +1,16 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "switch": "switch:00000000-0000-0000-0000-000000000001:0"
+  },
+  "identity": {
+    "switch": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [],
+      "platform": "switch"
+    }
+  },
+  "profile": "meross.mss110_v4s",
+  "source": "synthetic-baseline"
+}

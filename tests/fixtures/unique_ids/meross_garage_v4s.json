@@ -1,0 +1,16 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "door": "cover:00000000-0000-0000-0000-000000000001:0"
+  },
+  "identity": {
+    "door": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [],
+      "platform": "cover"
+    }
+  },
+  "profile": "meross.garage_v4s",
+  "source": "synthetic-baseline"
+}

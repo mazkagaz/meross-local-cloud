@@ -40,6 +40,8 @@ from custom_components.meross_local_cloud.profiles.compiler import (
     expand_channel_entities,
 )
 from custom_components.meross_local_cloud.profiles.models import ProfileMeta
+from custom_components.meross_local_cloud.common import (
+    calculate_id, device_internal_id)
 from custom_components.meross_local_cloud.profiles.runtime import DeviceRuntime
 from custom_components.meross_local_cloud.runtime_store import (
     restore_runtimes,
@@ -1375,3 +1377,70 @@ async def test_thermostat_v3_climate_entity_follows_mode_frame(hass):
 
     await entity.async_set_temperature(temperature=22.0)
     assert adapter.sent[-1][3]["mode"][0]["targetTemp"] == 220
+
+
+async def test_activated_slim_profiles_create_ha_entities(hass):
+    from homeassistant.helpers import entity_registry as er
+
+    cases = (
+        ("mss110_v4s", {"meross.toggle": "3"},
+         ["Appliance.Control.ToggleX"], HA_SWITCH, {"switch"}),
+        ("mss305_v4s", {"meross.toggle": "3", "meross.energy": "3"},
+         ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"],
+         HA_SENSOR, {"power", "voltage", "current"}),
+        ("mss310_v4s", {"meross.toggle": "3", "meross.energy": "3"},
+         ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"],
+         HA_SENSOR, {"power", "voltage", "current", "consumption"}),
+        ("mts200_v4s", {"meross.thermostat": "3"},
+         ["Appliance.Control.Thermostat.Mode"], HA_CLIMATE, {"climate"}),
+        ("mts300_v4s", {"meross.thermostat": "3"},
+         ["Appliance.Control.Thermostat.Mode"], HA_CLIMATE, {"climate"}),
+        ("garage_v4s", {"meross.garage": "3"},
+         ["Appliance.GarageDoor.State"], HA_COVER, {"door"}),
+        ("msh300_v4s", {"meross.hub": "3"},
+         ["Appliance.System.Online"], HA_BINARY_SENSOR, {"online"}),
+        ("mrs100_v4s", {},
+         ["Appliance.RollerShutter.State",
+          "Appliance.RollerShutter.Position", "Appliance.Control.Light"],
+         HA_COVER, {"cover"}),
+        ("msl610_v4s", {},
+         ["Appliance.Control.Light", "Appliance.Control.ToggleX"],
+         HA_LIGHT, {"light"}),
+    )
+    registry = er.async_get(hass)
+    for name, versions, abilities, platform, expected in cases:
+        device = _runtime_v3(name, versions, abilities, uuid=name)
+        adapter = FakeAdapter(device)
+        component = await setup_entities(hass, adapter, platform)
+        entities = {item._spec.key: item for item in component.entities}
+        assert expected <= set(entities), name
+        for key in expected:
+            entity = entities[key]
+            spec = entity._spec
+            assert entity.unique_id == calculate_id(
+                spec.platform, device_internal_id(name), spec.channel or 0,
+                list(spec.legacy_classifiers) or None), (name, key)
+            entry = registry.async_get(entity.entity_id)
+            assert entry is not None and entry.unique_id == entity.unique_id
+
+
+async def test_toggle_array_payload_is_used_by_the_ha_entity(hass):
+    data = yaml.safe_load(
+        (FIXTURES / "mss110_v4s.yaml").read_text())
+    toggle = next(
+        module for module in data["modules"]
+        if module["name"] == "meross.toggle")
+    toggle.setdefault("options", {}).setdefault("capabilities", {})[
+        "onoff"] = {"options": {"payload_shape": "array"}}
+    compiled = compile_profile(ProfileMeta(
+        id="test.toggle.array", version="1", source="test", digest=None,
+        requires_engine=">=3.3", data=data), ["Appliance.Control.ToggleX"])
+    device = DeviceRuntime("u1", compiled)
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_SWITCH)
+    entity = next(iter(component.entities))
+
+    await entity.async_turn_on()
+    assert adapter.sent[-1] == (
+        "u1", "Appliance.Control.ToggleX", "SET",
+        {"togglex": [{"channel": 0, "onoff": 1}]})

@@ -1,0 +1,21 @@
+schema_version: 4
+profile:
+  id: meross.garage.v4s
+  version: 2026.11.0
+  requires_engine: ">=3.3"
+match:
+  type:
+    - msg
+    - rsg
+  abilities:
+    all:
+      - Appliance.GarageDoor.State
+  priority: 200
+entities:
+  - key: door
+    platform: cover
+    channel: 0
+modules:
+  - name: meross.garage
+    version: "3"
+    options: {}

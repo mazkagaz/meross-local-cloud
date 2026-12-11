@@ -27,3 +27,21 @@ def test_toggle_v3_uses_the_v2_togglex_capability():
     group = TOGGLE_MODULE_V3.composes[0]
     assert group.candidates[0].range == "^2"
     assert TOGGLE_MODULE_V3.entities[0].commands
+
+
+def test_toggle_v3_exposes_capability_metadata():
+    import yaml
+    from pathlib import Path
+    from custom_components.meross_local_cloud.profiles import (
+        ProfileMeta, compile_profile,
+    )
+
+    path = Path(__file__).parent / "fixtures" / "profiles" / "mss110_v4s.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    compiled = compile_profile(ProfileMeta(
+        id=data["profile"]["id"], version="1", source="test", digest=None,
+        requires_engine=">=3.3", data=data),
+        ["Appliance.Control.ToggleX"])
+    assert compiled.errors == []
+    assert compiled.entities["switch"].capabilities == {
+        "onoff": {"type": "integer", "values": [0, 1]}}

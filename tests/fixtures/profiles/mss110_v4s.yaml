@@ -1,0 +1,27 @@
+schema_version: 4
+profile:
+  id: meross.mss110.v4s
+  version: 2026.12.0
+  requires_engine: ">=3.3"
+match:
+  kind: device
+  type:
+    - mss110
+  priority: 200
+  abilities:
+    all:
+      - Appliance.Control.ToggleX
+entities:
+  - key: switch
+    platform: switch
+    channel: 0
+modules:
+  - name: meross.toggle
+    version: "3"
+    options:
+      entity: switch
+      capabilities:
+        onoff:
+          select: meross.cap.onoff.togglex
+          options:
+            payload_shape: object

@@ -1,0 +1,16 @@
+{
+  "device_uuid": "00000000-0000-0000-0000-000000000001",
+  "entities": {
+    "climate": "climate:00000000-0000-0000-0000-000000000001:0"
+  },
+  "identity": {
+    "climate": {
+      "channel": 0,
+      "device_uuid": null,
+      "legacy_classifiers": [],
+      "platform": "climate"
+    }
+  },
+  "profile": "meross.mts200_v4",
+  "source": "synthetic-baseline"
+}

@@ -511,3 +511,131 @@ def test_consumptionx_runtime_selects_the_latest_day():
         ],
     }) > 0
     assert runtime.entities["consumption"].values["value"] == 20
+
+
+def test_activated_slim_profiles_compile():
+    cases = (
+        ("mss110_v4s", ["Appliance.Control.ToggleX"], {"switch"}),
+        ("mss305_v4s", ["Appliance.Control.ToggleX",
+                        "Appliance.Control.Electricity"],
+         {"switch", "power", "voltage", "current"}),
+        ("mss310_v4s", ["Appliance.Control.ToggleX",
+                        "Appliance.Control.Electricity"],
+         {"switch", "power", "voltage", "current", "consumption"}),
+        ("mts200_v4s", ["Appliance.Control.Thermostat.Mode"], {"climate"}),
+        ("mts300_v4s", ["Appliance.Control.Thermostat.Mode"], {"climate"}),
+        ("garage_v4s", ["Appliance.GarageDoor.State"], {"door"}),
+        ("msh300_v4s", ["Appliance.System.Online"], {"online"}),
+    )
+    for name, abilities, keys in cases:
+        compiled = _compile(f"{name}.yaml", abilities)
+        assert compiled.errors == [], name
+        assert keys <= set(compiled.entities), name
+
+
+def test_toggle_v3_honours_the_array_payload_shape():
+    data = yaml.safe_load(
+        (FIXTURES / "mss110_v4s.yaml").read_text(encoding="utf-8"))
+    toggle = next(
+        module for module in data["modules"]
+        if module["name"] == "meross.toggle")
+    toggle.setdefault("options", {}).setdefault("capabilities", {})[
+        "onoff"] = {"options": {"payload_shape": "array"}}
+    compiled = compile_profile(ProfileMeta(
+        id="test.toggle.array", version="1", source="test", digest=None,
+        requires_engine=">=3.3", data=data),
+        ["Appliance.Control.ToggleX"])
+    assert compiled.errors == []
+    payload = compiled.entities["switch"].commands["turn_on"].payload
+    assert isinstance(payload["togglex"], list)
+    assert payload["togglex"][0]["onoff"] == 1
+
+
+def test_slim_profiles_preserve_unique_ids():
+    from custom_components.meross_local_cloud.common import calculate_id
+
+    uuid = "00000000-0000-0000-0000-000000000001"
+    cases = (
+        ("mss110_v4.yaml", "mss110_v4s.yaml",
+         ["Appliance.Control.ToggleX"]),
+        ("mss305_v4.yaml", "mss305_v4s.yaml",
+         ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"]),
+        ("mss310_v4.yaml", "mss310_v4s.yaml",
+         ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"]),
+        ("mts200_v4.yaml", "mts200_v4s.yaml",
+         ["Appliance.Control.Thermostat.Mode"]),
+        ("mts300_v4.yaml", "mts300_v4s.yaml",
+         ["Appliance.Control.Thermostat.Mode"]),
+        ("garage_v4.yaml", "garage_v4s.yaml",
+         ["Appliance.GarageDoor.State"]),
+        ("msh300_v4.yaml", "msh300_v4s.yaml",
+         ["Appliance.System.Online"]),
+        ("mrs100_v4.yaml", "mrs100_v4s.yaml",
+         ["Appliance.RollerShutter.State",
+          "Appliance.RollerShutter.Position",
+          "Appliance.RollerShutter.Config",
+          "Appliance.RollerShutter.Adjust", "Appliance.Control.Light"]),
+        ("msl610_v4.yaml", "msl610_v4s.yaml",
+         ["Appliance.Control.Light", "Appliance.Control.ToggleX"]),
+    )
+    for full_name, slim_name, abilities in cases:
+        full = _compile(full_name, abilities)
+        slim = _compile(slim_name, abilities)
+        assert full.errors == [] and slim.errors == [], slim_name
+        full_ids = {
+            key: calculate_id(entity.platform, uuid, entity.channel or 0,
+                              list(entity.legacy_classifiers))
+            for key, entity in full.entities.items()
+        }
+        slim_ids = {
+            key: calculate_id(entity.platform, uuid, entity.channel or 0,
+                              list(entity.legacy_classifiers))
+            for key, entity in slim.entities.items()
+        }
+        assert slim_ids == full_ids, slim_name
+
+
+def test_slim_profiles_match_runtime_behaviour():
+    cases = (
+        ("mss110_v4.yaml", "mss110_v4s.yaml",
+         ["Appliance.Control.ToggleX"],
+         "Appliance.Control.ToggleX",
+         {"togglex": [{"channel": 0, "onoff": 1}]}, "switch", "onoff", 1),
+        ("mss305_v4.yaml", "mss305_v4s.yaml",
+         ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"],
+         "Appliance.Control.Electricity",
+         {"channel": 0, "electricity": {"power": 1234}}, "power",
+         "value", 1.234),
+        ("mts200_v4.yaml", "mts200_v4s.yaml",
+         ["Appliance.Control.Thermostat.Mode"],
+         "Appliance.Control.Thermostat.Mode",
+         {"mode": [{"channel": 0, "currentTemp": 210}]},
+         "climate", "current_temperature", 21.0),
+        ("mts300_v4.yaml", "mts300_v4s.yaml",
+         ["Appliance.Control.Thermostat.Mode"],
+         "Appliance.Control.Thermostat.Mode",
+         {"mode": [{"channel": 0, "currentTemp": 2100}]},
+         "climate", "current_temperature", 21.0),
+        ("garage_v4.yaml", "garage_v4s.yaml",
+         ["Appliance.GarageDoor.State"],
+         "Appliance.GarageDoor.State",
+         {"state": {"channel": 0, "open": 1}}, "door", "open", 1),
+        ("msh300_v4.yaml", "msh300_v4s.yaml",
+         ["Appliance.System.Online"], "Appliance.System.Online",
+         {"online": {"status": 1}}, "online", "value", 1),
+        ("mrs100_v4.yaml", "mrs100_v4s.yaml",
+         ["Appliance.RollerShutter.State",
+          "Appliance.RollerShutter.Position", "Appliance.Control.Light"],
+         "Appliance.RollerShutter.Position",
+         {"position": [{"channel": 0, "position": 50}]},
+         "cover", "position", 50),
+    )
+    for full_name, slim_name, abilities, namespace, frame, key, value_key, expected in cases:
+        results = []
+        for name in (full_name, slim_name):
+            compiled = _compile(name, abilities)
+            assert compiled.errors == [], name
+            runtime = DeviceRuntime("u1", compiled)
+            runtime.dispatch(namespace, "PUSH", frame)
+            results.append(runtime.entities[key].values[value_key])
+        assert results == [expected, expected], slim_name
