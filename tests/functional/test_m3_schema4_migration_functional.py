@@ -171,3 +171,19 @@ async def test_override_profile_wins_over_bundled_v4(hass):
             "meross.msl610")
     finally:
         await adapter.async_stop()
+
+
+async def test_msl610_slim_schema4_parity(hass):
+    await _assert_migration(
+        hass, MSL610Simulator(), "msl610.yaml", "msl610_v4s.yaml",
+        "meross.msl610.v4s",
+        ["Appliance.Control.Light", "Appliance.Control.ToggleX"])
+
+
+async def test_mrs100_slim_schema4_parity(hass):
+    await _assert_migration(
+        hass, MRS100Simulator(), "mrs100.yaml", "mrs100_v4s.yaml",
+        "meross.mrs100.v4s",
+        ["Appliance.RollerShutter.State", "Appliance.RollerShutter.Position",
+         "Appliance.RollerShutter.Config", "Appliance.RollerShutter.Adjust",
+         "Appliance.Control.Light"])

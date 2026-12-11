@@ -50,7 +50,7 @@ HP110.
 | MSG100 (garage doors)    | Yes             | Reported working            |
 | Other catalog families   | Yes             | Not validated               |
 
-26 shipped profiles across the catalog.
+28 shipped profiles across the catalog.
 
 <!-- END SUPPORT SUMMARY -->
 

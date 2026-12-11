@@ -36,6 +36,7 @@ def _candidate_capability(
         options: Mapping[str, Any],
         abilities: frozenset[str],
         capabilities: CapabilityRegistry,
+        unknown_abilities: bool = False,
 ) -> Optional[CapabilityDefinition]:
     if options.get("enabled") is False:
         return None
@@ -48,7 +49,9 @@ def _candidate_capability(
         capability = capabilities.find(candidate.name, candidate.range)
         if capability is None:
             continue
-        if not set(capability.requires_abilities).issubset(abilities):
+        if (not unknown_abilities
+                and not set(capability.requires_abilities).issubset(
+                    abilities)):
             continue
         return capability
     return None
@@ -107,6 +110,7 @@ def _module_capabilities(
         options: Mapping[str, Any],
         abilities: frozenset[str],
         capabilities: CapabilityRegistry,
+        unknown_abilities: bool = False,
 ) -> Dict[str, CapabilityDefinition]:
     selected: Dict[str, CapabilityDefinition] = {}
     for composition in module.composes:
@@ -114,14 +118,16 @@ def _module_capabilities(
             group_options = (options.get("capabilities") or {}).get(
                 composition.group) or {}
             capability = _candidate_capability(
-                composition, group_options, abilities, capabilities)
+                composition, group_options, abilities, capabilities,
+                unknown_abilities)
             if capability is not None:
                 selected[composition.group] = capability
         else:
             capability = capabilities.find(
                 composition.name, composition.range)
-            if (capability is not None
-                    and set(capability.requires_abilities).issubset(abilities)):
+            if capability is not None and (
+                    unknown_abilities
+                    or set(capability.requires_abilities).issubset(abilities)):
                 selected[composition.name] = capability
     return selected
 
@@ -365,20 +371,23 @@ def _select_capability(
         options: Mapping[str, Any],
         abilities: frozenset[str],
         capabilities: CapabilityRegistry,
+        unknown_abilities: bool = False,
 ) -> Optional[CapabilityDefinition]:
     for composition in module.composes:
         if isinstance(composition, CapabilityGroup):
             group_options = (options.get("capabilities") or {}).get(
                 composition.group) or {}
             capability = _candidate_capability(
-                composition, group_options, abilities, capabilities)
+                composition, group_options, abilities, capabilities,
+                unknown_abilities)
             if capability is not None:
                 return capability
         else:
             capability = capabilities.find(
                 composition.name, composition.range)
-            if (capability is not None
-                    and set(capability.requires_abilities).issubset(abilities)):
+            if capability is not None and (
+                    unknown_abilities
+                    or set(capability.requires_abilities).issubset(abilities)):
                 return capability
     return None
 
@@ -391,6 +400,7 @@ def compile_profile_v4(
 ) -> CompiledProfile:
     from .builtin import DEFAULT_CAPABILITIES, DEFAULT_ENTITY_MODULES
 
+    abilities_unknown = abilities is None
     ability_set = frozenset(abilities or ())
     data = profile.data if isinstance(profile.data, dict) else {}
     compiled = CompiledProfile(
@@ -421,7 +431,8 @@ def compile_profile_v4(
         if any(template.state or template.movement or template.commands
                for template in module.entities):
             selected_caps = _module_capabilities(
-                module, options, ability_set, cap_registry)
+                module, options, ability_set, cap_registry,
+                abilities_unknown)
             _add_capability_payloads(
                 profile, selected_caps.values(), compiled, ability_set)
             for template in module.entities:
@@ -467,7 +478,8 @@ def compile_profile_v4(
                 continue
             if selected is None:
                 selected = _select_capability(
-                    module, options, ability_set, cap_registry)
+                    module, options, ability_set, cap_registry,
+                    abilities_unknown)
             if selected is None:
                 compiled.errors.append(
                     f"{module.name}: no capability selected for {key!r}")

@@ -72,3 +72,18 @@ def test_contract_hash_changes_with_contract():
     )
 
     assert changed.contract_hash != TOGGLEX_ONOFF.contract_hash
+
+
+def test_capability_payloads_enter_contract_without_empty_hash_change():
+    from custom_components.meross_local_cloud.profiles.capabilities import (
+        CapabilityDefinition,
+    )
+
+    base = CapabilityDefinition(name="test.cap", version="1.0.0")
+    with_payload = CapabilityDefinition(
+        name="test.cap", version="1.0.0",
+        payloads={"Appliance.Test": {"methods": ["GETACK"]}})
+    assert "payloads" not in base.contract()
+    assert with_payload.contract()["payloads"]["Appliance.Test"][
+        "methods"] == ["GETACK"]
+    assert base.contract_hash != with_payload.contract_hash
