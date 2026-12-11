@@ -100,7 +100,7 @@ class ThermostatRuntime:
             for index, entry in enumerate(entries):
                 try:
                     duration = int(entry[0])
-                    temperature = float(entry[1]) / 10
+                    temperature = float(entry[1]) * self.scale
                 except (IndexError, TypeError, ValueError):
                     continue
                 if duration <= 0:

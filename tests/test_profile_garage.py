@@ -51,3 +51,20 @@ def test_garage_configuration_commands_use_the_config_namespace():
 
 def test_default_registry_exposes_the_garage_module():
     assert DEFAULT_REGISTRY.get("meross.garage", "1") is not None
+
+
+def test_garage_config_v2_uses_meross_lan_multiple_config_shape():
+    from custom_components.meross_local_cloud.profiles import (
+        DEFAULT_CAPABILITIES,
+    )
+
+    capability = DEFAULT_CAPABILITIES.find(
+        "meross.cap.garage.config", "^2")
+    assert capability is not None
+    payload = capability.payloads["Appliance.GarageDoor.MultipleConfig"]
+    fields = payload["fields"]["config"]["items"]["fields"]
+    assert {"doorEnable", "signalOpen", "signalClose",
+            "buzzerEnable"} <= set(fields)
+    assert capability.state["select_path"] == "config"
+    assert capability.commands["set_buzzer"]["payload"] == {
+        "config": [{"channel": "$channel", "buzzerEnable": "$value"}]}

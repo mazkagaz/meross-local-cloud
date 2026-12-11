@@ -167,3 +167,22 @@ def test_hub_v3_runtime_discovers_declared_subdevices():
                  {"id": "unknown", "notATemplate": {}}]})
     assert "sub1" in runtime.subdevices
     assert "unknown" not in runtime.subdevices
+
+
+def test_mts300_v3_schedule_uses_the_family_scale():
+    from datetime import datetime, timezone
+
+    compiled = _compile_v3(
+        "mts300_v4", {"meross.thermostat": "3"},
+        ["Appliance.Control.Thermostat.Mode"])
+    assert compiled.errors == []
+    runtime = DeviceRuntime("u1", compiled)
+    assert runtime.dispatch(
+        "Appliance.Control.Thermostat.ScheduleB", "PUSH", {
+            "mon": [[60, 2100]]}) > 0
+    thermostat = next(
+        item for item in runtime.module_runtimes
+        if hasattr(item, "calendar_events"))
+    start = datetime(2026, 1, 5, tzinfo=timezone.utc)
+    events = thermostat.calendar_events(start, start.replace(hour=23))
+    assert events[0].summary == "21 °C"

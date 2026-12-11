@@ -171,20 +171,57 @@ _ELECTRICITYX_PAYLOAD = {
         },
     },
 }
-def _consumption_payload(key):
-    return {
-        "methods": ["GET", "GETACK", "PUSH"],
-        "content": "sensor_fast",
-        "fields": {key: {"type": "array", "items": {
-            "type": "object",
-            "fields": {"channel": {"type": "integer"},
-                       "value": {"type": "integer", "unit": "kWh"}},
-        }}},
-    }
+def _parse_consumptionx(payload, options=None, channel=None):
+    values = payload.get("consumptionx")
+    if not isinstance(values, list):
+        return {}
+    for item in reversed(values):
+        if isinstance(item, dict) and "value" in item:
+            return {"consumption": item["value"]}
+    return {}
 
-ELECTRICITY_V2 = _replace(
-    ELECTRICITY, version="2.0.0",
-    payloads={"Appliance.Control.Electricity": _ELECTRICITY_PAYLOAD})
+
+def _parse_consumptionh(payload, options=None, channel=None):
+    value = payload.get("total")
+    return {"consumption": value} if value is not None else {}
+
+
+_CONSUMPTIONX_PAYLOAD = {
+    "methods": ["GET", "GETACK", "PUSH"],
+    "content": "sensor_fast",
+    "fields": {
+        "consumptionx": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "fields": {
+                    "date": {"type": "string"},
+                    "time": {"type": "integer"},
+                    "value": {"type": "integer", "unit": "Wh"},
+                },
+            },
+        },
+    },
+}
+_CONSUMPTIONH_PAYLOAD = {
+    "methods": ["GET", "GETACK", "PUSH"],
+    "content": "sensor_fast",
+    "fields": {
+        "channel": {"type": "integer"},
+        "total": {"type": "integer", "unit": "Wh"},
+        "data": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "fields": {
+                    "timestamp": {"type": "integer"},
+                    "value": {"type": "integer", "unit": "Wh"},
+                },
+            },
+        },
+    },
+}
+
 def _parse_electricityx(payload, options=None, channel=None):
     values = payload.get("electricityx")
     if isinstance(values, dict):
@@ -204,6 +241,9 @@ def _parse_electricityx(payload, options=None, channel=None):
     return {}
 
 
+ELECTRICITY_V2 = _replace(
+    ELECTRICITY, version="2.0.0",
+    payloads={"Appliance.Control.Electricity": _ELECTRICITY_PAYLOAD})
 ELECTRICITYX_V2 = _replace(
     ELECTRICITYX, version="2.0.0",
     state={
@@ -220,12 +260,22 @@ ELECTRICITYX_V2 = _replace(
     parse_fn=_parse_electricityx)
 CONSUMPTIONX_V2 = _replace(
     CONSUMPTIONX, version="2.0.0",
-    payloads={"Appliance.Control.ConsumptionX": _consumption_payload(
-        "consumptionX")})
+    fields={"consumption": {"type": "number", "unit": "Wh"}},
+    state={
+        "namespace": "Appliance.Control.ConsumptionX",
+        "fields": {"consumption": "consumptionx[0].value"},
+    },
+    payloads={"Appliance.Control.ConsumptionX": _CONSUMPTIONX_PAYLOAD},
+    parse_fn=_parse_consumptionx)
 CONSUMPTIONH_V2 = _replace(
     CONSUMPTIONH, version="2.0.0",
-    payloads={"Appliance.Control.ConsumptionH": _consumption_payload(
-        "consumptionH")})
+    fields={"consumption": {"type": "number", "unit": "Wh"}},
+    state={
+        "namespace": "Appliance.Control.ConsumptionH",
+        "fields": {"consumption": "total"},
+    },
+    payloads={"Appliance.Control.ConsumptionH": _CONSUMPTIONH_PAYLOAD},
+    parse_fn=_parse_consumptionh)
 
 ENERGY_CAPABILITIES = (
     ELECTRICITY, ELECTRICITYX, CONSUMPTIONX, CONSUMPTIONH,
