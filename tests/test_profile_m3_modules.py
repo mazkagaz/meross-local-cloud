@@ -89,3 +89,9 @@ def test_hub_runtime_discovers_declared_subdevice_only():
                  {"id": "unknown", "notATemplate": {}}]})
     assert "sub1" in runtime.subdevices
     assert "unknown" not in runtime.subdevices
+
+
+def test_family_builder_compiles_without_abilities():
+    compiled = _compile("mrs100_v4.yaml", [])
+    assert compiled.errors == []
+    assert "cover" in compiled.entities

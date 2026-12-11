@@ -332,3 +332,20 @@ def test_exact_type_still_wins_over_explicit_priority():
 
     assert result.profile.id == "mss310"
     assert result.score[0] == 3
+
+
+def test_override_source_wins_over_bundled_priority():
+    bundled = ProfileMeta(
+        id="bundled-v4", version="1", source="bundled", digest=None,
+        requires_engine=None,
+        data={"match": {"type": ["mss310"], "priority": 100}},
+    )
+    override = ProfileMeta(
+        id="override-v3", version="1", source="override", digest=None,
+        requires_engine=None,
+        data={"match": {"type": ["mss310"]}},
+    )
+
+    result = match_candidates([bundled, override], context(type="mss310"))
+
+    assert result.profile.id == "override-v3"

@@ -2,6 +2,14 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.2.1 — M3.1 preparation fixes
+
+- allow schema 4 family builders to compile without an ability set, so tuning
+  and diagnostics see the declared entities;
+- make local profile overrides win over bundled profiles at the same match
+  tier;
+- no production profile is activated in this patch.
+
 ## 5.2.0 — schema 4 family pilot: light, cover and dormant modules
 
 - profile engine **3.2.0** extends schema 4 with multi-source state, movement, dependent commands, runtime modules and subdevices;
