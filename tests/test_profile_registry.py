@@ -408,7 +408,7 @@ def test_upgrade_downgrade_selects_slim_full_then_schema3(monkeypatch):
     from pathlib import Path
     from custom_components.meross_local_cloud.common import calculate_id
     from custom_components.meross_local_cloud.profiles import (
-        MatchContext, compile_profile, match_profile,
+        MatchContext, ProfileMeta, compile_profile, match_profile,
     )
     from custom_components.meross_local_cloud.profiles import registry as mod
 
@@ -460,3 +460,59 @@ def test_upgrade_downgrade_selects_slim_full_then_schema3(monkeypatch):
         }
 
     assert ids(slim) == ids(full) == ids(schema)
+
+
+def test_mrs100_engine_3_2_selects_the_full_v4_profile(monkeypatch):
+    import yaml
+    from pathlib import Path
+    from custom_components.meross_local_cloud.common import calculate_id
+    from custom_components.meross_local_cloud.profiles import (
+        MatchContext, ProfileMeta, compile_profile, match_profile,
+    )
+    from custom_components.meross_local_cloud.profiles import registry as mod
+
+    fixtures = Path(__file__).parent / "fixtures" / "profiles"
+
+    def profile_entry(name):
+        data = yaml.safe_load((fixtures / f"{name}.yaml").read_text())
+        return {
+            "id": data["profile"]["id"],
+            "version": data["profile"].get("version"),
+            "requires_engine": data["profile"].get("requires_engine"),
+            "source": "bundled", "hash": "h", "profile": data,
+        }
+
+    entries = [
+        profile_entry("mrs100"),
+        profile_entry("mrs100_v4"),
+        profile_entry("mrs100_v4s"),
+    ]
+    monkeypatch.setattr(mod, "ENGINE_VERSION", "3.2.0")
+    registry = ProfileRegistry.from_catalog(catalog(*entries))
+    result = match_profile(
+        registry,
+        MatchContext(
+            type="mrs100",
+            abilities=frozenset({"Appliance.RollerShutter.State"}),
+        ),
+    )
+    assert result.profile is not None
+    assert result.profile.id == "meross.mrs100.v4"
+
+    abilities = [
+        "Appliance.RollerShutter.State",
+        "Appliance.RollerShutter.Position",
+        "Appliance.RollerShutter.Config",
+        "Appliance.RollerShutter.Adjust",
+        "Appliance.Control.Light",
+    ]
+    full = compile_profile(result.profile, abilities)
+    slim = compile_profile(ProfileMeta.from_entry(entries[2]), abilities)
+    def ids(compiled):
+        return {
+            key: calculate_id(entity.platform, "u1",
+                              entity.channel or 0,
+                              list(entity.legacy_classifiers) or None)
+            for key, entity in compiled.entities.items()
+        }
+    assert ids(full) == ids(slim)
