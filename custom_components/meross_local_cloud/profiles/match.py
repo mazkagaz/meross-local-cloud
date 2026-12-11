@@ -170,6 +170,8 @@ def match_candidates(profiles: Iterable[ProfileMeta],
     for profile in profiles:
         score = _score(profile, context)
         if score is not None:
+            source_rank = 1 if profile.source == "override" else 0
+            score = score[:2] + (source_rank,) + score[2:]
             scored.append((score, profile))
     if not scored:
         return MatchResult(None)

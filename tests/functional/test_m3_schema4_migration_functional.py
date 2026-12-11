@@ -21,13 +21,14 @@ FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "profiles"
 UUID = "00000000-0000-0000-0000-000000000001"
 
 
-def _entry(name, requires=None):
+def _entry(name, requires=None, source=None):
     data = yaml.safe_load((FIXTURES / name).read_text(encoding="utf-8"))
     return {
         "id": data["profile"]["id"],
         "version": data["profile"]["version"],
         "requires_engine": requires,
         "hash": "functional",
+        **({"source": source} if source else {}),
         "profile": data,
     }
 
@@ -147,5 +148,26 @@ async def test_mrs100_v4_position_is_applied(hass):
             {"position": {"channel": 0, "position": 65}})
         assert simulator.position == 65
         assert cover.values["position"] == 65
+    finally:
+        await adapter.async_stop()
+
+
+async def test_override_profile_wins_over_bundled_v4(hass):
+    simulator = MSL610Simulator()
+    bus = InMemoryMqttBus()
+    bus.add(simulator)
+    catalog = {
+        "schema_version": 1, "revision": "rev1",
+        "engine": {"version": ENGINE_VERSION, "modules": []},
+        "profiles": [
+            _entry("msl610_v4.yaml", requires=">=3.2"),
+            _entry("msl610.yaml", source="override"),
+        ],
+    }
+    adapter = await start_adapter_with_bus(
+        hass, bus, [], [simulator.uuid], catalog)
+    try:
+        assert adapter.runtimes[simulator.uuid].profile.profile_id == (
+            "meross.msl610")
     finally:
         await adapter.async_stop()

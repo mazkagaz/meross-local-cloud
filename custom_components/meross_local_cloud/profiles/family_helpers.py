@@ -76,9 +76,4 @@ def raw_commands(capability: CapabilityDefinition) -> Dict[str, Any]:
 
 def find_capability(context: EntityModuleBuildContext, name: str,
                     range_spec: str = "^1") -> Optional[CapabilityDefinition]:
-    capability = context.capabilities.find(name, range_spec)
-    if capability is None:
-        return None
-    if not set(capability.requires_abilities).issubset(context.abilities):
-        return None
-    return capability
+    return context.capabilities.find(name, range_spec)
