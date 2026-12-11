@@ -1,6 +1,8 @@
 """Energy measurement capabilities for schema 4 MSS profiles."""
 from __future__ import annotations
 
+from dataclasses import replace as _replace
+
 from typing import Any, Mapping, Optional
 
 from .capabilities import CapabilityDefinition
@@ -133,4 +135,74 @@ __all__ = [
     "ELECTRICITY",
     "ELECTRICITYX",
     "ENERGY_CAPABILITIES",
+]
+
+
+
+_ELECTRICITY_PAYLOAD = {
+    "methods": ["GETACK", "PUSH"],
+    "content": "sensor_fast",
+    "fields": {
+        "channel": {"type": "integer"},
+        "electricity": {
+            "type": "object",
+            "fields": {
+                "current": {"type": "number", "unit": "A", "scale": 0.001},
+                "voltage": {"type": "number", "unit": "V", "scale": 0.1},
+                "power": {"type": "number", "unit": "W", "scale": 0.001},
+            },
+        },
+    },
+}
+_ELECTRICITYX_PAYLOAD = {
+    "methods": ["GET", "GETACK", "PUSH"],
+    "content": "sensor_fast",
+    "fields": {
+        "electricityx": {
+            "type": "array",
+            "items": {"type": "object", "fields": {
+                "channel": {"type": "integer"},
+                "power": {"type": "integer", "unit": "W"},
+                "current": {"type": "integer", "unit": "A"},
+                "voltage": {"type": "integer", "unit": "V"},
+                "mConsume": {"type": "integer", "unit": "kWh"},
+                "factor": {"type": "number"},
+            }},
+        },
+    },
+}
+def _consumption_payload(key):
+    return {
+        "methods": ["GET", "GETACK", "PUSH"],
+        "content": "sensor_fast",
+        "fields": {key: {"type": "array", "items": {
+            "type": "object",
+            "fields": {"channel": {"type": "integer"},
+                       "value": {"type": "integer", "unit": "kWh"}},
+        }}},
+    }
+
+ELECTRICITY_V2 = _replace(
+    ELECTRICITY, version="2.0.0",
+    payloads={"Appliance.Control.Electricity": _ELECTRICITY_PAYLOAD})
+ELECTRICITYX_V2 = _replace(
+    ELECTRICITYX, version="2.0.0",
+    payloads={"Appliance.Control.ElectricityX": _ELECTRICITYX_PAYLOAD})
+CONSUMPTIONX_V2 = _replace(
+    CONSUMPTIONX, version="2.0.0",
+    payloads={"Appliance.Control.ConsumptionX": _consumption_payload(
+        "consumptionX")})
+CONSUMPTIONH_V2 = _replace(
+    CONSUMPTIONH, version="2.0.0",
+    payloads={"Appliance.Control.ConsumptionH": _consumption_payload(
+        "consumptionH")})
+
+ENERGY_CAPABILITIES = (
+    ELECTRICITY, ELECTRICITYX, CONSUMPTIONX, CONSUMPTIONH,
+    ELECTRICITY_V2, ELECTRICITYX_V2, CONSUMPTIONX_V2, CONSUMPTIONH_V2,
+)
+
+__all__ += [
+    "ELECTRICITY_V2", "ELECTRICITYX_V2", "CONSUMPTIONX_V2",
+    "CONSUMPTIONH_V2",
 ]

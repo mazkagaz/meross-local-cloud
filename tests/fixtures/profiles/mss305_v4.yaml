@@ -36,6 +36,7 @@ payloads:
                 0: false
                 1: true
   Appliance.Control.Electricity:
+    x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
       - GETACK
       - PUSH

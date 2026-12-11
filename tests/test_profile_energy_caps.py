@@ -40,3 +40,18 @@ def test_consumption_capabilities_parse_list_and_object():
     assert CONSUMPTIONH.parse(
         {"consumptionH": {"channel": 0, "value": 2}}, channel=0) == {
             "consumption": 2}
+
+
+def test_energy_v2_capabilities_own_payload_namespaces():
+    from custom_components.meross_local_cloud.profiles import (
+        DEFAULT_CAPABILITIES,
+    )
+
+    for name, namespace in (
+            ("meross.cap.energy.electricity", "Appliance.Control.Electricity"),
+            ("meross.cap.energy.electricityx", "Appliance.Control.ElectricityX"),
+            ("meross.cap.energy.consumptionx", "Appliance.Control.ConsumptionX"),
+            ("meross.cap.energy.consumptionh", "Appliance.Control.ConsumptionH")):
+        capability = DEFAULT_CAPABILITIES.find(name, "^2")
+        assert capability is not None
+        assert namespace in capability.payloads

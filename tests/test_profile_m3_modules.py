@@ -95,3 +95,18 @@ def test_family_builder_compiles_without_abilities():
     compiled = _compile("mrs100_v4.yaml", [])
     assert compiled.errors == []
     assert "cover" in compiled.entities
+
+
+def test_m3_2_v2_capabilities_are_registered():
+    for name, namespace in (
+            ("meross.cap.thermostat.mode",
+             "Appliance.Control.Thermostat.Mode"),
+            ("meross.cap.thermostat.schedule",
+             "Appliance.Control.Thermostat.Schedule"),
+            ("meross.cap.garage.door", "Appliance.GarageDoor.State"),
+            ("meross.cap.garage.config",
+             "Appliance.GarageDoor.MultipleConfig"),
+            ("meross.cap.hub.online", "Appliance.System.Online")):
+        capability = DEFAULT_CAPABILITIES.find(name, "^2")
+        assert capability is not None
+        assert namespace in capability.payloads
