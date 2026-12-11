@@ -1,6 +1,8 @@
 """Schema 4 roller-shutter capabilities."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from .capabilities import CapabilityDefinition
 
 
@@ -110,11 +112,109 @@ COVER_BACKLIGHT = CapabilityDefinition(
     contract_semantics="roller shutter backlight",
 )
 
-COVER_CAPABILITIES = (COVER_ROLLERSHUTTER, COVER_CONFIG, COVER_BACKLIGHT)
+_STATE_PAYLOAD = {
+    "methods": ["GETACK", "PUSH"],
+    "content": "state",
+    "fields": {
+        "channel": {"type": "integer"},
+        "state": {"type": "integer"},
+        "timestamp": {"type": "integer"},
+        "stoppedBy": {"type": "integer"},
+    },
+}
+_POSITION_PAYLOAD = {
+    "methods": ["GETACK", "SETACK", "PUSH"],
+    "content": "control",
+    "fields": {
+        "channel": {"type": "integer"},
+        "position": {"type": "integer", "unit": "%"},
+    },
+}
+_CONFIG_PAYLOAD = {
+    "methods": ["SET", "SETACK", "PUSH"],
+    "content": "config",
+    "fields": {
+        "channel": {"type": "integer"},
+        "signalOpen": {"type": "integer", "unit": "ms"},
+        "signalClose": {"type": "integer", "unit": "ms"},
+        "autoAdjust": {"type": "integer"},
+    },
+}
+_ADJUST_PAYLOAD = {
+    "methods": ["SET", "SETACK", "PUSH"],
+    "content": "control",
+    "fields": {
+        "channel": {"type": "integer"},
+        "value": {"type": "integer"},
+        "status": {"type": "integer"},
+    },
+}
+_LIGHT_PAYLOAD = {
+    "methods": ["SET", "SETACK", "PUSH"],
+    "content": "control",
+    "fields": {
+        "channel": {"type": "integer"},
+        "light": {
+            "type": "object",
+            "fields": {
+                "channel": {"type": "integer"},
+                "onoff": {"type": "integer"},
+                "luminance": {"type": "integer", "unit": "%"},
+                "capacity": {"type": "integer"},
+            },
+        },
+    },
+}
+
+COVER_ROLLERSHUTTER_V2 = replace(
+    COVER_ROLLERSHUTTER,
+    version="2.0.0",
+    movement={
+        "namespace": "Appliance.RollerShutter.State",
+        "channel": "$channel",
+        "fields": {
+            "movement": "state[0].state",
+            "stopped_by": "state[0].stoppedBy",
+        },
+    },
+    payloads={
+        "Appliance.RollerShutter.State": _STATE_PAYLOAD,
+        "Appliance.RollerShutter.Position": _POSITION_PAYLOAD,
+    },
+)
+COVER_CONFIG_V2 = replace(
+    COVER_CONFIG,
+    version="2.0.0",
+    state={
+        "namespace": "Appliance.RollerShutter.Config",
+        "scale": 0.001,
+        "fields": {
+            "open_duration": "config[0].signalOpen",
+            "close_duration": "config[0].signalClose",
+        },
+    },
+    payloads={
+        "Appliance.RollerShutter.Config": _CONFIG_PAYLOAD,
+        "Appliance.RollerShutter.Adjust": _ADJUST_PAYLOAD,
+    },
+)
+COVER_BACKLIGHT_V2 = replace(
+    COVER_BACKLIGHT,
+    version="2.0.0",
+    payloads={"Appliance.Control.Light": _LIGHT_PAYLOAD},
+)
+
+COVER_CAPABILITIES = (
+    COVER_ROLLERSHUTTER, COVER_CONFIG, COVER_BACKLIGHT,
+    COVER_ROLLERSHUTTER_V2, COVER_CONFIG_V2, COVER_BACKLIGHT_V2,
+)
 
 __all__ = [
     "COVER_BACKLIGHT",
+    "COVER_BACKLIGHT_V2",
     "COVER_CAPABILITIES",
     "COVER_CONFIG",
+    "COVER_CONFIG_V2",
     "COVER_ROLLERSHUTTER",
+    "COVER_ROLLERSHUTTER_V2",
 ]

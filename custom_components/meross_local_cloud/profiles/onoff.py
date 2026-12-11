@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
+from dataclasses import replace
+
 from .capabilities import CapabilityDefinition
 
 
@@ -71,4 +73,34 @@ TOGGLEX_ONOFF = CapabilityDefinition(
     build_fn=_build,
 )
 
-__all__ = ["TOGGLEX_ONOFF"]
+TOGGLEX_ONOFF_V2 = replace(
+    TOGGLEX_ONOFF,
+    version="2.0.0",
+    state={
+        "namespace": "Appliance.Control.ToggleX",
+        "select_path": "togglex",
+        "select_key": "channel",
+        "fields": {"onoff": "onoff"},
+    },
+    payloads={
+        "Appliance.Control.ToggleX": {
+            "methods": ["SET", "SETACK", "PUSH"],
+            "content": "control",
+            "fields": {
+                "togglex": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "fields": {
+                            "channel": {"type": "integer"},
+                            "onoff": {"type": "integer"},
+                            "lmTime": {"type": "integer"},
+                        },
+                    },
+                },
+            },
+        },
+    },
+)
+
+__all__ = ["TOGGLEX_ONOFF", "TOGGLEX_ONOFF_V2"]

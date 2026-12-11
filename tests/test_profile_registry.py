@@ -74,11 +74,11 @@ def test_requires_engine_too_recent_is_skipped():
     assert "requires engine" in registry.skipped[0].reason
 
 
-def test_engine_3_2_0_is_required_for_the_current_engine():
+def test_engine_3_3_0_is_required_for_the_current_engine():
     accepted = ProfileRegistry.from_catalog(
-        catalog(entry("msl610", ">=3.2.0")))
+        catalog(entry("msl610", ">=3.3.0")))
     rejected = ProfileRegistry.from_catalog(
-        catalog(entry("msl610", ">=3.2.1")))
+        catalog(entry("msl610", ">=3.3.1")))
 
     assert list(accepted.profiles) == ["msl610"]
     assert rejected.profiles == {}
@@ -246,7 +246,7 @@ def test_engine_requirements():
 
 
 def test_release_engine_version_is_installed():
-    assert ENGINE_VERSION == "3.2.0"
+    assert ENGINE_VERSION == "3.3.0"
 
 
 def test_skipped_engine_profile_requests_integration_update():
@@ -291,9 +291,9 @@ def test_legacy_mss_optional_is_skipped_by_the_current_engine():
         ("<3.1", False),
         ("<=3.0", False),
         ("==3.0", False),
-        (">=3.3", True),
-        (">3.2", True),
-        ("==3.3", True),
+        (">=3.4", True),
+        (">3.3", True),
+        ("==3.4", True),
         ("nonsense", False),
         ("==2..8", False),
     ],
@@ -313,7 +313,7 @@ def test_skipped_engine_profile_update_flag_is_directional(
 
 @pytest.mark.parametrize(
     "requirement",
-    [">=3.2", ">3.1", "<=3.2", "<3.3", "==3.2"],
+    [">=3.3", ">3.2", "<=3.3", "<3.4", "==3.3"],
 )
 def test_satisfied_engine_profile_is_loaded_without_update(requirement):
     payload = catalog(entry("profile", requirement))
@@ -331,7 +331,8 @@ def test_satisfied_engine_profile_is_loaded_without_update(requirement):
         ("3.0.0", False),
         ("3.1.0", False),
         ("3.2.0", False),
-        ("3.3.0", True),
+        ("3.3.0", False),
+        ("3.4.0", True),
         ("nonsense", False),
     ],
 )
@@ -346,17 +347,17 @@ def test_engine_manifest_update_flag_is_directional(version, expected):
 
 
 def test_engine_requirement_helpers():
-    assert engine_requirement_needs_newer(">=3.3") is True
-    assert engine_requirement_needs_newer(">3.2") is True
-    assert engine_requirement_needs_newer("==3.3") is True
+    assert engine_requirement_needs_newer(">=3.4") is True
+    assert engine_requirement_needs_newer(">3.3") is True
+    assert engine_requirement_needs_newer("==3.4") is True
     assert engine_requirement_needs_newer("<3.1") is False
-    assert engine_requirement_needs_newer("<=3.1") is False
-    assert engine_requirement_needs_newer("==3.1") is False
+    assert engine_requirement_needs_newer("<=3.2") is False
+    assert engine_requirement_needs_newer("==3.2") is False
     assert engine_requirement_needs_newer("nonsense") is False
     assert engine_requirement_needs_newer("==2..8") is False
 
-    assert engine_manifest_is_newer("3.3.0") is True
-    assert engine_manifest_is_newer("3.2.0") is False
+    assert engine_manifest_is_newer("3.4.0") is True
+    assert engine_manifest_is_newer("3.3.0") is False
     assert engine_manifest_is_newer("3.0.0") is False
     assert engine_manifest_is_newer(None) is False
     assert engine_manifest_is_newer("nonsense") is False

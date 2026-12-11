@@ -33,6 +33,8 @@ class CapabilityDefinition:
     fields: Mapping[str, Any] = field(default_factory=dict)
     commands: Mapping[str, Any] = field(default_factory=dict)
     state: Mapping[str, Any] = field(default_factory=dict)
+    movement: Mapping[str, Any] = field(default_factory=dict)
+    payloads: Mapping[str, Any] = field(default_factory=dict)
     options_schema: Mapping[str, Any] = field(default_factory=dict)
     contract_semantics: str = ""
     parse_fn: Optional[ParseFn] = None
@@ -53,13 +55,18 @@ class CapabilityDefinition:
         return self.build_fn(command, options, channel)
 
     def contract(self) -> Dict[str, Any]:
-        return {
+        contract = {
             "fields": self.fields,
             "commands": self.commands,
             "state": self.state,
             "options": self.options_schema,
             "semantics": self.contract_semantics,
         }
+        if self.movement:
+            contract["movement"] = self.movement
+        if self.payloads:
+            contract["payloads"] = self.payloads
+        return contract
 
     @property
     def contract_hash(self) -> str:
@@ -80,6 +87,8 @@ class CapabilityDefinition:
                 "commands": dict(self.commands),
             },
             "state": dict(self.state),
+            **({"movement": dict(self.movement)} if self.movement else {}),
+            **({"payloads": dict(self.payloads)} if self.payloads else {}),
             "options_schema": dict(self.options_schema),
             "contract_hash": self.contract_hash,
         }

@@ -1,0 +1,48 @@
+schema_version: 4
+profile:
+  id: meross.mrs100.v4s
+  version: 2026.12.0
+  requires_engine: '>=3.3'
+match:
+  type:
+  - mrs100
+  sub_type:
+  - '*'
+  abilities:
+    all:
+    - Appliance.RollerShutter.State
+  priority: 200
+entities:
+- key: cover
+  platform: cover
+  channel: 0
+- key: position
+  platform: number
+  channel: 0
+  legacy_classifiers:
+  - position
+- key: open_duration
+  platform: number
+  channel: 0
+  legacy_classifiers:
+  - open_timer
+- key: close_duration
+  platform: number
+  channel: 0
+  legacy_classifiers:
+  - close_timer
+- key: start_calibration
+  platform: button
+  channel: 0
+  legacy_classifiers:
+  - calibrate
+- key: backlight
+  platform: switch
+  channel: 0
+- key: backlight_level
+  platform: number
+  channel: 0
+modules:
+- name: meross.cover
+  version: '3'
+  options: {}

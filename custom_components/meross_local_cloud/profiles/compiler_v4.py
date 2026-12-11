@@ -4,13 +4,19 @@ from __future__ import annotations
 from typing import Any, Dict, Iterable, Mapping, Optional
 
 from .capabilities import CapabilityDefinition, CapabilityRegistry
-from .compiler import _compile_entities, _compile_namespaces, _compile_subdevices
+from .compiler import (
+    _compile_entities, _compile_entity, _compile_namespaces,
+    _compile_subdevices,
+)
 from .entity_modules import (
     CapabilityCandidate,
     CapabilityGroup,
+    CommandBinding,
     EntityModuleBuildContext,
     EntityModuleDefinition,
     EntityModuleRegistry,
+    EntityTemplate,
+    FieldBinding,
     ModuleBuild,
 )
 from .models import (
@@ -94,6 +100,201 @@ class _RuntimeAdapter:
 
     def runtime(self, context, options):
         return self._factory(context, options)
+
+
+def _module_capabilities(
+        module: EntityModuleDefinition,
+        options: Mapping[str, Any],
+        abilities: frozenset[str],
+        capabilities: CapabilityRegistry,
+) -> Dict[str, CapabilityDefinition]:
+    selected: Dict[str, CapabilityDefinition] = {}
+    for composition in module.composes:
+        if isinstance(composition, CapabilityGroup):
+            group_options = (options.get("capabilities") or {}).get(
+                composition.group) or {}
+            capability = _candidate_capability(
+                composition, group_options, abilities, capabilities)
+            if capability is not None:
+                selected[composition.group] = capability
+        else:
+            capability = capabilities.find(
+                composition.name, composition.range)
+            if (capability is not None
+                    and set(capability.requires_abilities).issubset(abilities)):
+                selected[composition.name] = capability
+    return selected
+
+
+def _add_capability_payloads(
+        profile: ProfileMeta,
+        selected: Iterable[CapabilityDefinition],
+        compiled: CompiledProfile,
+        abilities: frozenset[str],
+) -> None:
+    profile_payloads = (profile.data or {}).get("payloads") or {}
+    for capability in selected:
+        if not capability.payloads:
+            continue
+        namespaces = _compile_namespaces(
+            f"{profile.id}:{capability.name}",
+            {"payloads": dict(capability.payloads)}, compiled, abilities)
+        for namespace, spec in namespaces.items():
+            if namespace in profile_payloads:
+                compiled.errors.append(
+                    f"{capability.name}: namespace {namespace} belongs to the "
+                    "capability and cannot be declared in profile payloads")
+                continue
+            if namespace in compiled.namespaces:
+                compiled.errors.append(
+                    f"{capability.name}: namespace {namespace} declared twice")
+                continue
+            compiled.namespaces[namespace] = spec
+
+
+def _binding_state(
+        template: EntityTemplate,
+        bindings: Iterable[FieldBinding],
+        selected: Mapping[str, CapabilityDefinition],
+        compiled: CompiledProfile,
+) -> Optional[Dict[str, Any]]:
+    namespace = None
+    fields: Dict[str, Any] = {}
+    select_path = select_key = None
+    state_scale = None
+    for binding in bindings:
+        capability = selected.get(binding.group)
+        if capability is None:
+            compiled.errors.append(
+                f"{template.key}: capability group {binding.group!r} is not selected")
+            return None
+        state = capability.movement if binding.movement else capability.state
+        if not state:
+            compiled.errors.append(
+                f"{template.key}: {capability.name} has no "
+                f"{'movement' if binding.movement else 'state'}")
+            return None
+        current = state.get("namespace", "")
+        if namespace is None:
+            namespace = current
+            select_path = state.get("select_path")
+            select_key = state.get("select_key")
+            state_scale = state.get("scale")
+        elif (namespace != current
+              or select_path != state.get("select_path")):
+            compiled.errors.append(
+                f"{template.key}: bindings span multiple state namespaces")
+            return None
+        raw_fields = state.get("fields") or {}
+        raw = raw_fields.get(binding.field)
+        if isinstance(raw, dict):
+            field = dict(raw)
+        elif isinstance(raw, str):
+            field = {"path": raw}
+        elif raw is None:
+            compiled.errors.append(
+                f"{template.key}: {capability.name} has no field "
+                f"{binding.field!r}")
+            return None
+        else:
+            field = {"path": str(raw)}
+        if binding.scale is not None:
+            field["scale"] = binding.scale
+        if binding.offset is not None:
+            field["offset"] = binding.offset
+        if binding.on_values is not None:
+            field["on_values"] = list(binding.on_values)
+        fields[binding.key] = field
+    raw: Dict[str, Any] = {
+        "namespace": namespace,
+        "channel": "$channel",
+        "fields": fields,
+    }
+    if select_path is not None:
+        raw["select"] = {"path": select_path, "key": select_key}
+    if state_scale is not None:
+        raw["scale"] = state_scale
+    return raw
+
+
+def _binding_commands(
+        template: EntityTemplate,
+        selected: Mapping[str, CapabilityDefinition],
+        compiled: CompiledProfile,
+) -> Dict[str, Any]:
+    commands = {}
+    for binding in template.commands:
+        capability = selected.get(binding.group)
+        if capability is None:
+            compiled.errors.append(
+                f"{template.key}: capability group {binding.group!r} is not selected")
+            continue
+        command = (capability.commands or {}).get(binding.command)
+        if not isinstance(command, dict):
+            compiled.errors.append(
+                f"{template.key}: {capability.name} has no command "
+                f"{binding.command!r}")
+            continue
+        alias = binding.alias or binding.command
+        commands[alias] = {
+            "namespace": command.get("namespace", ""),
+            "payload": dict(command.get("payload") or {}),
+            **({"value_scale": command["value_scale"]}
+               if command.get("value_scale") is not None else {}),
+        }
+    return commands
+
+
+def _compile_bound_entity(
+        profile: ProfileMeta,
+        template: EntityTemplate,
+        identity: Mapping[str, Any],
+        selected: Mapping[str, CapabilityDefinition],
+        compiled: CompiledProfile,
+        abilities: frozenset[str],
+) -> None:
+    key = identity.get("key") or template.key
+    platform = identity.get("platform", template.platform)
+    channel = identity.get("channel")
+    raw: Dict[str, Any] = dict(template.defaults)
+    raw.update({"key": key, "platform": platform,
+                "channel": channel})
+    for field in (
+            "name", "device_class", "entity_category", "unit", "min_value",
+            "max_value", "step", "device", "mode", "legacy_classifiers"):
+        value = identity.get(field)
+        if value is not None:
+            raw[field] = value
+    state = None
+    if template.state:
+        state = _binding_state(template, template.state, selected, compiled)
+        if state is None:
+            return
+        raw["state"] = state
+    if template.movement:
+        movement = _binding_state(
+            template, template.movement, selected, compiled)
+        if movement is None:
+            return
+        raw["movement"] = movement
+    commands = _binding_commands(template, selected, compiled)
+    if commands:
+        raw["commands"] = commands
+    if template.quirks:
+        raw["quirks"] = [dict(item) for item in template.quirks]
+    errors: list = []
+    entity = _compile_entity(
+        profile.id, raw, compiled.namespaces, errors,
+        uid_prefix=profile.id, default_device="hub",
+        allow_subdevice=False,
+        requires=tuple(sorted(set().union(*(
+            capability.requires_abilities for capability in selected.values()
+        )))),
+    )
+    if errors:
+        compiled.errors.extend(errors)
+        return
+    compiled.entities[entity.key] = entity
 
 
 def _build_module(
@@ -217,6 +418,28 @@ def compile_profile_v4(
             continue
         module_names.append(f"{name}@{version}")
         options = _module_options(module_entry)
+        if any(template.state or template.movement or template.commands
+               for template in module.entities):
+            selected_caps = _module_capabilities(
+                module, options, ability_set, cap_registry)
+            _add_capability_payloads(
+                profile, selected_caps.values(), compiled, ability_set)
+            for template in module.entities:
+                mapped = (options.get("entities") or {}).get(template.key)
+                key = mapped or template.key
+                identity = identities.get(key)
+                if identity is None:
+                    if template.optional:
+                        continue
+                    compiled.errors.append(
+                        f"{module.name}: missing entity identity {key!r}")
+                    continue
+                identity = dict(identity)
+                identity.setdefault("key", key)
+                _compile_bound_entity(
+                    profile, template, identity, selected_caps, compiled,
+                    ability_set)
+            continue
         if module.builder is not None:
             _build_module(
                 profile, module, data, identities, options, ability_set,
