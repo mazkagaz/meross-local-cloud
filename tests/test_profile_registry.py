@@ -401,3 +401,62 @@ def test_engine_3_2_skips_slim_and_loads_full_fallback(monkeypatch):
 
     assert sorted(registry.profiles) == ["full"]
     assert [item.id for item in registry.skipped] == ["slim"]
+
+
+def test_upgrade_downgrade_selects_slim_full_then_schema3(monkeypatch):
+    import yaml
+    from pathlib import Path
+    from custom_components.meross_local_cloud.common import calculate_id
+    from custom_components.meross_local_cloud.profiles import (
+        MatchContext, compile_profile, match_profile,
+    )
+    from custom_components.meross_local_cloud.profiles import registry as mod
+
+    fixtures = Path(__file__).parent / "fixtures" / "profiles"
+
+    def profile_entry(name):
+        data = yaml.safe_load((fixtures / f"{name}.yaml").read_text())
+        return {
+            "id": data["profile"]["id"],
+            "version": data["profile"].get("version"),
+            "requires_engine": data["profile"].get("requires_engine"),
+            "source": "bundled",
+            "hash": "h",
+            "profile": data,
+        }
+
+    entries = [
+        profile_entry("mss310"),
+        profile_entry("mss310_v4"),
+        profile_entry("mss310_v4s"),
+    ]
+    context = MatchContext(
+        type="mss310",
+        abilities=frozenset({"Appliance.Control.ToggleX"}))
+
+    def selected(version, selected_entries):
+        monkeypatch.setattr(mod, "ENGINE_VERSION", version)
+        registry = ProfileRegistry.from_catalog(catalog(*selected_entries))
+        result = match_profile(registry, context)
+        assert result.profile is not None
+        return result.profile
+
+    slim = selected("3.3.0", entries)
+    full = selected("3.2.0", entries)
+    schema = selected("3.2.0", [entries[0]])
+    assert slim.id == "meross.mss310.v4s"
+    assert full.id == "meross.mss310.v4"
+    assert schema.id == "meross.mss310"
+
+    def ids(meta):
+        compiled = compile_profile(
+            meta, ["Appliance.Control.ToggleX",
+                   "Appliance.Control.Electricity"])
+        return {
+            key: calculate_id(entity.platform, "u1",
+                              entity.channel or 0,
+                              list(entity.legacy_classifiers) or None)
+            for key, entity in compiled.entities.items()
+        }
+
+    assert ids(slim) == ids(full) == ids(schema)
