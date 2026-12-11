@@ -1262,3 +1262,57 @@ async def test_update_identity_migrates_subdevices_after_discovery(hass):
         f"{DOMAIN}:hub1:update:profile",
     ]
     assert len(component.entities) == 2
+
+
+def _runtime_v3(name, versions, abilities, uuid="u1"):
+    data = yaml.safe_load((FIXTURES / f"{name}.yaml").read_text())
+    data["modules"] = [
+        {**module, "version": versions.get(module["name"], module["version"])}
+        for module in data["modules"]
+    ]
+    compiled = compile_profile(ProfileMeta(
+        id=data["profile"]["id"], version=data["profile"]["version"],
+        source="test", digest=None, requires_engine=">=3.3", data=data),
+        abilities)
+    return DeviceRuntime(uuid, compiled)
+
+
+async def test_mss310_v3_switch_entity_sends_and_reads_togglex(hass):
+    device = _runtime_v3(
+        "mss310_v4", {"meross.toggle": "3", "meross.energy": "3"},
+        ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"])
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_SWITCH)
+    switch = next(iter(component.entities))
+
+    device.dispatch("Appliance.Control.ToggleX", "PUSH", {
+        "togglex": [{"channel": 0, "onoff": 1}]})
+    await hass.async_block_till_done()
+    assert switch.is_on is True
+
+    await switch.async_turn_off()
+    assert adapter.sent[-1] == (
+        "u1", "Appliance.Control.ToggleX", "SET",
+        {"togglex": {"channel": 0, "onoff": 0}})
+
+
+async def test_mss310_v3_energy_entities_follow_electricity_frames(hass):
+    device = _runtime_v3(
+        "mss310_v4", {"meross.toggle": "3", "meross.energy": "3"},
+        ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"])
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_SENSOR)
+    sensors = {item._spec.key: item for item in component.entities}
+
+    device.dispatch("Appliance.Control.Electricity", "PUSH", {
+        "channel": 0,
+        "electricity": {
+            "power": 1234, "voltage": 2301, "current": 536,
+            "consumption": 5000,
+        },
+    })
+    await hass.async_block_till_done()
+    assert sensors["power"].native_value == pytest.approx(1.234)
+    assert sensors["voltage"].native_value == pytest.approx(230.1)
+    assert sensors["current"].native_value == pytest.approx(0.536)
+    assert sensors["consumption"].native_value == pytest.approx(5.0)
