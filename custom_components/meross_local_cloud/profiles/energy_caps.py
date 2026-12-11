@@ -263,7 +263,10 @@ CONSUMPTIONX_V2 = _replace(
     fields={"consumption": {"type": "number", "unit": "Wh"}},
     state={
         "namespace": "Appliance.Control.ConsumptionX",
-        "fields": {"consumption": "consumptionx[0].value"},
+        "select_path": "consumptionx",
+        "select_key": "time",
+        "select_last": True,
+        "fields": {"consumption": "value"},
     },
     payloads={"Appliance.Control.ConsumptionX": _CONSUMPTIONX_PAYLOAD},
     parse_fn=_parse_consumptionx)

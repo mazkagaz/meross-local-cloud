@@ -99,6 +99,7 @@ def _state_spec(capability: CapabilityDefinition, channel: int,
         fields=fields,
         select_path=state.get("select_path"),
         select_key=state.get("select_key"),
+        select_last=bool(state.get("select_last")),
     )
 
 
@@ -222,6 +223,7 @@ def _binding_state(
     paths: Dict[str, Provenance] = {}
     select_path = select_key = None
     state_scale = None
+    state_last = False
     for binding in bindings:
         capability = selected.get(binding.group)
         if capability is None:
@@ -239,6 +241,7 @@ def _binding_state(
             namespace = current
             select_path = state.get("select_path")
             select_key = state.get("select_key")
+            state_last = bool(state.get("select_last"))
             state_scale = state.get("scale")
         elif (namespace != current
               or select_path != state.get("select_path")):
@@ -285,7 +288,10 @@ def _binding_state(
     if with_channel:
         raw["channel"] = "$channel"
     if select_path is not None:
-        raw["select"] = {"path": select_path, "key": select_key}
+        raw["select"] = {
+            "path": select_path, "key": select_key,
+            **({"last": True} if state_last else {}),
+        }
     if state_scale is not None:
         raw["scale"] = state_scale
     return raw, provenance
@@ -345,6 +351,7 @@ def _plan_state(raw: Mapping[str, Any],
         fields=fields,
         select_path=select.get("path"),
         select_key=select.get("key"),
+        select_last=bool(select.get("last")),
         scale=raw.get("scale"),
     )
 
@@ -363,7 +370,10 @@ def _plan_state_raw(state) -> Dict[str, Any]:
     raw = {"namespace": state.namespace, "channel": state.channel,
            "fields": fields}
     if state.select_path is not None:
-        raw["select"] = {"path": state.select_path, "key": state.select_key}
+        raw["select"] = {
+            "path": state.select_path, "key": state.select_key,
+            **({"last": True} if state.select_last else {}),
+        }
     if state.scale is not None:
         raw["scale"] = state.scale
     return raw

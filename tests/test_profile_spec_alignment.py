@@ -468,3 +468,46 @@ def test_f_family_modules_report_missing_capabilities():
         assert not any(
             item.requires and ability in item.requires
             for item in compiled.entities.values())
+
+
+def test_consumptionx_runtime_selects_the_latest_day():
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        compile_profile_v4,
+    )
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup, EntityModuleDefinition,
+        EntityModuleRegistry, EntityTemplate, FieldBinding,
+    )
+
+    module = EntityModuleDefinition(
+        name="test.consumption", version="1", min_engine=">=3.3",
+        entities=(EntityTemplate(
+            key="consumption", platform="sensor",
+            state=(FieldBinding("consumption", "consumption", "value"),)),),
+        composes=(CapabilityGroup("consumption", (CapabilityCandidate(
+            "meross.cap.energy.consumptionx", "^2", 10),)),),
+    )
+    data = {
+        "schema_version": 4,
+        "profile": {"id": "test.consumption", "version": "1",
+                    "requires_engine": ">=3.3"},
+        "match": {"type": ["test"]},
+        "entities": [{"key": "consumption", "platform": "sensor",
+                      "channel": 0}],
+        "modules": [{"name": "test.consumption", "version": "1",
+                     "options": {}}],
+    }
+    compiled = compile_profile_v4(
+        ProfileMeta(id="test.consumption", version="1", source="test",
+                    digest=None, requires_engine=">=3.3", data=data),
+        ["Appliance.Control.ConsumptionX"],
+        entity_modules=EntityModuleRegistry([module]))
+    assert compiled.errors == []
+    runtime = DeviceRuntime("u1", compiled)
+    assert runtime.dispatch("Appliance.Control.ConsumptionX", "PUSH", {
+        "consumptionx": [
+            {"date": "2023-02-10", "time": 20, "value": 20},
+            {"date": "2023-02-09", "time": 10, "value": 10},
+        ],
+    }) > 0
+    assert runtime.entities["consumption"].values["value"] == 20
