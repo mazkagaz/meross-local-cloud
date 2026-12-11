@@ -55,3 +55,20 @@ def test_energy_v2_capabilities_own_payload_namespaces():
         capability = DEFAULT_CAPABILITIES.find(name, "^2")
         assert capability is not None
         assert namespace in capability.payloads
+
+
+def test_electricityx_v2_selects_the_array_and_scales_fields():
+    from custom_components.meross_local_cloud.profiles import (
+        DEFAULT_CAPABILITIES,
+    )
+
+    capability = DEFAULT_CAPABILITIES.find(
+        "meross.cap.energy.electricityx", "^2")
+    assert capability is not None
+    assert capability.state["select_path"] == "electricityx"
+    assert capability.state["select_key"] == "channel"
+    assert capability.state["fields"]["power"]["scale"] == 0.001
+    assert capability.parse({
+        "electricityx": [{"channel": 0, "power": 2000,
+                          "voltage": 230, "current": 8}]},
+        channel=0) == {"power": 2000, "voltage": 230, "current": 8}
