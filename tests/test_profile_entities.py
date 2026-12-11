@@ -1515,3 +1515,103 @@ async def test_ha_engine_upgrade_downgrade_reuses_the_same_entity(
         if item.domain == "switch" and item.unique_id == original_unique
     ]
     assert len(matching) == 1
+
+
+async def test_ha_engine_upgrade_downgrade_covers_all_slim_families(
+        hass, monkeypatch):
+    from homeassistant.helpers import entity_registry as er
+    from custom_components.meross_local_cloud.profiles import (
+        MatchContext, ProfileRegistry, match_profile,
+    )
+    from custom_components.meross_local_cloud.profiles import registry as mod
+
+    def profile_entry(name):
+        data = yaml.safe_load((FIXTURES / f"{name}.yaml").read_text())
+        return {
+            "id": data["profile"]["id"],
+            "version": data["profile"].get("version"),
+            "requires_engine": data["profile"].get("requires_engine"),
+            "source": "bundled", "hash": "h", "profile": data,
+        }
+
+    cases = (
+        ("mss", "mss110_v4", "mss110_v4s", "mss110",
+         ["Appliance.Control.ToggleX"], HA_SWITCH, "switch"),
+        ("mss305", "mss305_v4", "mss305_v4s", "mss305",
+         ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"],
+         HA_SENSOR, "power"),
+        ("mss310", "mss310_v4", "mss310_v4s", "mss310",
+         ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"],
+         HA_SENSOR, "power"),
+        ("mts200", "mts200_v4", "mts200_v4s", "mts2",
+         ["Appliance.Control.Thermostat.Mode"], HA_CLIMATE, "climate"),
+        ("mts300", "mts300_v4", "mts300_v4s", "mts3",
+         ["Appliance.Control.Thermostat.Mode"], HA_CLIMATE, "climate"),
+        ("garage", "garage_v4", "garage_v4s", "msg",
+         ["Appliance.GarageDoor.State"], HA_COVER, "door"),
+        ("msh300", "msh300_v4", "msh300_v4s", "msh",
+         ["Appliance.System.Online"], HA_BINARY_SENSOR, "online"),
+        ("mrs100", "mrs100_v4", "mrs100_v4s", "mrs100",
+         ["Appliance.RollerShutter.State",
+          "Appliance.RollerShutter.Position", "Appliance.Control.Light"],
+         HA_COVER, "cover"),
+        ("msl610", "msl610_v4", "msl610_v4s", "msl610",
+         ["Appliance.Control.Light", "Appliance.Control.ToggleX"],
+         HA_LIGHT, "light"),
+    )
+    registry = er.async_get(hass)
+
+    for schema_name, full_name, slim_name, device_type, abilities, platform, key in cases:
+        entries = [
+            profile_entry(schema_name),
+            profile_entry(full_name),
+            profile_entry(slim_name),
+        ]
+
+        def selected(version, catalog_entries):
+            monkeypatch.setattr(mod, "ENGINE_VERSION", version)
+            profile_registry = ProfileRegistry.from_catalog({
+                "schema_version": 2,
+                "revision": "rev1",
+                "profiles": catalog_entries,
+            })
+            result = match_profile(
+                profile_registry,
+                MatchContext(
+                    type=device_type, abilities=frozenset(abilities),
+                    is_hub=device_type == "msh"))
+            assert result.profile is not None, slim_name
+            return result.profile
+
+        async def add(meta):
+            compiled = compile_profile(meta, abilities)
+            assert compiled.errors == [], slim_name
+            device = DeviceRuntime(slim_name, compiled)
+            adapter = FakeAdapter(device)
+            adapter._entry_id = slim_name
+            component = await setup_entities(hass, adapter, platform)
+            entity = next(
+                item for item in component.entities
+                if item._spec.key == key)
+            return component, entity
+
+        component, slim = await add(selected("3.3.0", entries))
+        original_entity_id = slim.entity_id
+        original_unique = slim.unique_id
+        await component.async_remove_entity(slim.entity_id)
+        await hass.async_block_till_done()
+
+        component, full = await add(selected("3.2.0", entries))
+        assert full.entity_id == original_entity_id, slim_name
+        assert full.unique_id == original_unique, slim_name
+        await component.async_remove_entity(full.entity_id)
+        await hass.async_block_till_done()
+
+        component, schema = await add(selected("3.2.0", entries[:1]))
+        assert schema.entity_id == original_entity_id, slim_name
+        assert schema.unique_id == original_unique, slim_name
+        matching = [
+            item for item in registry.entities.values()
+            if item.unique_id == original_unique
+        ]
+        assert len(matching) == 1, slim_name
