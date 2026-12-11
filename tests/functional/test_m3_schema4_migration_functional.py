@@ -187,3 +187,28 @@ async def test_mrs100_slim_schema4_parity(hass):
         ["Appliance.RollerShutter.State", "Appliance.RollerShutter.Position",
          "Appliance.RollerShutter.Config", "Appliance.RollerShutter.Adjust",
          "Appliance.Control.Light"])
+
+
+async def test_documented_overlap_compiles_in_ha_context(hass):
+    data = yaml.safe_load(
+        (FIXTURES / "mrs100_v4s.yaml").read_text(encoding="utf-8"))
+    data["payloads"] = {
+        "Appliance.RollerShutter.Position": {
+            "x-allow-overlap": "MRS100 firmware reports a signed position",
+            "methods": ["GETACK", "PUSH"],
+            "content": "control",
+            "fields": {"position": {"type": "integer"}},
+        },
+    }
+    compiled = compile_profile(ProfileMeta(
+        id="test.overlap-functional", version="1", source="test",
+        digest=None, requires_engine=">=3.3", data=data), [
+            "Appliance.RollerShutter.State",
+            "Appliance.RollerShutter.Position",
+            "Appliance.RollerShutter.Config",
+            "Appliance.RollerShutter.Adjust", "Appliance.Control.Light",
+        ])
+    assert compiled.errors == []
+    assert compiled.namespaces[
+        "Appliance.RollerShutter.Position"].fields["position"] == {
+            "type": "integer"}

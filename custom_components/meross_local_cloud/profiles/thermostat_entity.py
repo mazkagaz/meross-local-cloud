@@ -62,7 +62,15 @@ THERMOSTAT_ENTITY_MODULE = EntityModuleDefinition(
     name="meross.thermostat",
     version="2",
     min_engine=">=3.2",
-    entities=(EntityTemplate(key="climate", platform="climate"),),
+    entities=(EntityTemplate(
+        key="climate", platform="climate",
+        defaults={
+            "name": "Thermostat",
+            "capabilities": {
+                "hvac_modes": ["off", "heat", "cool", "auto"],
+                "min_temp": 5, "max_temp": 35, "temp_step": 0.5,
+            },
+        }),),
     composes=(
         CapabilityGroup("mode", (CapabilityCandidate(
             name=THERMOSTAT_MODE.name, range="^1", priority=10),)),

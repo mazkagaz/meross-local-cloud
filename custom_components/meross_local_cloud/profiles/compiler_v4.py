@@ -132,6 +132,11 @@ def _module_capabilities(
     return selected
 
 
+def _overlap_justification(payload: Any) -> str:
+    reason = payload.get("x-allow-overlap") if isinstance(payload, dict) else None
+    return reason.strip() if isinstance(reason, str) else ""
+
+
 def _add_capability_payloads(
         profile: ProfileMeta,
         selected: Iterable[CapabilityDefinition],
@@ -147,15 +152,54 @@ def _add_capability_payloads(
             {"payloads": dict(capability.payloads)}, compiled, abilities)
         for namespace, spec in namespaces.items():
             if namespace in profile_payloads:
+                payload = profile_payloads[namespace]
+                if _overlap_justification(payload):
+                    # Documented exception: the profile override wins.
+                    continue
+                if isinstance(payload, dict) and "x-allow-overlap" in payload:
+                    compiled.errors.append(
+                        f"{capability.name}: namespace {namespace} requires "
+                        "a non-empty x-allow-overlap justification")
+                    continue
                 compiled.errors.append(
                     f"{capability.name}: namespace {namespace} belongs to the "
-                    "capability and cannot be declared in profile payloads")
+                    "capability and cannot be declared in profile payloads "
+                    "without x-allow-overlap")
                 continue
             if namespace in compiled.namespaces:
                 compiled.errors.append(
                     f"{capability.name}: namespace {namespace} declared twice")
                 continue
             compiled.namespaces[namespace] = spec
+
+
+def _check_global_payload_overlap(
+        profile: ProfileMeta,
+        capabilities: CapabilityRegistry,
+        compiled: CompiledProfile,
+) -> None:
+    """Reject profile payloads that a capability owns, even if unused today."""
+    profile_payloads = (profile.data or {}).get("payloads") or {}
+    if not profile_payloads:
+        return
+    owners: Dict[str, str] = {}
+    for item in capabilities.manifest():
+        for namespace in (item.get("payloads") or {}):
+            owners.setdefault(namespace, item["name"])
+    for namespace, payload in profile_payloads.items():
+        owner = owners.get(namespace)
+        if owner is None:
+            continue
+        if _overlap_justification(payload):
+            continue
+        if isinstance(payload, dict) and "x-allow-overlap" in payload:
+            compiled.errors.append(
+                f"{owner}: namespace {namespace} requires a non-empty "
+                "x-allow-overlap justification")
+            continue
+        compiled.errors.append(
+            f"{owner}: namespace {namespace} belongs to the capability and "
+            "cannot be declared in profile payloads without x-allow-overlap")
 
 
 def _binding_state(
@@ -413,6 +457,7 @@ def compile_profile_v4(
         profile.id, data, compiled, ability_set)
     identities = _identity(data)
     cap_registry = capabilities or DEFAULT_CAPABILITIES
+    _check_global_payload_overlap(profile, cap_registry, compiled)
     module_registry = entity_modules or DEFAULT_ENTITY_MODULES
     module_names = []
 

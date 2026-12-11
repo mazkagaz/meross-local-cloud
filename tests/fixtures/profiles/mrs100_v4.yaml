@@ -14,6 +14,7 @@ match:
   priority: 100
 payloads:
   Appliance.RollerShutter.State:
+    x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
     - GETACK
     - PUSH
@@ -32,6 +33,7 @@ payloads:
       stoppedBy:
         type: integer
   Appliance.RollerShutter.Position:
+    x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
     - GETACK
     - SETACK
@@ -44,6 +46,7 @@ payloads:
         type: integer
         unit: '%'
   Appliance.RollerShutter.Config:
+    x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
     - SET
     - SETACK
@@ -61,6 +64,7 @@ payloads:
       autoAdjust:
         type: integer
   Appliance.Control.Light:
+    x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
     - SET
     - SETACK
@@ -85,6 +89,7 @@ payloads:
           capacity:
             type: integer
   Appliance.RollerShutter.Adjust:
+    x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
     - SET
     - SETACK
