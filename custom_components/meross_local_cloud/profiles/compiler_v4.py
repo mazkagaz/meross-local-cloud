@@ -4,12 +4,14 @@ from __future__ import annotations
 from typing import Any, Dict, Iterable, Mapping, Optional
 
 from .capabilities import CapabilityDefinition, CapabilityRegistry
-from .compiler import _compile_namespaces
+from .compiler import _compile_entities, _compile_namespaces, _compile_subdevices
 from .entity_modules import (
     CapabilityCandidate,
     CapabilityGroup,
+    EntityModuleBuildContext,
     EntityModuleDefinition,
     EntityModuleRegistry,
+    ModuleBuild,
 )
 from .models import (
     CommandSpec,
@@ -82,6 +84,56 @@ def _state_spec(capability: CapabilityDefinition, channel: int,
         select_path=state.get("select_path"),
         select_key=state.get("select_key"),
     )
+
+
+class _RuntimeAdapter:
+    """Adapt an entity-module runtime factory to the legacy runtime hook."""
+
+    def __init__(self, factory):
+        self._factory = factory
+
+    def runtime(self, context, options):
+        return self._factory(context, options)
+
+
+def _build_module(
+        profile: ProfileMeta,
+        module: EntityModuleDefinition,
+        data: Mapping[str, Any],
+        identities: Mapping[str, Mapping[str, Any]],
+        options: Mapping[str, Any],
+        abilities: frozenset[str],
+        capabilities: CapabilityRegistry,
+        compiled: CompiledProfile,
+) -> None:
+    context = EntityModuleBuildContext(
+        profile_id=profile.id,
+        data=data,
+        identities=identities,
+        options=options,
+        abilities=abilities,
+        capabilities=capabilities,
+    )
+    result = module.builder(context) if module.builder is not None else None
+    if result is None:
+        return
+    if not isinstance(result, ModuleBuild):
+        compiled.errors.append(f"{module.name}: builder must return ModuleBuild")
+        return
+    generated = {
+        "entities": [dict(item) for item in result.entities if isinstance(item, dict)],
+    }
+    compiled.entities.update(_compile_entities(
+        profile.id, generated, compiled.namespaces, compiled,
+        uid_prefix=profile.id, default_device="hub",
+        allow_subdevice=False, abilities=abilities))
+    if result.subdevices:
+        compiled.subdevices = tuple(compiled.subdevices) + _compile_subdevices(
+            profile.id, {"subdevices": list(result.subdevices)},
+            compiled, abilities)
+    if module.runtime_fn is not None:
+        compiled.module_behaviors = tuple(compiled.module_behaviors) + (
+            (_RuntimeAdapter(module.runtime_fn), dict(options)),)
 
 
 def _commands(capability: CapabilityDefinition) -> Dict[str, CommandSpec]:
@@ -165,6 +217,11 @@ def compile_profile_v4(
             continue
         module_names.append(f"{name}@{version}")
         options = _module_options(module_entry)
+        if module.builder is not None:
+            _build_module(
+                profile, module, data, identities, options, ability_set,
+                cap_registry, compiled)
+            continue
         selected = None
         for template in module.entities:
             mapped = (options.get("entities") or {}).get(template.key)
@@ -226,6 +283,9 @@ def compile_profile_v4(
                 requires=tuple(selected.requires_abilities),
             )
             compiled.entities[key] = entity
+
+    compiled.subdevices = tuple(compiled.subdevices) + _compile_subdevices(
+        profile.id, data, compiled, ability_set)
 
     for module_entry in data.get("modules") or []:
         if not isinstance(module_entry, dict):

@@ -1,0 +1,74 @@
+schema_version: 4
+profile:
+  id: meross.msl610.v4
+  version: 2026.11.4
+  requires_engine: ">=3.2"
+match:
+  type:
+    - msl610
+  abilities:
+    all:
+      - Appliance.Control.Light
+      - Appliance.Control.ToggleX
+  priority: 100
+payloads:
+  Appliance.Control.Light:
+    methods:
+      - SET
+      - SETACK
+      - PUSH
+    content: control
+    fields:
+      channel:
+        type: integer
+      capacity:
+        type: integer
+      light:
+        type: object
+        fields:
+          channel:
+            type: integer
+          onoff:
+            type: integer
+            values:
+              0: false
+              1: true
+          luminance:
+            type: integer
+            unit: "%"
+          temperature:
+            type: integer
+          capacity:
+            type: integer
+          effect:
+            type: integer
+  Appliance.Control.ToggleX:
+    methods:
+      - SET
+      - SETACK
+      - PUSH
+    content: control
+    fields:
+      togglex:
+        type: array
+        items:
+          type: object
+          fields:
+            channel:
+              type: integer
+            onoff:
+              type: integer
+              values:
+                0: false
+                1: true
+            lmTime:
+              type: integer
+entities:
+  - key: light
+    platform: light
+    channel: 0
+modules:
+  - name: meross.light
+    version: "2"
+    options:
+      entity: light

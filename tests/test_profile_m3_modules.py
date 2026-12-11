@@ -1,0 +1,91 @@
+"""Tests for M3 family capabilities, builders, runtimes and subdevices."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+from custom_components.meross_local_cloud.profiles.runtime import DeviceRuntime
+from custom_components.meross_local_cloud.profiles import (
+    DEFAULT_CAPABILITIES,
+    DEFAULT_ENTITY_MODULES,
+    ProfileMeta,
+    compile_profile,
+)
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "profiles"
+
+
+def _compile(name, abilities):
+    data = yaml.safe_load((FIXTURES / name).read_text(encoding="utf-8"))
+    meta = ProfileMeta(
+        id=data["profile"]["id"], version=data["profile"].get("version"),
+        source="test", digest=None,
+        requires_engine=data["profile"].get("requires_engine"), data=data)
+    return compile_profile(meta, abilities)
+
+
+def test_m3_capabilities_and_modules_are_registered():
+    for name in (
+            "meross.cap.light.light", "meross.cap.cover.rollershutter",
+            "meross.cap.thermostat.mode", "meross.cap.garage.door",
+            "meross.cap.hub.online"):
+        assert DEFAULT_CAPABILITIES.find(name, "^1") is not None
+    for name in ("meross.light", "meross.cover", "meross.thermostat",
+                 "meross.garage", "meross.hub"):
+        assert DEFAULT_ENTITY_MODULES.get(name, "2") is not None
+
+
+def test_light_entity_combines_state_and_movement():
+    compiled = _compile(
+        "msl610_v4.yaml",
+        ["Appliance.Control.Light", "Appliance.Control.ToggleX"])
+    light = compiled.entities["light"]
+    assert light.state.fields["brightness"].path == "light.luminance"
+    assert light.movement.fields["onoff"].path == "onoff"
+    assert light.movement.select_path == "togglex"
+    assert light.commands["set_color_temp"].payload["light"]["luminance"] == (
+        "$brightness")
+
+
+def test_thermostat_runtime_and_dormant_fixture():
+    compiled = _compile(
+        "mts200_v4.yaml", ["Appliance.Control.Thermostat.Mode"])
+    assert compiled.errors == []
+    assert compiled.entities["climate"].platform == "climate"
+    assert compiled.module_behaviors
+    assert compiled.subdevices == ()
+
+
+def test_hub_subdevices_compile_with_templates():
+    compiled = _compile("msh300_v4.yaml", ["Appliance.System.Online"])
+    assert compiled.errors == []
+    assert compiled.entities["online"].channel is None
+    assert compiled.subdevices
+    assert all(template.entities for template in compiled.subdevices)
+
+
+def test_thermostat_runtime_dispatch_updates_climate():
+    compiled = _compile(
+        "mts200_v4.yaml", ["Appliance.Control.Thermostat.Mode"])
+    runtime = DeviceRuntime("t1", compiled)
+    changed = runtime.dispatch(
+        "Appliance.Control.Thermostat.Mode", "PUSH",
+        {"mode": [{"channel": 0, "currentTemp": 215, "targetTemp": 220,
+                   "mode": 1, "onoff": 1, "state": 1,
+                   "min": 50, "max": 350}]})
+    assert changed
+    values = runtime.entities["climate"].values
+    assert values["current_temperature"] == 21.5
+    assert values["target_temperature"] == 22.0
+
+
+def test_hub_runtime_discovers_declared_subdevice_only():
+    compiled = _compile("msh300_v4.yaml", ["Appliance.System.Online"])
+    runtime = DeviceRuntime("h1", compiled)
+    runtime.dispatch(
+        "Appliance.Hub.Sensor.All", "PUSH",
+        {"all": [{"id": "sub1", "ms100": {}},
+                 {"id": "unknown", "notATemplate": {}}]})
+    assert "sub1" in runtime.subdevices
+    assert "unknown" not in runtime.subdevices
