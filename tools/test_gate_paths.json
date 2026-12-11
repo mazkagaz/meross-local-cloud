@@ -229,7 +229,9 @@
         "source": "custom_components/meross_local_cloud/profiles/models.py",
         "tests": [
           "tests/test_profile_parity.py",
-          "tests/test_profile_runtime.py"
+          "tests/test_profile_runtime.py",
+          "tests/test_profile_spec_alignment.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
         ]
       },
       {
@@ -341,6 +343,13 @@
         "tests": [
           "tests/test_profile_m3_modules.py",
           "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/entity_plan.py",
+        "tests": [
+          "tests/test_profile_spec_alignment.py",
           "tests/functional/test_m3_schema4_migration_functional.py"
         ]
       }

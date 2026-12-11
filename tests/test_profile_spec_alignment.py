@@ -214,3 +214,106 @@ def test_m3_2_b_namespaces_are_globally_owned():
             id="test.owned", version="1", source="test", digest=None,
             requires_engine=">=3.3", data=data), [])
         assert not any(namespace in error for error in allowed.errors), namespace
+
+
+def test_entity_plan_carries_provenance():
+    v4 = _compile("msl610_v4s.yaml", [
+        "Appliance.Control.Light", "Appliance.Control.ToggleX"])
+    assert v4.errors == []
+    plan = v4.plans["light"]
+    assert plan.field_provenance("brightness").name == (
+        "meross.cap.light.light")
+    assert plan.field_provenance("brightness").source == "capability"
+    assert plan.field_provenance("onoff", movement=True).name == (
+        "meross.cap.onoff.togglex")
+    assert plan.command_provenance("turn_on").name == (
+        "meross.cap.light.light")
+
+
+def _plan_module(state=(), commands=(), composes=()):
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup, EntityModuleDefinition,
+        EntityModuleRegistry, EntityTemplate,
+    )
+
+    module = EntityModuleDefinition(
+        name="test.plan", version="1", min_engine=">=3.3",
+        entities=(EntityTemplate(
+            key="light", platform="light", state=tuple(state),
+            commands=tuple(commands)),),
+        composes=tuple(composes),
+    )
+    return EntityModuleRegistry([module])
+
+
+def _plan_profile(module):
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        compile_profile_v4,
+    )
+
+    data = {
+        "schema_version": 4,
+        "profile": {"id": "test.plan", "version": "1",
+                    "requires_engine": ">=3.3"},
+        "match": {"type": ["test"]},
+        "entities": [{"key": "light", "platform": "light", "channel": 0}],
+        "modules": [{"name": "test.plan", "version": "1", "options": {}}],
+    }
+    return compile_profile_v4(
+        ProfileMeta(id="test.plan", version="1", source="test", digest=None,
+                    requires_engine=">=3.3", data=data),
+        ["Appliance.Control.Light", "Appliance.Control.ToggleX"],
+        entity_modules=module)
+
+
+def test_entity_plan_rejects_state_path_collision():
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup, FieldBinding,
+    )
+
+    candidate = CapabilityCandidate("meross.cap.light.light", "^2")
+    groups = (CapabilityGroup("first", (candidate,)),
+              CapabilityGroup("second", (candidate,)))
+    module = _plan_module(
+        state=(FieldBinding("first", "brightness", "first"),
+               FieldBinding("second", "brightness", "second")),
+        composes=groups)
+    compiled = _plan_profile(module)
+    assert any("collision on state path" in error
+               for error in compiled.errors)
+
+
+def test_entity_plan_rejects_command_collision():
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup, CommandBinding,
+    )
+
+    candidate = CapabilityCandidate("meross.cap.light.light", "^2")
+    groups = (CapabilityGroup("first", (candidate,)),
+              CapabilityGroup("second", (candidate,)))
+    module = _plan_module(
+        commands=(CommandBinding("first", "turn_on", "switch"),
+                  CommandBinding("second", "turn_on", "switch")),
+        composes=groups)
+    compiled = _plan_profile(module)
+    assert any("collision on command" in error for error in compiled.errors)
+
+
+def test_entity_plan_rejects_duplicate_entity_key():
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup, EntityModuleDefinition,
+        EntityModuleRegistry, EntityTemplate,
+    )
+
+    candidate = CapabilityCandidate("meross.cap.light.light", "^2")
+    module = EntityModuleDefinition(
+        name="test.plan", version="1", min_engine=">=3.3",
+        entities=(
+            EntityTemplate(key="light", platform="light"),
+            EntityTemplate(key="light", platform="light"),
+        ),
+        composes=(CapabilityGroup("light", (candidate,)),),
+    )
+    compiled = _plan_profile(EntityModuleRegistry([module]))
+    assert any("collision on entity key" in error
+               for error in compiled.errors)

@@ -247,6 +247,7 @@ class SubDeviceTemplate:
     name: Optional[str]
     match: Dict[str, Any] = field(default_factory=dict)
     namespaces: Dict[str, NamespaceSpec] = field(default_factory=dict)
+    plans: Dict[str, Any] = field(default_factory=dict)
     entities: Dict[str, EntitySpec] = field(default_factory=dict)
 
 
@@ -259,6 +260,7 @@ class CompiledProfile:
     schema_version: Optional[int]
     description: Optional[str] = None
     namespaces: Dict[str, NamespaceSpec] = field(default_factory=dict)
+    plans: Dict[str, Any] = field(default_factory=dict)
     entities: Dict[str, EntitySpec] = field(default_factory=dict)
     subdevices: Tuple[SubDeviceTemplate, ...] = ()
     energy: Optional[EnergySpec] = None

@@ -8,6 +8,13 @@ from .compiler import (
     _compile_entities, _compile_entity, _compile_namespaces,
     _compile_subdevices,
 )
+from .entity_plan import (
+    EntityPlan,
+    PlanCommand,
+    PlanField,
+    PlanState,
+    Provenance,
+)
 from .entity_modules import (
     CapabilityCandidate,
     CapabilityGroup,
@@ -207,9 +214,11 @@ def _binding_state(
         bindings: Iterable[FieldBinding],
         selected: Mapping[str, CapabilityDefinition],
         compiled: CompiledProfile,
-) -> Optional[Dict[str, Any]]:
+) -> Optional[tuple[Dict[str, Any], Dict[str, Provenance]]]:
     namespace = None
     fields: Dict[str, Any] = {}
+    provenance: Dict[str, Provenance] = {}
+    paths: Dict[str, Provenance] = {}
     select_path = select_key = None
     state_scale = None
     for binding in bindings:
@@ -254,6 +263,19 @@ def _binding_state(
             field["offset"] = binding.offset
         if binding.on_values is not None:
             field["on_values"] = list(binding.on_values)
+        origin = Provenance("capability", capability.name, binding.field)
+        if binding.key in fields:
+            compiled.errors.append(
+                f"{template.key}: collision on state field {binding.key!r}")
+            return None
+        path = str(field.get("path", ""))
+        if path in paths:
+            compiled.errors.append(
+                f"{template.key}: collision on state path {path!r} "
+                f"({paths[path].name} and {capability.name})")
+            return None
+        paths[path] = origin
+        provenance[binding.key] = origin
         fields[binding.key] = field
     raw: Dict[str, Any] = {
         "namespace": namespace,
@@ -264,15 +286,16 @@ def _binding_state(
         raw["select"] = {"path": select_path, "key": select_key}
     if state_scale is not None:
         raw["scale"] = state_scale
-    return raw
+    return raw, provenance
 
 
 def _binding_commands(
         template: EntityTemplate,
         selected: Mapping[str, CapabilityDefinition],
         compiled: CompiledProfile,
-) -> Dict[str, Any]:
+) -> tuple[Dict[str, Any], Dict[str, Provenance]]:
     commands = {}
+    provenance = {}
     for binding in template.commands:
         capability = selected.get(binding.group)
         if capability is None:
@@ -286,13 +309,42 @@ def _binding_commands(
                 f"{binding.command!r}")
             continue
         alias = binding.alias or binding.command
+        if alias in commands:
+            compiled.errors.append(
+                f"{template.key}: collision on command {alias!r}")
+            continue
         commands[alias] = {
             "namespace": command.get("namespace", ""),
             "payload": dict(command.get("payload") or {}),
             **({"value_scale": command["value_scale"]}
                if command.get("value_scale") is not None else {}),
         }
-    return commands
+        provenance[alias] = Provenance(
+            "capability", capability.name, binding.command)
+    return commands, provenance
+
+
+def _plan_state(raw: Mapping[str, Any],
+                provenance: Mapping[str, Provenance]) -> PlanState:
+    fields = {}
+    for name, field in raw["fields"].items():
+        fields[name] = PlanField(
+            path=str(field.get("path", "")),
+            provenance=provenance[name],
+            scale=field.get("scale"),
+            offset=field.get("offset"),
+            on_values=tuple(field["on_values"])
+            if field.get("on_values") is not None else None,
+        )
+    select = raw.get("select") or {}
+    return PlanState(
+        namespace=str(raw.get("namespace", "")),
+        channel=raw.get("channel"),
+        fields=fields,
+        select_path=select.get("path"),
+        select_key=select.get("key"),
+        scale=raw.get("scale"),
+    )
 
 
 def _compile_bound_entity(
@@ -306,6 +358,10 @@ def _compile_bound_entity(
     key = identity.get("key") or template.key
     platform = identity.get("platform", template.platform)
     channel = identity.get("channel")
+    if key in compiled.plans or key in compiled.entities:
+        compiled.errors.append(
+            f"{profile.id}: collision on entity key {key!r}")
+        return
     raw: Dict[str, Any] = dict(template.defaults)
     raw.update({"key": key, "platform": platform,
                 "channel": channel})
@@ -315,23 +371,54 @@ def _compile_bound_entity(
         value = identity.get(field)
         if value is not None:
             raw[field] = value
-    state = None
+    state = state_provenance = None
     if template.state:
-        state = _binding_state(template, template.state, selected, compiled)
-        if state is None:
+        pair = _binding_state(template, template.state, selected, compiled)
+        if pair is None:
             return
+        state, state_provenance = pair
         raw["state"] = state
+    movement = movement_provenance = None
     if template.movement:
-        movement = _binding_state(
+        pair = _binding_state(
             template, template.movement, selected, compiled)
-        if movement is None:
+        if pair is None:
             return
+        movement, movement_provenance = pair
         raw["movement"] = movement
-    commands = _binding_commands(template, selected, compiled)
+    commands, command_provenance = _binding_commands(
+        template, selected, compiled)
     if commands:
         raw["commands"] = commands
     if template.quirks:
         raw["quirks"] = [dict(item) for item in template.quirks]
+    provenance_items = [
+        Provenance("profile", profile.id, key),
+        *((state_provenance or {}).values()),
+        *((movement_provenance or {}).values()),
+        *command_provenance.values(),
+    ]
+    plan = EntityPlan(
+        key=key,
+        platform=platform,
+        channel=channel,
+        identity=dict(identity),
+        state=_plan_state(state, state_provenance) if state else None,
+        movement=(
+            _plan_state(movement, movement_provenance) if movement else None),
+        commands={
+            name: PlanCommand(
+                namespace=command["namespace"],
+                payload=command["payload"],
+                provenance=command_provenance[name],
+                value_scale=command.get("value_scale"),
+            )
+            for name, command in commands.items()
+        },
+        capabilities=dict(template.defaults.get("capabilities") or {}),
+        quirks=tuple(dict(item) for item in template.quirks),
+        provenance=tuple(dict.fromkeys(provenance_items)),
+    )
     errors: list = []
     entity = _compile_entity(
         profile.id, raw, compiled.namespaces, errors,
@@ -344,6 +431,7 @@ def _compile_bound_entity(
     if errors:
         compiled.errors.extend(errors)
         return
+    compiled.plans[entity.key] = plan
     compiled.entities[entity.key] = entity
 
 
@@ -531,6 +619,10 @@ def compile_profile_v4(
                 continue
             channel = identity.get("channel")
             channel_int = int(channel) if isinstance(channel, int) else 0
+            if key in compiled.entities or key in compiled.plans:
+                compiled.errors.append(
+                    f"{module.name}: collision on entity key {key!r}")
+                continue
             state = _state_spec(
                 selected, channel_int, template.field, template.state_key)
             if state is None:
