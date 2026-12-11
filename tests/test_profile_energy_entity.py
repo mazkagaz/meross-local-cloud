@@ -21,3 +21,17 @@ def test_energy_entity_module_manifest():
     ]
     assert manifest["composes"][0]["candidates"][0]["name"] == (
         "meross.cap.energy.electricityx")
+
+
+def test_energy_v3_declares_optional_consumption():
+    from custom_components.meross_local_cloud.profiles.energy_entity import (
+        ENERGY_ENTITY_MODULE_V3,
+    )
+
+    assert ENERGY_ENTITY_MODULE_V3.version == "3"
+    consumption = next(
+        item for item in ENERGY_ENTITY_MODULE_V3.entities
+        if item.key == "consumption")
+    assert consumption.optional is True
+    group = ENERGY_ENTITY_MODULE_V3.composes[0]
+    assert group.candidates[0].range == "^2"

@@ -185,9 +185,39 @@ def _consumption_payload(key):
 ELECTRICITY_V2 = _replace(
     ELECTRICITY, version="2.0.0",
     payloads={"Appliance.Control.Electricity": _ELECTRICITY_PAYLOAD})
+def _parse_electricityx(payload, options=None, channel=None):
+    values = payload.get("electricityx")
+    if isinstance(values, dict):
+        values = [values]
+    if not isinstance(values, list):
+        return {}
+    for item in values:
+        if not isinstance(item, dict):
+            continue
+        if channel is not None and item.get("channel") not in (None, channel):
+            continue
+        return {
+            key: item[key]
+            for key in ("power", "voltage", "current")
+            if key in item
+        }
+    return {}
+
+
 ELECTRICITYX_V2 = _replace(
     ELECTRICITYX, version="2.0.0",
-    payloads={"Appliance.Control.ElectricityX": _ELECTRICITYX_PAYLOAD})
+    state={
+        "namespace": "Appliance.Control.ElectricityX",
+        "select_path": "electricityx",
+        "select_key": "channel",
+        "fields": {
+            "power": {"path": "power", "scale": 0.001},
+            "voltage": {"path": "voltage", "scale": 0.001},
+            "current": {"path": "current", "scale": 0.001},
+        },
+    },
+    payloads={"Appliance.Control.ElectricityX": _ELECTRICITYX_PAYLOAD},
+    parse_fn=_parse_electricityx)
 CONSUMPTIONX_V2 = _replace(
     CONSUMPTIONX, version="2.0.0",
     payloads={"Appliance.Control.ConsumptionX": _consumption_payload(

@@ -247,3 +247,22 @@ async def test_entity_plan_provenance_in_ha_context(hass):
         "meross.cap.light.light")
     assert plan.command_provenance("turn_on").name == (
         "meross.cap.light.light")
+
+
+async def test_toggle_and_energy_v3_modules_in_ha_context(hass):
+    data = yaml.safe_load(
+        (FIXTURES / "mss305_v4.yaml").read_text(encoding="utf-8"))
+    data["modules"] = [
+        {**module, "version": "3"}
+        if module["name"] in ("meross.toggle", "meross.energy")
+        else module
+        for module in data["modules"]
+    ]
+    compiled = compile_profile(ProfileMeta(
+        id="test.mss305.v3", version="1", source="test", digest=None,
+        requires_engine=">=3.3", data=data),
+        ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"])
+    assert compiled.errors == []
+    assert "power" in compiled.plans
+    assert compiled.plans["switch"].command_provenance("turn_on").name == (
+        "meross.cap.onoff.togglex")

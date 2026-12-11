@@ -362,6 +362,21 @@ def _compile_bound_entity(
         compiled.errors.append(
             f"{profile.id}: collision on entity key {key!r}")
         return
+
+    def _optional_fields_available() -> bool:
+        if not template.optional:
+            return True
+        for binding in (*template.state, *template.movement):
+            capability = selected.get(binding.group)
+            if capability is None:
+                return False
+            state = capability.movement if binding.movement else capability.state
+            if not state or binding.field not in (state.get("fields") or {}):
+                return False
+        return True
+
+    if not _optional_fields_available():
+        return
     raw: Dict[str, Any] = dict(template.defaults)
     raw.update({"key": key, "platform": platform,
                 "channel": channel})
