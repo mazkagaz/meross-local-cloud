@@ -415,3 +415,99 @@ def test_toggle_v3_reports_missing_capability():
         "mss110_v4.yaml", [], {"meross.toggle": "3"})
     assert v3.errors
     assert "switch" not in v3.entities
+
+
+def test_thermostat_v3_matches_the_v2_modules():
+    for name in ("mts200_v4.yaml", "mts300_v4.yaml"):
+        abilities = ["Appliance.Control.Thermostat.Mode"]
+        v2 = _compile_with_modules(name, abilities, {})
+        v3 = _compile_with_modules(
+            name, abilities, {"meross.thermostat": "3"})
+        assert v3.errors == []
+        assert _normalized(v2) == _normalized(v3)
+        assert v3.entities["climate"].commands[
+            "set_temperature"].value_scale in (10.0, 100.0)
+        assert v3.plans["climate"].field_provenance(
+            "current_temperature").name == "meross.cap.thermostat.mode"
+
+
+def test_garage_v3_matches_the_v2_module():
+    abilities = ["Appliance.GarageDoor.State"]
+    v2 = _compile_with_modules("garage_v4.yaml", abilities, {})
+    v3 = _compile_with_modules(
+        "garage_v4.yaml", abilities, {"meross.garage": "3"})
+    assert v3.errors == []
+    assert _normalized(v2) == _normalized(v3)
+    runtime = DeviceRuntime("u1", v3)
+    runtime.dispatch("Appliance.GarageDoor.State", "PUSH", {
+        "state": {"channel": 0, "open": 1}})
+    assert runtime.entities["door"].values["open"] == 1
+
+
+def test_hub_v3_matches_the_v2_module_and_keeps_subdevices():
+    abilities = ["Appliance.System.Online"]
+    v2 = _compile_with_modules("msh300_v4.yaml", abilities, {})
+    v3 = _compile_with_modules(
+        "msh300_v4.yaml", abilities, {"meross.hub": "3"})
+    assert v3.errors == []
+    assert _normalized(v2) == _normalized(v3)
+    assert len(v3.subdevices) == len(v2.subdevices) == 7
+    assert "online" in v3.plans
+
+
+def test_f_family_modules_report_missing_capabilities():
+    for name, module, ability in (
+            ("mts200_v4.yaml", "meross.thermostat",
+             "Appliance.Control.Thermostat.Mode"),
+            ("garage_v4.yaml", "meross.garage",
+             "Appliance.GarageDoor.State"),
+            ("msh300_v4.yaml", "meross.hub", "Appliance.System.Online")):
+        compiled = _compile_with_modules(
+            name, [], {module: "3"})
+        assert compiled.errors, name
+        assert not any(
+            item.requires and ability in item.requires
+            for item in compiled.entities.values())
+
+
+def test_consumptionx_runtime_selects_the_latest_day():
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        compile_profile_v4,
+    )
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup, EntityModuleDefinition,
+        EntityModuleRegistry, EntityTemplate, FieldBinding,
+    )
+
+    module = EntityModuleDefinition(
+        name="test.consumption", version="1", min_engine=">=3.3",
+        entities=(EntityTemplate(
+            key="consumption", platform="sensor",
+            state=(FieldBinding("consumption", "consumption", "value"),)),),
+        composes=(CapabilityGroup("consumption", (CapabilityCandidate(
+            "meross.cap.energy.consumptionx", "^2", 10),)),),
+    )
+    data = {
+        "schema_version": 4,
+        "profile": {"id": "test.consumption", "version": "1",
+                    "requires_engine": ">=3.3"},
+        "match": {"type": ["test"]},
+        "entities": [{"key": "consumption", "platform": "sensor",
+                      "channel": 0}],
+        "modules": [{"name": "test.consumption", "version": "1",
+                     "options": {}}],
+    }
+    compiled = compile_profile_v4(
+        ProfileMeta(id="test.consumption", version="1", source="test",
+                    digest=None, requires_engine=">=3.3", data=data),
+        ["Appliance.Control.ConsumptionX"],
+        entity_modules=EntityModuleRegistry([module]))
+    assert compiled.errors == []
+    runtime = DeviceRuntime("u1", compiled)
+    assert runtime.dispatch("Appliance.Control.ConsumptionX", "PUSH", {
+        "consumptionx": [
+            {"date": "2023-02-10", "time": 20, "value": 20},
+            {"date": "2023-02-09", "time": 10, "value": 10},
+        ],
+    }) > 0
+    assert runtime.entities["consumption"].values["value"] == 20

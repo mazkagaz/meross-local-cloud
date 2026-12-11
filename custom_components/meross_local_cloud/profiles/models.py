@@ -81,6 +81,7 @@ class StateSpec:
     scale: Optional[float] = None
     select_path: Optional[str] = None
     select_key: Optional[str] = None
+    select_last: bool = False
 
 
 @dataclass(frozen=True)

@@ -110,3 +110,79 @@ def test_m3_2_v2_capabilities_are_registered():
         capability = DEFAULT_CAPABILITIES.find(name, "^2")
         assert capability is not None
         assert namespace in capability.payloads
+
+
+def test_m3_2_f_v3_modules_use_v2_capabilities():
+    for name, capability in (
+            ("meross.thermostat", "meross.cap.thermostat.mode"),
+            ("meross.garage", "meross.cap.garage.door"),
+            ("meross.hub", "meross.cap.hub.online")):
+        module = DEFAULT_ENTITY_MODULES.get(name, "3")
+        assert module is not None, name
+        assert any(
+            candidate.name == capability and candidate.range == "^2"
+            for compose in module.composes
+            for candidate in getattr(compose, "candidates", ()))
+
+
+def _compile_v3(name, versions, abilities):
+    data = yaml.safe_load((FIXTURES / f"{name}.yaml").read_text(
+        encoding="utf-8"))
+    data["modules"] = [
+        {**module, "version": versions.get(module["name"], module["version"])}
+        for module in data["modules"]
+    ]
+    return compile_profile(ProfileMeta(
+        id=data["profile"]["id"], version="1", source="test", digest=None,
+        requires_engine=">=3.3", data=data), abilities)
+
+
+def test_thermostat_v3_runtime_keeps_the_schedule():
+    from datetime import datetime, timezone
+
+    compiled = _compile_v3(
+        "mts200_v4", {"meross.thermostat": "3"},
+        ["Appliance.Control.Thermostat.Mode"])
+    assert compiled.errors == []
+    runtime = DeviceRuntime("u1", compiled)
+    assert runtime.dispatch("Appliance.Control.Thermostat.Schedule", "PUSH", {
+        "mon": [[60, 210]]}) > 0
+    thermostat = next(
+        item for item in runtime.module_runtimes
+        if hasattr(item, "calendar_events"))
+    start = datetime(2026, 1, 5, tzinfo=timezone.utc)
+    events = thermostat.calendar_events(start, start.replace(hour=23))
+    assert events[0].summary == "21 °C"
+
+
+def test_hub_v3_runtime_discovers_declared_subdevices():
+    compiled = _compile_v3(
+        "msh300_v4", {"meross.hub": "3"},
+        ["Appliance.System.Online"])
+    assert compiled.errors == []
+    runtime = DeviceRuntime("h1", compiled)
+    runtime.dispatch(
+        "Appliance.Hub.Sensor.All", "PUSH",
+        {"all": [{"id": "sub1", "ms100": {}},
+                 {"id": "unknown", "notATemplate": {}}]})
+    assert "sub1" in runtime.subdevices
+    assert "unknown" not in runtime.subdevices
+
+
+def test_mts300_v3_schedule_uses_the_family_scale():
+    from datetime import datetime, timezone
+
+    compiled = _compile_v3(
+        "mts300_v4", {"meross.thermostat": "3"},
+        ["Appliance.Control.Thermostat.Mode"])
+    assert compiled.errors == []
+    runtime = DeviceRuntime("u1", compiled)
+    assert runtime.dispatch(
+        "Appliance.Control.Thermostat.ScheduleB", "PUSH", {
+            "mon": [[60, 2100]]}) > 0
+    thermostat = next(
+        item for item in runtime.module_runtimes
+        if hasattr(item, "calendar_events"))
+    start = datetime(2026, 1, 5, tzinfo=timezone.utc)
+    events = thermostat.calendar_events(start, start.replace(hour=23))
+    assert events[0].summary == "21 °C"

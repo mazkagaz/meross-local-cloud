@@ -167,3 +167,22 @@ def test_thermostat_calendar_is_read_only_for_mts300():
         item for item in runtime.module_runtimes
         if hasattr(item, "calendar_events"))
     assert thermostat.calendar_features == 0
+
+
+def test_thermostat_calendar_uses_the_mts300_scale():
+    from datetime import datetime, timezone
+    from custom_components.meross_local_cloud.profiles.runtime import DeviceRuntime
+
+    data = _module_profile("mts300", "mts300")
+    data["behavior"][0]["options"]["calendar"] = True
+    compiled = compile_profile(_meta(data, "meross.mts300"))
+    runtime = DeviceRuntime("u1", compiled)
+    runtime.dispatch("Appliance.Control.Thermostat.ScheduleB", "PUSH", {
+        "mon": [[60, 2100]],
+    })
+    thermostat = next(
+        item for item in runtime.module_runtimes
+        if hasattr(item, "calendar_events"))
+    start = datetime(2026, 1, 5, 0, 0, tzinfo=timezone.utc)
+    events = thermostat.calendar_events(start, start.replace(hour=23))
+    assert events[0].summary == "21 °C"

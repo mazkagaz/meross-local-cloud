@@ -99,6 +99,7 @@ def _state_spec(capability: CapabilityDefinition, channel: int,
         fields=fields,
         select_path=state.get("select_path"),
         select_key=state.get("select_key"),
+        select_last=bool(state.get("select_last")),
     )
 
 
@@ -214,6 +215,7 @@ def _binding_state(
         bindings: Iterable[FieldBinding],
         selected: Mapping[str, CapabilityDefinition],
         compiled: CompiledProfile,
+        with_channel: bool = True,
 ) -> Optional[tuple[Dict[str, Any], Dict[str, Provenance]]]:
     namespace = None
     fields: Dict[str, Any] = {}
@@ -221,6 +223,7 @@ def _binding_state(
     paths: Dict[str, Provenance] = {}
     select_path = select_key = None
     state_scale = None
+    state_last = False
     for binding in bindings:
         capability = selected.get(binding.group)
         if capability is None:
@@ -238,6 +241,7 @@ def _binding_state(
             namespace = current
             select_path = state.get("select_path")
             select_key = state.get("select_key")
+            state_last = bool(state.get("select_last"))
             state_scale = state.get("scale")
         elif (namespace != current
               or select_path != state.get("select_path")):
@@ -279,11 +283,15 @@ def _binding_state(
         fields[binding.key] = field
     raw: Dict[str, Any] = {
         "namespace": namespace,
-        "channel": "$channel",
         "fields": fields,
     }
+    if with_channel:
+        raw["channel"] = "$channel"
     if select_path is not None:
-        raw["select"] = {"path": select_path, "key": select_key}
+        raw["select"] = {
+            "path": select_path, "key": select_key,
+            **({"last": True} if state_last else {}),
+        }
     if state_scale is not None:
         raw["scale"] = state_scale
     return raw, provenance
@@ -343,8 +351,49 @@ def _plan_state(raw: Mapping[str, Any],
         fields=fields,
         select_path=select.get("path"),
         select_key=select.get("key"),
+        select_last=bool(select.get("last")),
         scale=raw.get("scale"),
     )
+
+
+def _plan_state_raw(state) -> Dict[str, Any]:
+    fields = {}
+    for name, field in state.fields.items():
+        item = {"path": field.path}
+        if field.scale is not None:
+            item["scale"] = field.scale
+        if field.offset is not None:
+            item["offset"] = field.offset
+        if field.on_values is not None:
+            item["on_values"] = list(field.on_values)
+        fields[name] = item
+    raw = {"namespace": state.namespace, "channel": state.channel,
+           "fields": fields}
+    if state.select_path is not None:
+        raw["select"] = {
+            "path": state.select_path, "key": state.select_key,
+            **({"last": True} if state.select_last else {}),
+        }
+    if state.scale is not None:
+        raw["scale"] = state.scale
+    return raw
+
+
+def _apply_plan_raw(raw: Dict[str, Any], plan: EntityPlan) -> None:
+    if plan.state is not None:
+        raw["state"] = _plan_state_raw(plan.state)
+    if plan.movement is not None:
+        raw["movement"] = _plan_state_raw(plan.movement)
+    if plan.commands:
+        raw["commands"] = {
+            name: {
+                "namespace": command.namespace,
+                "payload": dict(command.payload),
+                **({"value_scale": command.value_scale}
+                   if command.value_scale is not None else {}),
+            }
+            for name, command in plan.commands.items()
+        }
 
 
 def _compile_bound_entity(
@@ -354,6 +403,8 @@ def _compile_bound_entity(
         selected: Mapping[str, CapabilityDefinition],
         compiled: CompiledProfile,
         abilities: frozenset[str],
+        options: Optional[Mapping[str, Any]] = None,
+        plan_transform=None,
 ) -> None:
     key = identity.get("key") or template.key
     platform = identity.get("platform", template.platform)
@@ -388,7 +439,9 @@ def _compile_bound_entity(
             raw[field] = value
     state = state_provenance = None
     if template.state:
-        pair = _binding_state(template, template.state, selected, compiled)
+        pair = _binding_state(
+            template, template.state, selected, compiled,
+            with_channel=not template.channelless)
         if pair is None:
             return
         state, state_provenance = pair
@@ -396,7 +449,8 @@ def _compile_bound_entity(
     movement = movement_provenance = None
     if template.movement:
         pair = _binding_state(
-            template, template.movement, selected, compiled)
+            template, template.movement, selected, compiled,
+            with_channel=not template.channelless)
         if pair is None:
             return
         movement, movement_provenance = pair
@@ -434,6 +488,9 @@ def _compile_bound_entity(
         quirks=tuple(dict(item) for item in template.quirks),
         provenance=tuple(dict.fromkeys(provenance_items)),
     )
+    if plan_transform is not None:
+        plan = plan_transform(plan, options or {})
+    _apply_plan_raw(raw, plan)
     errors: list = []
     entity = _compile_entity(
         profile.id, raw, compiled.namespaces, errors,
@@ -597,7 +654,12 @@ def compile_profile_v4(
                 identity.setdefault("key", key)
                 _compile_bound_entity(
                     profile, template, identity, selected_caps, compiled,
-                    ability_set)
+                    ability_set, options, module.plan_transform)
+            if module.runtime_fn is not None:
+                compiled.module_behaviors = tuple(
+                    compiled.module_behaviors) + (
+                        (_RuntimeAdapter(module.runtime_fn),
+                         dict(options)),)
             continue
         if module.builder is not None:
             _build_module(

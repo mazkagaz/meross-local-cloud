@@ -778,6 +778,7 @@ def _compile_state(prefix: str, raw: Any,
         scale = None
 
     select_path = select_key = None
+    select_last = False
     select = raw.get("select")
     if select is not None:
         if not isinstance(select, dict):
@@ -799,6 +800,7 @@ def _compile_state(prefix: str, raw: Any,
                     f"{prefix}: state.select.key must be a lowercase key")
             else:
                 select_key = key
+            select_last = bool(select.get("last"))
         if entity_channel is None and not channel_template:
             errors.append(
                 f"{prefix}: state.select requires an entity channel")
@@ -811,6 +813,7 @@ def _compile_state(prefix: str, raw: Any,
         scale=float(scale) if scale is not None else None,
         select_path=select_path,
         select_key=select_key,
+        select_last=select_last,
     )
 
 

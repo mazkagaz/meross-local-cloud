@@ -34,6 +34,7 @@ class PlanState:
     fields: Mapping[str, PlanField]
     select_path: Optional[str] = None
     select_key: Optional[str] = None
+    select_last: bool = False
     scale: Optional[float] = None
 
 

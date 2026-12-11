@@ -1316,3 +1316,62 @@ async def test_mss310_v3_energy_entities_follow_electricity_frames(hass):
     assert sensors["voltage"].native_value == pytest.approx(230.1)
     assert sensors["current"].native_value == pytest.approx(0.536)
     assert sensors["consumption"].native_value == pytest.approx(5.0)
+
+
+async def test_garage_v3_cover_entity_uses_open_state_and_commands(hass):
+    device = _runtime_v3(
+        "garage_v4", {"meross.garage": "3"},
+        ["Appliance.GarageDoor.State"])
+    device.entities["door"].values["open"] = 0
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_COVER)
+    entity = next(iter(component.entities))
+
+    assert entity.is_closed is True
+    device.dispatch("Appliance.GarageDoor.State", "PUSH", {
+        "state": {"channel": 0, "open": 1}})
+    await hass.async_block_till_done()
+    assert entity.is_closed is False
+    await entity.async_open_cover()
+    assert adapter.sent[-1][3] == {"state": {"channel": 0, "open": 1}}
+    await entity.async_close_cover()
+    assert adapter.sent[-1][3] == {"state": {"channel": 0, "open": 0}}
+
+
+async def test_hub_v3_online_binary_sensor_follows_state(hass):
+    device = _runtime_v3(
+        "msh300_v4", {"meross.hub": "3"},
+        ["Appliance.System.Online"])
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_BINARY_SENSOR)
+    entity = next(
+        item for item in component.entities if item._spec.key == "online")
+
+    device.dispatch("Appliance.System.Online", "PUSH", {
+        "online": {"status": 1}})
+    await hass.async_block_till_done()
+    assert entity.is_on is True
+    device.dispatch("Appliance.System.Online", "PUSH", {
+        "online": {"status": 0}})
+    await hass.async_block_till_done()
+    assert entity.is_on is False
+
+
+async def test_thermostat_v3_climate_entity_follows_mode_frame(hass):
+    device = _runtime_v3(
+        "mts200_v4", {"meross.thermostat": "3"},
+        ["Appliance.Control.Thermostat.Mode"])
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_CLIMATE)
+    entity = next(iter(component.entities))
+
+    device.dispatch("Appliance.Control.Thermostat.Mode", "PUSH", {
+        "mode": [{"channel": 0, "currentTemp": 210,
+                  "targetTemp": 220, "mode": 1, "onoff": 1,
+                  "min": 50, "max": 350}]})
+    await hass.async_block_till_done()
+    assert entity.current_temperature == pytest.approx(21.0)
+    assert entity.target_temperature == pytest.approx(22.0)
+
+    await entity.async_set_temperature(temperature=22.0)
+    assert adapter.sent[-1][3]["mode"][0]["targetTemp"] == 220

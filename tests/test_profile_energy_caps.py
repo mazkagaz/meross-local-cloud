@@ -72,3 +72,37 @@ def test_electricityx_v2_selects_the_array_and_scales_fields():
         "electricityx": [{"channel": 0, "power": 2000,
                           "voltage": 230, "current": 8}]},
         channel=0) == {"power": 2000, "voltage": 230, "current": 8}
+
+
+def test_consumptionx_v2_uses_meross_lan_payload_shape():
+    from custom_components.meross_local_cloud.profiles import (
+        DEFAULT_CAPABILITIES,
+    )
+
+    capability = DEFAULT_CAPABILITIES.find(
+        "meross.cap.energy.consumptionx", "^2")
+    assert capability is not None
+    payload = capability.payloads["Appliance.Control.ConsumptionX"]
+    fields = payload["fields"]["consumptionx"]["items"]["fields"]
+    assert set(fields) == {"date", "time", "value"}
+    parsed = capability.parse({"consumptionx": [
+        {"date": "2023-02-09", "time": 1, "value": 10},
+        {"date": "2023-02-10", "time": 2, "value": 20},
+    ]})
+    assert parsed == {"consumption": 20}
+
+
+def test_consumptionh_v2_uses_meross_lan_payload_shape():
+    from custom_components.meross_local_cloud.profiles import (
+        DEFAULT_CAPABILITIES,
+    )
+
+    capability = DEFAULT_CAPABILITIES.find(
+        "meross.cap.energy.consumptionh", "^2")
+    assert capability is not None
+    payload = capability.payloads["Appliance.Control.ConsumptionH"]
+    assert set(payload["fields"]) == {"channel", "total", "data"}
+    assert capability.parse({
+        "channel": 1, "total": 958,
+        "data": [{"timestamp": 1721548740, "value": 0}],
+    }) == {"consumption": 958}

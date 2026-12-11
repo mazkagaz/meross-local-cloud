@@ -76,17 +76,44 @@ _CONFIG_PAYLOAD = {
     "methods": ["GET", "SET", "GETACK", "SETACK", "PUSH"],
     "content": "config",
     "fields": {
-        "multipleConfig": {
+        "config": {
             "type": "array",
             "items": {
                 "type": "object",
                 "fields": {
                     "channel": {"type": "integer"},
-                    "buzzerEnable": {"type": "integer"},
                     "doorEnable": {"type": "integer"},
+                    "timestamp": {"type": "integer"},
+                    "timestampMs": {"type": "integer"},
+                    "doorCloseDuration": {"type": "integer"},
+                    "doorOpenDuration": {"type": "integer"},
+                    "signalClose": {"type": "integer"},
+                    "signalOpen": {"type": "integer"},
+                    "buzzerEnable": {"type": "integer"},
                 },
             },
         },
+    },
+}
+_CONFIG_STATE = {
+    "namespace": "Appliance.GarageDoor.MultipleConfig",
+    "select_path": "config",
+    "select_key": "channel",
+    "fields": {
+        "buzzer": "buzzerEnable",
+        "door_enable": "doorEnable",
+    },
+}
+_CONFIG_COMMANDS = {
+    "set_buzzer": {
+        "namespace": "Appliance.GarageDoor.MultipleConfig",
+        "payload": {"config": [{"channel": "$channel",
+                                "buzzerEnable": "$value"}]},
+    },
+    "set_door_enable": {
+        "namespace": "Appliance.GarageDoor.MultipleConfig",
+        "payload": {"config": [{"channel": "$channel",
+                                "doorEnable": "$value"}]},
     },
 }
 
@@ -95,6 +122,8 @@ GARAGE_DOOR_V2 = _replace(
     payloads={"Appliance.GarageDoor.State": _DOOR_PAYLOAD})
 GARAGE_CONFIG_V2 = _replace(
     GARAGE_CONFIG, version="2.0.0",
+    state=_CONFIG_STATE,
+    commands=_CONFIG_COMMANDS,
     payloads={"Appliance.GarageDoor.MultipleConfig": _CONFIG_PAYLOAD})
 
 GARAGE_CAPABILITIES = (

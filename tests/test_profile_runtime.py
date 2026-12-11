@@ -747,3 +747,35 @@ def test_energy_day_and_hour_reset_at_local_boundaries():
     assert round(device.entities["energy_total"].values["value"], 6) ==         round(1000 * 120 / 3_600_000, 6)
     assert round(device.entities["energy_today"].values["value"], 6) ==         round(1000 * 120 / 3_600_000, 6)
     assert round(device.entities["energy_hour"].values["value"], 6) ==         round(1000 * 120 / 3_600_000, 6)
+
+
+def test_state_select_last_reads_the_most_recent_item():
+    data = {
+        "schema_version": 2,
+        "profile": {"id": "test.select-last", "version": "1"},
+        "match": {"type": ["mss310"]},
+        "payloads": {TOGGLE_NS: {
+            "methods": ["GETACK", "PUSH"],
+            "content": "sensor_fast",
+            "fields": {"consumptionx": {"type": "array", "items": {
+                "type": "object",
+                "fields": {"time": {"type": "integer"},
+                           "value": {"type": "integer"}}}}},
+        }},
+        "entities": [{
+            "key": "consumption", "platform": "sensor", "channel": 0,
+            "state": {
+                "namespace": TOGGLE_NS,
+                "channel": "$channel",
+                "select": {"path": "consumptionx", "key": "time",
+                           "last": True},
+                "fields": {"value": "value"},
+            },
+        }],
+    }
+    runtime = DeviceRuntime("u1", compile_data(data))
+    runtime.dispatch(TOGGLE_NS, "PUSH", {"consumptionx": [
+        {"time": 20, "value": 20},
+        {"time": 10, "value": 10},
+    ]})
+    assert runtime.entities["consumption"].values["value"] == 20

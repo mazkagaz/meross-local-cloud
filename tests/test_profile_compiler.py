@@ -1366,3 +1366,31 @@ def test_behavior_without_registry_is_a_compile_error():
     compiled = compile_profile(meta(data))
 
     assert any("unknown module" in error for error in compiled.errors)
+
+
+def test_state_select_last_is_compiled():
+    data = doc(
+        entities=[{
+            "key": "consumption",
+            "platform": "sensor",
+            "channel": 0,
+            "state": {
+                "namespace": TOGGLE_NS,
+                "channel": "$channel",
+                "select": {"path": "consumptionx", "key": "time",
+                           "last": True},
+                "fields": {"value": "value"},
+            },
+        }],
+        payloads={TOGGLE_NS: {
+            "methods": ["GETACK", "PUSH"],
+            "content": "sensor_fast",
+            "fields": {"consumptionx": {"type": "array", "items": {
+                "type": "object",
+                "fields": {"time": {"type": "integer"},
+                           "value": {"type": "integer"}}}}},
+        }},
+    )
+    compiled = compile_profile(meta(data))
+    assert compiled.errors == []
+    assert compiled.entities["consumption"].state.select_last is True

@@ -223,8 +223,12 @@ class DeviceRuntime:
                spec: StateSpec, document: Dict[str, Any]) -> int:
         applied = 0
         if spec.select_path is not None:
-            document = _select_by_channel(
-                document, spec.select_path, spec.select_key, spec.channel)
+            document = (
+                _select_last(document, spec.select_path, spec.select_key)
+                if spec.select_last else
+                _select_by_channel(
+                    document, spec.select_path, spec.select_key,
+                    spec.channel))
             if document is None:
                 return 0
         elif spec.channel is not None:
@@ -263,6 +267,21 @@ class DeviceRuntime:
             except Exception as err:  # noqa: BLE001 - never break dispatch
                 self._error(f"{entity.key}: {type(err).__name__}")
         return applied
+
+
+def _select_last(document: Dict[str, Any], path: str,
+                 key: str) -> Optional[Dict[str, Any]]:
+    items = get_path(document, path)
+    if isinstance(items, dict):
+        return items
+    if not isinstance(items, (list, tuple)) or not items:
+        return None
+    dicts = [item for item in items if isinstance(item, dict)]
+    if not dicts:
+        return None
+    if key:
+        return max(dicts, key=lambda item: item.get(key) or 0)
+    return dicts[-1]
 
 
 def _select_by_channel(document: Dict[str, Any], path: str, key: str,
