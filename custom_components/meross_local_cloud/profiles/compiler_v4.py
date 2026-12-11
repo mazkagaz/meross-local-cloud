@@ -645,6 +645,11 @@ def compile_profile_v4(
                 _compile_bound_entity(
                     profile, template, identity, selected_caps, compiled,
                     ability_set, options, module.plan_transform)
+            if module.runtime_fn is not None:
+                compiled.module_behaviors = tuple(
+                    compiled.module_behaviors) + (
+                        (_RuntimeAdapter(module.runtime_fn),
+                         dict(options)),)
             continue
         if module.builder is not None:
             _build_module(

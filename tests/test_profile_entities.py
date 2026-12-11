@@ -1334,6 +1334,8 @@ async def test_garage_v3_cover_entity_uses_open_state_and_commands(hass):
     assert entity.is_closed is False
     await entity.async_open_cover()
     assert adapter.sent[-1][3] == {"state": {"channel": 0, "open": 1}}
+    await entity.async_close_cover()
+    assert adapter.sent[-1][3] == {"state": {"channel": 0, "open": 0}}
 
 
 async def test_hub_v3_online_binary_sensor_follows_state(hass):
@@ -1370,3 +1372,6 @@ async def test_thermostat_v3_climate_entity_follows_mode_frame(hass):
     await hass.async_block_till_done()
     assert entity.current_temperature == pytest.approx(21.0)
     assert entity.target_temperature == pytest.approx(22.0)
+
+    await entity.async_set_temperature(temperature=22.0)
+    assert adapter.sent[-1][3]["mode"][0]["targetTemp"] == 220

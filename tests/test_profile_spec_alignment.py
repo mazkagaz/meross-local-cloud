@@ -453,3 +453,18 @@ def test_hub_v3_matches_the_v2_module_and_keeps_subdevices():
     assert _normalized(v2) == _normalized(v3)
     assert len(v3.subdevices) == len(v2.subdevices) == 7
     assert "online" in v3.plans
+
+
+def test_f_family_modules_report_missing_capabilities():
+    for name, module, ability in (
+            ("mts200_v4.yaml", "meross.thermostat",
+             "Appliance.Control.Thermostat.Mode"),
+            ("garage_v4.yaml", "meross.garage",
+             "Appliance.GarageDoor.State"),
+            ("msh300_v4.yaml", "meross.hub", "Appliance.System.Online")):
+        compiled = _compile_with_modules(
+            name, [], {module: "3"})
+        assert compiled.errors, name
+        assert not any(
+            item.requires and ability in item.requires
+            for item in compiled.entities.values())
