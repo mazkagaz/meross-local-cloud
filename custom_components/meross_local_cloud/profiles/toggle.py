@@ -1,6 +1,8 @@
 """Schema 4 toggle entity module."""
 from __future__ import annotations
 
+from dataclasses import replace as _replace
+
 from .entity_modules import (
     CapabilityCandidate,
     CapabilityGroup,
@@ -37,6 +39,22 @@ TOGGLE_MODULE = EntityModuleDefinition(
     runtime="toggle_runtime@1",
 )
 
+def _toggle_transform(plan, options):
+    shape = (
+        (options.get("capabilities") or {}).get("onoff", {})
+        .get("options", {}).get("payload_shape")
+    )
+    if shape != "array":
+        return plan
+    commands = {}
+    for name, command in plan.commands.items():
+        payload = dict(command.payload)
+        if isinstance(payload.get("togglex"), dict):
+            payload["togglex"] = [payload["togglex"]]
+        commands[name] = _replace(command, payload=payload)
+    return _replace(plan, commands=commands)
+
+
 TOGGLE_MODULE_V3 = EntityModuleDefinition(
     name="meross.toggle",
     version="3",
@@ -69,6 +87,7 @@ TOGGLE_MODULE_V3 = EntityModuleDefinition(
         "additionalProperties": True,
     },
     runtime="toggle_runtime@1",
+    plan_transform=_toggle_transform,
 )
 
 __all__ = ["TOGGLE_MODULE", "TOGGLE_MODULE_V3"]

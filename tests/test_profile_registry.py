@@ -390,3 +390,14 @@ def test_schema4_profile_is_loaded_by_engine_3():
     assert list(registry.profiles) == ["meross.schema4"]
     assert registry.skipped == []
     assert registry.requires_integration_update is False
+
+
+def test_engine_3_2_skips_slim_and_loads_full_fallback(monkeypatch):
+    from custom_components.meross_local_cloud.profiles import registry as mod
+
+    monkeypatch.setattr(mod, "ENGINE_VERSION", "3.2.0")
+    registry = ProfileRegistry.from_catalog(catalog(
+        entry("slim", ">=3.3"), entry("full", ">=3.2")))
+
+    assert sorted(registry.profiles) == ["full"]
+    assert [item.id for item in registry.skipped] == ["slim"]
