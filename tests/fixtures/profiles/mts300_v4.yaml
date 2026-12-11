@@ -1,0 +1,59 @@
+schema_version: 4
+profile:
+  id: meross.mts300.v4
+  version: 2026.11.0
+  requires_engine: '>=3.2'
+match:
+  type:
+  - mts3
+  - mts9
+  priority: 100
+payloads:
+  Appliance.Control.Thermostat.Mode:
+    methods:
+    - GET
+    - SET
+    - GETACK
+    - SETACK
+    - PUSH
+    content: control
+    fields:
+      mode:
+        type: array
+        items:
+          type: object
+          fields:
+            channel:
+              type: integer
+            onoff:
+              type: integer
+              values:
+                0: false
+                1: true
+            mode:
+              type: integer
+            state:
+              type: integer
+            currentTemp:
+              type: integer
+              unit: °C
+              scale: 0.01
+            targetTemp:
+              type: integer
+              unit: °C
+              scale: 0.01
+            min:
+              type: integer
+            max:
+              type: integer
+entities:
+- key: climate
+  platform: climate
+  channel: 0
+  name: Thermostat
+modules:
+- name: meross.thermostat
+  version: '2'
+  options:
+    family: mts300
+    channel: 0

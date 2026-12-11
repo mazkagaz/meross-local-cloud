@@ -11,8 +11,8 @@ from custom_components.meross_local_cloud.profiles import (
 def test_manifest_contains_entity_modules_and_capabilities():
     manifest = build_engine_manifest()
 
-    assert manifest["engine"] == "3.1.0"
-    assert manifest["version"] == "3.1.0"
+    assert manifest["engine"] == "3.2.0"
+    assert manifest["version"] == "3.2.0"
     assert manifest["schema"] == 4
     assert manifest["module_fingerprint"] == DEFAULT_ENTITY_MODULES.fingerprint
     assert manifest["capability_fingerprint"] == DEFAULT_CAPABILITIES.fingerprint

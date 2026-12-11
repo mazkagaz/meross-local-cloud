@@ -1,0 +1,151 @@
+"""Frame-driven schema 3 / schema 4 parity for the activated M3 profiles."""
+from __future__ import annotations
+
+from dataclasses import asdict
+from pathlib import Path
+
+import yaml
+
+from device_simulator import MSL610Simulator, MRS100Simulator
+from helpers import start_adapter_with_bus
+from mqtt_bus import InMemoryMqttBus
+
+from custom_components.meross_local_cloud.common import calculate_id
+from custom_components.meross_local_cloud.profiles import (
+    ENGINE_VERSION,
+    ProfileMeta,
+    compile_profile,
+)
+
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "profiles"
+UUID = "00000000-0000-0000-0000-000000000001"
+
+
+def _entry(name, requires=None):
+    data = yaml.safe_load((FIXTURES / name).read_text(encoding="utf-8"))
+    return {
+        "id": data["profile"]["id"],
+        "version": data["profile"]["version"],
+        "requires_engine": requires,
+        "hash": "functional",
+        "profile": data,
+    }
+
+
+def _compile(name, abilities):
+    data = yaml.safe_load((FIXTURES / name).read_text(encoding="utf-8"))
+    meta = ProfileMeta(
+        id=data["profile"]["id"], version=data["profile"]["version"],
+        source="test", digest=None,
+        requires_engine=data["profile"].get("requires_engine"), data=data)
+    return compile_profile(meta, abilities)
+
+
+def _normalized(compiled):
+    result = {}
+    for key, entity in compiled.entities.items():
+        item = asdict(entity)
+        for field in ("uid", "capabilities", "requires"):
+            item.pop(field, None)
+        result[key] = item
+    return result
+
+
+def _unique_ids(compiled):
+    return {
+        key: calculate_id(entity.platform, UUID, entity.channel or 0,
+                          list(entity.legacy_classifiers))
+        for key, entity in compiled.entities.items()
+    }
+
+
+async def _assert_migration(hass, simulator, v3_name, v4_name, v4_id,
+                            abilities):
+    bus = InMemoryMqttBus()
+    bus.add(simulator)
+    catalog = {
+        "schema_version": 1,
+        "revision": "rev1",
+        "engine": {"version": ENGINE_VERSION, "modules": []},
+        "profiles": [
+            _entry(v3_name),
+            _entry(v4_name, requires=">=3.2"),
+        ],
+    }
+    adapter = await start_adapter_with_bus(
+        hass, bus, [], [simulator.uuid], catalog)
+    runtime = adapter.runtimes[simulator.uuid]
+    try:
+        assert runtime.profile.profile_id == v4_id
+        v3 = _compile(v3_name, abilities)
+        assert _normalized(v3) == _normalized(runtime.profile)
+        assert _unique_ids(v3) == _unique_ids(runtime.profile)
+    finally:
+        await adapter.async_stop()
+
+
+async def test_msl610_schema3_schema4_parity(hass):
+    await _assert_migration(
+        hass, MSL610Simulator(), "msl610.yaml", "msl610_v4.yaml",
+        "meross.msl610.v4",
+        ["Appliance.Control.Light", "Appliance.Control.ToggleX"])
+
+
+async def test_mrs100_schema3_schema4_parity(hass):
+    await _assert_migration(
+        hass, MRS100Simulator(), "mrs100.yaml", "mrs100_v4.yaml",
+        "meross.mrs100.v4",
+        ["Appliance.RollerShutter.State", "Appliance.RollerShutter.Position",
+         "Appliance.RollerShutter.Config", "Appliance.RollerShutter.Adjust",
+         "Appliance.Control.Light"])
+
+
+async def test_msl610_v4_commands_are_applied(hass):
+    simulator = MSL610Simulator()
+    bus = InMemoryMqttBus()
+    bus.add(simulator)
+    catalog = {
+        "schema_version": 1, "revision": "rev1",
+        "engine": {"version": ENGINE_VERSION, "modules": []},
+        "profiles": [_entry("msl610.yaml"),
+                     _entry("msl610_v4.yaml", requires=">=3.2")],
+    }
+    adapter = await start_adapter_with_bus(
+        hass, bus, [], [simulator.uuid], catalog)
+    runtime = adapter.runtimes[simulator.uuid]
+    light = runtime.entities["light"].values
+    try:
+        simulator.emit_light()
+        simulator.emit_toggle()
+        from helpers import wait_for
+        assert await wait_for(lambda: light.get("brightness") == 50)
+        await adapter.async_send(
+            simulator.uuid, "Appliance.Control.Light", "SET",
+            {"channel": 0, "light": {"capacity": 4, "luminance": 30}})
+        assert simulator.light["luminance"] == 30
+        assert light["brightness"] == 30
+    finally:
+        await adapter.async_stop()
+
+
+async def test_mrs100_v4_position_is_applied(hass):
+    simulator = MRS100Simulator()
+    bus = InMemoryMqttBus()
+    bus.add(simulator)
+    catalog = {
+        "schema_version": 1, "revision": "rev1",
+        "engine": {"version": ENGINE_VERSION, "modules": []},
+        "profiles": [_entry("mrs100.yaml"),
+                     _entry("mrs100_v4.yaml", requires=">=3.2")],
+    }
+    adapter = await start_adapter_with_bus(
+        hass, bus, [], [simulator.uuid], catalog)
+    cover = adapter.runtimes[simulator.uuid].entities["cover"]
+    try:
+        await adapter.async_send(
+            simulator.uuid, "Appliance.RollerShutter.Position", "SET",
+            {"position": {"channel": 0, "position": 65}})
+        assert simulator.position == 65
+        assert cover.values["position"] == 65
+    finally:
+        await adapter.async_stop()

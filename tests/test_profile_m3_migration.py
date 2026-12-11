@@ -1,0 +1,71 @@
+"""Schema 3 / schema 4 parity for the M3 family fixtures."""
+from __future__ import annotations
+
+from dataclasses import asdict
+from pathlib import Path
+
+import yaml
+
+from custom_components.meross_local_cloud.common import calculate_id
+from custom_components.meross_local_cloud.profiles import ProfileMeta, compile_profile
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures" / "profiles"
+UUID = "00000000-0000-0000-0000-000000000001"
+
+CASES = (
+    ("msl610.yaml", "msl610_v4.yaml",
+     ["Appliance.Control.Light", "Appliance.Control.ToggleX"]),
+    ("mrs100.yaml", "mrs100_v4.yaml",
+     ["Appliance.RollerShutter.State", "Appliance.Control.Light"]),
+    ("mts200.yaml", "mts200_v4.yaml",
+     ["Appliance.Control.Thermostat.Mode"]),
+    ("mts300.yaml", "mts300_v4.yaml",
+     ["Appliance.Control.Thermostat.Mode"]),
+    ("garage.yaml", "garage_v4.yaml", ["Appliance.GarageDoor.State"]),
+    ("msh300.yaml", "msh300_v4.yaml", ["Appliance.System.Online"]),
+)
+
+
+def _compile(filename, abilities):
+    data = yaml.safe_load((FIXTURES / filename).read_text(encoding="utf-8"))
+    meta = ProfileMeta(
+        id=data["profile"]["id"], version=data["profile"].get("version"),
+        source="test", digest=None,
+        requires_engine=data["profile"].get("requires_engine"), data=data)
+    return compile_profile(meta, abilities)
+
+
+def _unique_ids(compiled):
+    return {
+        key: calculate_id(entity.platform, UUID, entity.channel or 0,
+                          list(entity.legacy_classifiers))
+        for key, entity in compiled.entities.items()
+    }
+
+
+def _subdevices(compiled):
+    return [
+        (template.name, template.match, _entities(template))
+        for template in compiled.subdevices
+    ]
+
+
+def _entities(container):
+    result = {}
+    entities = getattr(container, "entities", container)
+    for key, entity in entities.items():
+        item = asdict(entity)
+        for field in ("uid", "capabilities", "requires"):
+            item.pop(field, None)
+        result[key] = item
+    return result
+
+
+def test_m3_family_parity():
+    for v3_name, v4_name, abilities in CASES:
+        v3 = _compile(v3_name, abilities)
+        v4 = _compile(v4_name, abilities)
+        assert v4.errors == []
+        assert _entities(v3) == _entities(v4), v4_name
+        assert _unique_ids(v3) == _unique_ids(v4), v4_name
+        assert _subdevices(v3) == _subdevices(v4), v4_name

@@ -63,7 +63,10 @@
           "tests/test_profile_manifest.py",
           "tests/test_profile_energy_caps.py",
           "tests/test_profile_energy_entity.py",
-          "tests/test_profile_mss_migration.py"
+          "tests/test_profile_mss_migration.py",
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
         ]
       },
       {
@@ -98,7 +101,10 @@
           "tests/test_profile_manifest.py",
           "tests/test_profile_energy_caps.py",
           "tests/test_profile_energy_entity.py",
-          "tests/test_profile_mss_migration.py"
+          "tests/test_profile_mss_migration.py",
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
         ]
       },
       {
@@ -213,7 +219,10 @@
         "source": "custom_components/meross_local_cloud/profiles/constants.py",
         "tests": [
           "tests/test_profile_parity.py",
-          "tests/test_profile_registry.py"
+          "tests/test_profile_registry.py",
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
         ]
       },
       {
@@ -229,6 +238,94 @@
           "tests/test_broker_start_retry.py",
           "tests/test_broker_profiles_adapter.py",
           "tests/functional/test_startup_retry_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/family_helpers.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/light_caps.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/cover_caps.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/thermostat_caps.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/garage_caps.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/hub_caps.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/light_entity.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/cover_entity.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/thermostat_entity.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/garage_entity.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
+        ]
+      },
+      {
+        "source": "custom_components/meross_local_cloud/profiles/hub_entity.py",
+        "tests": [
+          "tests/test_profile_m3_modules.py",
+          "tests/test_profile_m3_migration.py",
+          "tests/functional/test_m3_schema4_migration_functional.py"
         ]
       }
     ]

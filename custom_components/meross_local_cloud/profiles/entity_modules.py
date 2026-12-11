@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass, field as dc_field
-from typing import Any, Dict, Iterable, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Tuple
 
 
 class EntityModuleContractError(ValueError):
@@ -42,6 +42,30 @@ Composition = CapabilityGroup | CapabilityCandidate
 
 
 @dataclass(frozen=True)
+class EntityModuleBuildContext:
+    """Inputs available to a module entity builder."""
+
+    profile_id: str
+    data: Mapping[str, Any]
+    identities: Mapping[str, Mapping[str, Any]]
+    options: Mapping[str, Any]
+    abilities: frozenset[str]
+    capabilities: Any
+
+
+@dataclass(frozen=True)
+class ModuleBuild:
+    """Raw schema 3 style declarations produced by a module builder."""
+
+    entities: Tuple[Mapping[str, Any], ...] = ()
+    subdevices: Tuple[Mapping[str, Any], ...] = ()
+
+
+EntityBuilder = Callable[[EntityModuleBuildContext], ModuleBuild]
+RuntimeFactory = Callable[[Any, Mapping[str, Any]], Any]
+
+
+@dataclass(frozen=True)
 class EntityModuleDefinition:
     name: str
     version: str
@@ -50,6 +74,8 @@ class EntityModuleDefinition:
     composes: Tuple[Composition, ...] = ()
     options_schema: Mapping[str, Any] = dc_field(default_factory=dict)
     runtime: Optional[str] = None
+    builder: Optional[EntityBuilder] = None
+    runtime_fn: Optional[RuntimeFactory] = None
 
     def manifest(self) -> Dict[str, Any]:
         composes = []
@@ -133,7 +159,9 @@ __all__ = [
     "Composition",
     "EMPTY_ENTITY_MODULES",
     "EntityModuleContractError",
+    "EntityModuleBuildContext",
     "EntityModuleDefinition",
     "EntityModuleRegistry",
     "EntityTemplate",
+    "ModuleBuild",
 ]
