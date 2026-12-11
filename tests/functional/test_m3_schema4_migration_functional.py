@@ -212,3 +212,26 @@ async def test_documented_overlap_compiles_in_ha_context(hass):
     assert compiled.namespaces[
         "Appliance.RollerShutter.Position"].fields["position"] == {
             "type": "integer"}
+
+
+async def test_m3_2_b_capabilities_own_payloads_in_ha_context(hass):
+    from custom_components.meross_local_cloud.profiles import (
+        DEFAULT_CAPABILITIES,
+    )
+
+    for name, namespace in (
+            ("meross.cap.energy.electricity", "Appliance.Control.Electricity"),
+            ("meross.cap.energy.electricityx", "Appliance.Control.ElectricityX"),
+            ("meross.cap.energy.consumptionx", "Appliance.Control.ConsumptionX"),
+            ("meross.cap.energy.consumptionh", "Appliance.Control.ConsumptionH"),
+            ("meross.cap.thermostat.mode",
+             "Appliance.Control.Thermostat.Mode"),
+            ("meross.cap.thermostat.schedule",
+             "Appliance.Control.Thermostat.Schedule"),
+            ("meross.cap.garage.door", "Appliance.GarageDoor.State"),
+            ("meross.cap.garage.config",
+             "Appliance.GarageDoor.MultipleConfig"),
+            ("meross.cap.hub.online", "Appliance.System.Online")):
+        capability = DEFAULT_CAPABILITIES.find(name, "^2")
+        assert capability is not None, name
+        assert namespace in capability.payloads, name

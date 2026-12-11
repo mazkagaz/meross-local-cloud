@@ -10,6 +10,7 @@ match:
   priority: 100
 payloads:
   Appliance.Control.Thermostat.Mode:
+    x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
     - GET
     - SET

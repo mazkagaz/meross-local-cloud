@@ -1,6 +1,8 @@
 """Schema 4 thermostat capabilities."""
 from __future__ import annotations
 
+from dataclasses import replace as _replace
+
 from .capabilities import CapabilityDefinition
 
 THERMOSTAT_MODE = CapabilityDefinition(
@@ -62,3 +64,55 @@ THERMOSTAT_CAPABILITIES = (THERMOSTAT_MODE, THERMOSTAT_SCHEDULE)
 
 __all__ = ["THERMOSTAT_CAPABILITIES", "THERMOSTAT_MODE",
            "THERMOSTAT_SCHEDULE"]
+
+
+
+_MODE_PAYLOAD = {
+    "methods": ["GET", "SET", "GETACK", "SETACK", "PUSH"],
+    "content": "control",
+    "fields": {
+        "mode": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "fields": {
+                    "channel": {"type": "integer"},
+                    "onoff": {"type": "integer", "values": {0: False, 1: True}},
+                    "mode": {"type": "integer"},
+                    "state": {"type": "integer"},
+                    "currentTemp": {"type": "integer", "unit": "°C"},
+                    "targetTemp": {"type": "integer", "unit": "°C"},
+                    "min": {"type": "integer"},
+                    "max": {"type": "integer"},
+                },
+            },
+        },
+    },
+}
+_SCHEDULE_FIELDS = {
+    day: {"type": "array", "items": {
+        "type": "array", "items": {"type": "integer"}}}
+    for day in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+}
+_SCHEDULE_PAYLOAD = {
+    "methods": ["GET", "SET", "GETACK", "SETACK", "PUSH"],
+    "content": "control",
+    "fields": _SCHEDULE_FIELDS,
+}
+
+THERMOSTAT_MODE_V2 = _replace(
+    THERMOSTAT_MODE, version="2.0.0",
+    payloads={"Appliance.Control.Thermostat.Mode": _MODE_PAYLOAD})
+THERMOSTAT_SCHEDULE_V2 = _replace(
+    THERMOSTAT_SCHEDULE, version="2.0.0",
+    payloads={
+        "Appliance.Control.Thermostat.Schedule": _SCHEDULE_PAYLOAD,
+        "Appliance.Control.Thermostat.ScheduleB": _SCHEDULE_PAYLOAD,
+    })
+
+THERMOSTAT_CAPABILITIES = (
+    THERMOSTAT_MODE, THERMOSTAT_SCHEDULE,
+    THERMOSTAT_MODE_V2, THERMOSTAT_SCHEDULE_V2,
+)
+
+__all__ += ["THERMOSTAT_MODE_V2", "THERMOSTAT_SCHEDULE_V2"]

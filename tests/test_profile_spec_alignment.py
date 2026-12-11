@@ -163,3 +163,54 @@ def test_empty_overlap_justification_is_rejected():
         ])
     assert any("non-empty x-allow-overlap" in error
                for error in compiled.errors)
+
+
+def test_m3_2_b_capabilities_own_their_payloads():
+    expected = {
+        ("meross.cap.energy.electricity", "Appliance.Control.Electricity"),
+        ("meross.cap.energy.electricityx", "Appliance.Control.ElectricityX"),
+        ("meross.cap.energy.consumptionx", "Appliance.Control.ConsumptionX"),
+        ("meross.cap.energy.consumptionh", "Appliance.Control.ConsumptionH"),
+        ("meross.cap.thermostat.mode", "Appliance.Control.Thermostat.Mode"),
+        ("meross.cap.thermostat.schedule",
+         "Appliance.Control.Thermostat.Schedule"),
+        ("meross.cap.garage.door", "Appliance.GarageDoor.State"),
+        ("meross.cap.garage.config",
+         "Appliance.GarageDoor.MultipleConfig"),
+        ("meross.cap.hub.online", "Appliance.System.Online"),
+    }
+    for name, namespace in expected:
+        capability = DEFAULT_CAPABILITIES.find(name, "^2")
+        assert capability is not None, name
+        assert namespace in capability.payloads, name
+
+
+def test_m3_2_b_namespaces_are_globally_owned():
+    for namespace in (
+            "Appliance.Control.Electricity", "Appliance.Control.ElectricityX",
+            "Appliance.Control.ConsumptionX", "Appliance.Control.ConsumptionH",
+            "Appliance.Control.Thermostat.Mode",
+            "Appliance.Control.Thermostat.Schedule",
+            "Appliance.GarageDoor.State",
+            "Appliance.GarageDoor.MultipleConfig",
+            "Appliance.System.Online"):
+        data = {
+            "schema_version": 4,
+            "profile": {"id": "test.owned", "version": "1",
+                        "requires_engine": ">=3.3"},
+            "match": {"type": ["test"]},
+            "payloads": {namespace: {
+                "methods": ["GETACK", "PUSH"], "content": "state",
+                "fields": {}}},
+            "entities": [],
+            "modules": [],
+        }
+        compiled = compile_profile(ProfileMeta(
+            id="test.owned", version="1", source="test", digest=None,
+            requires_engine=">=3.3", data=data), [])
+        assert any(namespace in error for error in compiled.errors), namespace
+        data["payloads"][namespace]["x-allow-overlap"] = "capture variant"
+        allowed = compile_profile(ProfileMeta(
+            id="test.owned", version="1", source="test", digest=None,
+            requires_engine=">=3.3", data=data), [])
+        assert not any(namespace in error for error in allowed.errors), namespace

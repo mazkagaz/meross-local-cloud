@@ -1,6 +1,8 @@
 """Schema 4 hub capabilities."""
 from __future__ import annotations
 
+from dataclasses import replace as _replace
+
 from .capabilities import CapabilityDefinition
 
 HUB_ONLINE = CapabilityDefinition(
@@ -18,3 +20,24 @@ HUB_ONLINE = CapabilityDefinition(
 HUB_CAPABILITIES = (HUB_ONLINE,)
 
 __all__ = ["HUB_CAPABILITIES", "HUB_ONLINE"]
+
+
+
+_ONLINE_PAYLOAD = {
+    "methods": ["GETACK", "PUSH"],
+    "content": "state",
+    "fields": {
+        "online": {
+            "type": "object",
+            "fields": {"status": {"type": "integer"}},
+        },
+    },
+}
+
+HUB_ONLINE_V2 = _replace(
+    HUB_ONLINE, version="2.0.0",
+    payloads={"Appliance.System.Online": _ONLINE_PAYLOAD})
+
+HUB_CAPABILITIES = (HUB_ONLINE, HUB_ONLINE_V2)
+
+__all__ += ["HUB_ONLINE_V2"]
