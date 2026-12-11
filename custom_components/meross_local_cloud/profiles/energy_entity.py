@@ -15,18 +15,18 @@ ENERGY_ENTITY_MODULE = EntityModuleDefinition(
     min_engine=">=3.1",
     entities=(
         EntityTemplate(
-            key="power", platform="sensor", field="power",
-            defaults={"device_class": "power", "unit": "W"}),
+            key="power", platform="sensor", expose_capabilities=True, field="power",
+            defaults={"name": "Power", "device_class": "power", "unit": "W"}),
         EntityTemplate(
-            key="voltage", platform="sensor", field="voltage",
-            defaults={"device_class": "voltage", "unit": "V"}),
+            key="voltage", platform="sensor", expose_capabilities=True, field="voltage",
+            defaults={"name": "Voltage", "device_class": "voltage", "unit": "V"}),
         EntityTemplate(
-            key="current", platform="sensor", field="current",
-            defaults={"device_class": "current", "unit": "A"}),
+            key="current", platform="sensor", expose_capabilities=True, field="current",
+            defaults={"name": "Current", "device_class": "current", "unit": "A"}),
         EntityTemplate(
             key="consumption", platform="sensor", field="consumption",
             optional=True,
-            defaults={"device_class": "energy", "unit": "kWh"}),
+            defaults={"name": "Energy", "device_class": "energy", "unit": "kWh"}),
     ),
     composes=(
         CapabilityGroup(
@@ -58,20 +58,21 @@ ENERGY_ENTITY_MODULE_V3 = EntityModuleDefinition(
     min_engine=">=3.3",
     entities=(
         EntityTemplate(
-            key="power", platform="sensor",
-            defaults={"device_class": "power", "unit": "W"},
+            key="power", platform="sensor", expose_capabilities=True,
+            defaults={"name": "Power", "device_class": "power", "unit": "W"},
             state=(FieldBinding("electricity", "power", "value"),)),
         EntityTemplate(
-            key="voltage", platform="sensor",
-            defaults={"device_class": "voltage", "unit": "V"},
+            key="voltage", platform="sensor", expose_capabilities=True,
+            defaults={"name": "Voltage", "device_class": "voltage", "unit": "V"},
             state=(FieldBinding("electricity", "voltage", "value"),)),
         EntityTemplate(
-            key="current", platform="sensor",
-            defaults={"device_class": "current", "unit": "A"},
+            key="current", platform="sensor", expose_capabilities=True,
+            defaults={"name": "Current", "device_class": "current", "unit": "A"},
             state=(FieldBinding("electricity", "current", "value"),)),
         EntityTemplate(
             key="consumption", platform="sensor", optional=True,
-            defaults={"device_class": "energy", "unit": "kWh"},
+            expose_capabilities=True,
+            defaults={"name": "Energy", "device_class": "energy", "unit": "kWh"},
             state=(FieldBinding("electricity", "consumption", "value"),)),
     ),
     composes=(

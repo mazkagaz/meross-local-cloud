@@ -461,6 +461,12 @@ def _compile_bound_entity(
         raw["commands"] = commands
     if template.quirks:
         raw["quirks"] = [dict(item) for item in template.quirks]
+    if template.expose_capabilities:
+        merged = {}
+        for capability in selected.values():
+            merged.update(capability.fields)
+        if merged:
+            raw["capabilities"] = merged
     provenance_items = [
         Provenance("profile", profile.id, key),
         *((state_provenance or {}).values()),

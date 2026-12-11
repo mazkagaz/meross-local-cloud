@@ -2,22 +2,22 @@ schema_version: 4
 profile:
   id: meross.garage.v4
   version: 2026.11.0
-  requires_engine: '>=3.2'
+  requires_engine: ">=3.2"
 match:
   type:
-  - msg
-  - rsg
+    - msg
+    - rsg
   abilities:
     all:
-    - Appliance.GarageDoor.State
+      - Appliance.GarageDoor.State
   priority: 100
 payloads:
   Appliance.GarageDoor.State:
     x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
-    - GET
-    - GETACK
-    - PUSH
+      - GET
+      - GETACK
+      - PUSH
     content: state
     fields:
       state:
@@ -36,12 +36,12 @@ payloads:
           execute:
             type: integer
 entities:
-- key: door
-  platform: cover
-  channel: 0
-  name: Garage door
-  device_class: garage
+  - key: door
+    platform: cover
+    channel: 0
+    name: Garage door
+    device_class: garage
 modules:
-- name: meross.garage
-  version: '2'
-  options: {}
+  - name: meross.garage
+    version: "2"
+    options: {}

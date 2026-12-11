@@ -43,7 +43,7 @@ TOGGLE_MODULE_V3 = EntityModuleDefinition(
     min_engine=">=3.3",
     entities=(
         EntityTemplate(
-            key="switch", platform="switch",
+            key="switch", platform="switch", expose_capabilities=True,
             state=(FieldBinding("onoff", "onoff", "onoff"),),
             commands=(
                 CommandBinding("onoff", "turn_on"),

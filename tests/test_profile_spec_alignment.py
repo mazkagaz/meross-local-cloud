@@ -511,3 +511,23 @@ def test_consumptionx_runtime_selects_the_latest_day():
         ],
     }) > 0
     assert runtime.entities["consumption"].values["value"] == 20
+
+
+def test_activated_slim_profiles_compile():
+    cases = (
+        ("mss110_v4s", ["Appliance.Control.ToggleX"], {"switch"}),
+        ("mss305_v4s", ["Appliance.Control.ToggleX",
+                        "Appliance.Control.Electricity"],
+         {"switch", "power", "voltage", "current"}),
+        ("mss310_v4s", ["Appliance.Control.ToggleX",
+                        "Appliance.Control.Electricity"],
+         {"switch", "power", "voltage", "current", "consumption"}),
+        ("mts200_v4s", ["Appliance.Control.Thermostat.Mode"], {"climate"}),
+        ("mts300_v4s", ["Appliance.Control.Thermostat.Mode"], {"climate"}),
+        ("garage_v4s", ["Appliance.GarageDoor.State"], {"door"}),
+        ("msh300_v4s", ["Appliance.System.Online"], {"online"}),
+    )
+    for name, abilities, keys in cases:
+        compiled = _compile(f"{name}.yaml", abilities)
+        assert compiled.errors == [], name
+        assert keys <= set(compiled.entities), name

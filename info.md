@@ -28,7 +28,7 @@ supported: no official cloud credentials are used.
 | MSG100 (garage doors)    | Yes             | Reported working            |
 | Other catalog families   | Yes             | Not validated               |
 
-28 shipped profiles across the catalog.
+39 shipped profiles across the catalog.
 
 <!-- END SUPPORT SUMMARY -->
 

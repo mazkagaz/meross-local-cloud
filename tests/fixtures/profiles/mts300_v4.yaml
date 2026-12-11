@@ -2,21 +2,21 @@ schema_version: 4
 profile:
   id: meross.mts300.v4
   version: 2026.11.0
-  requires_engine: '>=3.2'
+  requires_engine: ">=3.2"
 match:
   type:
-  - mts3
-  - mts9
+    - mts3
+    - mts9
   priority: 100
 payloads:
   Appliance.Control.Thermostat.Mode:
     x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
     methods:
-    - GET
-    - SET
-    - GETACK
-    - SETACK
-    - PUSH
+      - GET
+      - SET
+      - GETACK
+      - SETACK
+      - PUSH
     content: control
     fields:
       mode:
@@ -48,13 +48,13 @@ payloads:
             max:
               type: integer
 entities:
-- key: climate
-  platform: climate
-  channel: 0
-  name: Thermostat
-modules:
-- name: meross.thermostat
-  version: '2'
-  options:
-    family: mts300
+  - key: climate
+    platform: climate
     channel: 0
+    name: Thermostat
+modules:
+  - name: meross.thermostat
+    version: "2"
+    options:
+      family: mts300
+      channel: 0

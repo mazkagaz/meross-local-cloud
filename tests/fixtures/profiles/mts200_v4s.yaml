@@ -1,0 +1,19 @@
+schema_version: 4
+profile:
+  id: meross.mts200.v4s
+  version: 2026.11.0
+  requires_engine: ">=3.3"
+match:
+  type:
+    - mts2
+  priority: 200
+entities:
+  - key: climate
+    platform: climate
+    channel: 0
+modules:
+  - name: meross.thermostat
+    version: "3"
+    options:
+      family: mts200
+      channel: 0

@@ -46,6 +46,7 @@ class EntityTemplate:
     commands: Tuple[CommandBinding, ...] = ()
     quirks: Tuple[Mapping[str, Any], ...] = ()
     channelless: bool = False
+    expose_capabilities: bool = False
 
 
 @dataclass(frozen=True)
