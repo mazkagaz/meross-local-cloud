@@ -2,6 +2,14 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.2.2 — stable profile update identity
+
+- make the per-device profile update entity keep a stable `unique_id`
+  independent of the active profile id;
+- migrate existing profile-id-based update entities in the HA registry;
+- keep the update entity name stable as `Profile`;
+- no device profile or entity identity is changed.
+
 ## 5.2.1 — M3.1 preparation fixes
 
 - allow schema 4 family builders to compile without an ability set, so tuning

@@ -812,16 +812,16 @@ async def test_update_entities_cover_hub_and_subdevices(hass):
     assert len(component.entities) == 2
     hub = next(
         item for item in component.entities
-        if item.unique_id == f"{DOMAIN}:hub1:update:meross.msh300")
+        if item.unique_id == f"{DOMAIN}:hub1:update:profile")
     sub = next(
         item for item in component.entities
-        if item.unique_id.endswith("sub1:update:" + template.uid))
+        if item.unique_id == f"{DOMAIN}:hub1:sub1:update:profile")
     assert hub.device_info["name"] == "Hub Salon"
     assert hub.device_info["model"] == "msh300"
     assert hub.installed_version == device.profile.version
     assert hub.latest_version == device.profile.version
     assert hub.release_summary == device.profile.description
-    assert sub.title == "ms100 profile"
+    assert sub.title == "Profile"
     assert (sub.device_info.get("via_device_id")
             or sub.device_info.get("via_device"))
 
@@ -1013,7 +1013,7 @@ async def test_update_entity_ids_are_unique_across_hubs(hass):
     ids = [entity.unique_id for entity in updates.entities]
     assert len(ids) == 4
     assert len(ids) == len(set(ids))
-    assert f"{DOMAIN}:hub2:sub1:update:{first_template.uid}" in ids
+    assert f"{DOMAIN}:hub2:sub1:update:profile" in ids
 
 
 async def test_mrs100_backlight_switch_pending_and_movement(hass):
@@ -1087,3 +1087,41 @@ async def test_mrs100_cover_exposes_target_and_stop_reason(hass):
     assert cover.extra_state_attributes["movement"] == "stopped"
     assert cover.extra_state_attributes["target_position"] is None
     assert cover.extra_state_attributes["stop_reason"] == "manual"
+
+
+async def test_update_identity_migrates_profile_id_based_entries(hass):
+    from homeassistant.helpers import entity_registry as er
+
+    device = runtime("msl610")
+    adapter = FakeAdapter(device)
+    adapter._entry_id = "entry1"
+    config_entry = MockConfigEntry(domain=DOMAIN, entry_id="entry1")
+    config_entry.add_to_hass(hass)
+    registry = er.async_get(hass)
+    for suffix in ("meross.msl610.v4", "meross.msl610"):
+        registry.async_get_or_create(
+            domain="update", platform=DOMAIN,
+            unique_id=f"{DOMAIN}:{device.uuid}:update:{suffix}",
+            config_entry=config_entry,
+            suggested_object_id=f"profile_{suffix.replace('.', '_')}")
+    hass.data[DOMAIN] = {
+        BROKER_ADAPTER: adapter,
+        "ADDED_ENTITIES_IDS": set(),
+    }
+    component = EntityComponent(_LOGGER, HA_UPDATE, hass)
+
+    def add(entities, update_before_add=False):
+        hass.async_create_task(component.async_add_entities(
+            entities, update_before_add=update_before_add))
+
+    async_setup_profile_updates(hass, config_entry, add)
+    await hass.async_block_till_done()
+
+    remaining = [
+        item.unique_id
+        for item in er.async_entries_for_config_entry(
+            registry, config_entry.entry_id)
+        if item.domain == "update"
+    ]
+    assert remaining == [f"{DOMAIN}:{device.uuid}:update:profile"]
+    assert len(component.entities) == 1

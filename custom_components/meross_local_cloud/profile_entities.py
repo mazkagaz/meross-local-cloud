@@ -50,6 +50,7 @@ from homeassistant.components.update import (
 from homeassistant.const import UnitOfTemperature
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity, EntityCategory
 from homeassistant.util import dt as dt_util
@@ -969,6 +970,15 @@ class ProfileHumidifier(ProfileBaseEntity, HumidifierEntity):
         await self._send("turn_off")
 
 
+def _update_unique_id(device_uuid: str,
+                      subdevice_id: Optional[str] = None) -> str:
+    """Return the stable update identity for a device or subdevice."""
+    if subdevice_id is not None:
+        return (
+            f"{DOMAIN}:{device_uuid}:{subdevice_id}:update:profile")
+    return f"{DOMAIN}:{device_uuid}:update:profile"
+
+
 class ProfileUpdateEntity(UpdateEntity):
     """Surface the profile applied to a device and allow re-applying it."""
 
@@ -982,21 +992,12 @@ class ProfileUpdateEntity(UpdateEntity):
         self._runtime = runtime
         self._subdevice_id = subdevice_id
         self._template = template
-        if subdevice_id is not None:
-            self._attr_unique_id = (
-                f"{DOMAIN}:{subdevice_id}:update:{template.uid}")
-            self._attr_title = f"{template.name or subdevice_id} profile"
-        else:
-            self._attr_unique_id = (
-                f"{DOMAIN}:{device_uuid}:update:{runtime.profile.profile_id}")
-            self._attr_title = f"{runtime.profile.profile_id} profile"
+        self._attr_unique_id = _update_unique_id(device_uuid, subdevice_id)
+        self._attr_title = "Profile"
 
     def use_device_scoped_unique_id(self) -> None:
-        """Add the hub UUID when two subdevices share the same id."""
-        if self._subdevice_id is not None:
-            self._attr_unique_id = (
-                f"{DOMAIN}:{self._device_uuid}:{self._subdevice_id}"
-                f":update:{self._template.uid}")
+        """The stable identity is already device scoped."""
+        return None
 
     @property
     def available(self) -> bool:
@@ -1047,6 +1048,63 @@ class ProfileUpdateEntity(UpdateEntity):
         await self._adapter.async_reload_entry()
 
 
+def _async_migrate_profile_update_unique_ids(hass, config_entry,
+                                                 adapter) -> None:
+    """Migrate profile-id-based update identities to the stable identity."""
+    entry_id = getattr(config_entry, "entry_id", None)
+    if not entry_id:
+        return
+    registry = er.async_get(hass)
+    entries = list(er.async_entries_for_config_entry(registry, entry_id))
+    targets = {}
+    for device_uuid, runtime in adapter.runtimes.items():
+        targets[_update_unique_id(device_uuid)] = (
+            (f"{DOMAIN}:{device_uuid}:update:",),
+            runtime.profile.profile_id,
+        )
+        for subdevice_id, subdevice in runtime.subdevices.items():
+            targets[_update_unique_id(device_uuid, subdevice_id)] = (
+                (
+                    f"{DOMAIN}:{device_uuid}:{subdevice_id}:update:",
+                    f"{DOMAIN}:{subdevice_id}:update:",
+                ),
+                subdevice.template.uid,
+            )
+    for target, (prefixes, preferred) in targets.items():
+        if not isinstance(preferred, str):
+            preferred = ""
+        current = next(
+            (item for item in entries
+             if item.domain == "update" and item.platform == DOMAIN
+             and item.unique_id == target), None)
+        stale = [
+            item for item in entries
+            if item is not current and item.domain == "update"
+            and item.platform == DOMAIN
+            and any(item.unique_id.startswith(prefix)
+                    for prefix in prefixes)
+        ]
+        if not stale:
+            continue
+        if current is not None:
+            for item in stale:
+                registry.async_remove(item.entity_id)
+            continue
+        stale.sort(key=lambda item: (
+            not item.unique_id.endswith(preferred), item.unique_id))
+        chosen, remaining = stale[0], stale[1:]
+        try:
+            registry.async_update_entity(
+                chosen.entity_id, new_unique_id=target)
+        except ValueError:
+            _LOGGER.debug(
+                "Cannot migrate update entity %s to %s",
+                chosen.entity_id, target, exc_info=True)
+            continue
+        for item in remaining:
+            registry.async_remove(item.entity_id)
+
+
 def async_setup_profile_updates(hass, config_entry, async_add_entities
                                 ) -> None:
     data = hass.data.get(DOMAIN, {})
@@ -1055,6 +1113,7 @@ def async_setup_profile_updates(hass, config_entry, async_add_entities
         return
     added = data.setdefault("ADDED_ENTITIES_IDS", set())
     sources = data.setdefault("ADDED_ENTITY_SOURCES", set())
+    _async_migrate_profile_update_unique_ids(hass, config_entry, adapter)
 
     def add_now() -> None:
         entities: List[Entity] = []
@@ -1194,6 +1253,7 @@ def async_setup_profile_entities(hass, config_entry, platform: str,
 
     added = data.setdefault("ADDED_ENTITIES_IDS", set())
     sources = data.setdefault("ADDED_ENTITY_SOURCES", set())
+    _async_migrate_profile_update_unique_ids(hass, config_entry, adapter)
 
     def add_now() -> None:
         entities: List[Entity] = []
