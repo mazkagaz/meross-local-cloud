@@ -7,6 +7,7 @@ from .entity_modules import (
     EntityModuleBuildContext,
     EntityModuleDefinition,
     EntityTemplate,
+    FieldBinding,
     ModuleBuild,
 )
 from .family_helpers import raw_identity
@@ -41,4 +42,24 @@ HUB_ENTITY_MODULE = EntityModuleDefinition(
     runtime_fn=HUB_MODULE.runtime,
 )
 
-__all__ = ["HUB_ENTITY_MODULE"]
+HUB_ENTITY_MODULE_V3 = EntityModuleDefinition(
+    name="meross.hub",
+    version="3",
+    min_engine=">=3.3",
+    entities=(
+        EntityTemplate(
+            key="online", platform="binary_sensor",
+            defaults={"name": "Hub online", "device_class": "connectivity",
+                      "entity_category": "diagnostic"},
+            state=(FieldBinding("online", "value", "value"),),
+            channelless=True,
+        ),
+    ),
+    composes=(CapabilityGroup("online", (CapabilityCandidate(
+        name="meross.cap.hub.online", range="^2", priority=10),)),),
+    options_schema={"type": "object", "additionalProperties": True},
+    runtime="hub_discovery@2",
+    runtime_fn=HUB_MODULE.runtime,
+)
+
+__all__ = ["HUB_ENTITY_MODULE", "HUB_ENTITY_MODULE_V3"]

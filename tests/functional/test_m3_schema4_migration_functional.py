@@ -266,3 +266,26 @@ async def test_toggle_and_energy_v3_modules_in_ha_context(hass):
     assert "power" in compiled.plans
     assert compiled.plans["switch"].command_provenance("turn_on").name == (
         "meross.cap.onoff.togglex")
+
+
+async def test_thermostat_garage_hub_v3_in_ha_context(hass):
+    cases = (
+        ("mts200_v4.yaml", {"meross.thermostat": "3"},
+         ["Appliance.Control.Thermostat.Mode"]),
+        ("garage_v4.yaml", {"meross.garage": "3"},
+         ["Appliance.GarageDoor.State"]),
+        ("msh300_v4.yaml", {"meross.hub": "3"},
+         ["Appliance.System.Online"]),
+    )
+    for name, versions, abilities in cases:
+        data = yaml.safe_load((FIXTURES / name).read_text(encoding="utf-8"))
+        data["modules"] = [
+            {**module, "version": versions.get(
+                module["name"], module["version"])}
+            for module in data["modules"]
+        ]
+        compiled = compile_profile(ProfileMeta(
+            id=data["profile"]["id"], version="1", source="test",
+            digest=None, requires_engine=">=3.3", data=data), abilities)
+        assert compiled.errors == [], name
+        assert compiled.plans, name

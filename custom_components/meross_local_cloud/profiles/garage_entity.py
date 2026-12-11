@@ -4,9 +4,11 @@ from __future__ import annotations
 from .entity_modules import (
     CapabilityCandidate,
     CapabilityGroup,
+    CommandBinding,
     EntityModuleBuildContext,
     EntityModuleDefinition,
     EntityTemplate,
+    FieldBinding,
     ModuleBuild,
 )
 from .family_helpers import raw_identity
@@ -46,4 +48,25 @@ GARAGE_ENTITY_MODULE = EntityModuleDefinition(
     builder=_build_garage,
 )
 
-__all__ = ["GARAGE_ENTITY_MODULE"]
+GARAGE_ENTITY_MODULE_V3 = EntityModuleDefinition(
+    name="meross.garage",
+    version="3",
+    min_engine=">=3.3",
+    entities=(
+        EntityTemplate(
+            key="door", platform="cover",
+            defaults={"name": "Garage door", "device_class": "garage"},
+            state=(FieldBinding("door", "open", "open"),),
+            commands=(
+                CommandBinding("door", "open"),
+                CommandBinding("door", "close"),
+            ),
+            quirks=({"name": "garage_door"},),
+        ),
+    ),
+    composes=(CapabilityGroup("door", (CapabilityCandidate(
+        name="meross.cap.garage.door", range="^2", priority=10),)),),
+    options_schema={"type": "object", "additionalProperties": True},
+)
+
+__all__ = ["GARAGE_ENTITY_MODULE", "GARAGE_ENTITY_MODULE_V3"]

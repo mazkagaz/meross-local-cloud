@@ -110,3 +110,16 @@ def test_m3_2_v2_capabilities_are_registered():
         capability = DEFAULT_CAPABILITIES.find(name, "^2")
         assert capability is not None
         assert namespace in capability.payloads
+
+
+def test_m3_2_f_v3_modules_use_v2_capabilities():
+    for name, capability in (
+            ("meross.thermostat", "meross.cap.thermostat.mode"),
+            ("meross.garage", "meross.cap.garage.door"),
+            ("meross.hub", "meross.cap.hub.online")):
+        module = DEFAULT_ENTITY_MODULES.get(name, "3")
+        assert module is not None, name
+        assert any(
+            candidate.name == capability and candidate.range == "^2"
+            for compose in module.composes
+            for candidate in getattr(compose, "candidates", ()))

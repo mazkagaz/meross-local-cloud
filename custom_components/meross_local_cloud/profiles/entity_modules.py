@@ -45,6 +45,7 @@ class EntityTemplate:
     movement: Tuple[FieldBinding, ...] = ()
     commands: Tuple[CommandBinding, ...] = ()
     quirks: Tuple[Mapping[str, Any], ...] = ()
+    channelless: bool = False
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,7 @@ class ModuleBuild:
 
 
 EntityBuilder = Callable[[EntityModuleBuildContext], ModuleBuild]
+PlanTransform = Callable[[Any, Mapping[str, Any]], Any]
 RuntimeFactory = Callable[[Any, Mapping[str, Any]], Any]
 
 
@@ -97,6 +99,7 @@ class EntityModuleDefinition:
     options_schema: Mapping[str, Any] = dc_field(default_factory=dict)
     runtime: Optional[str] = None
     builder: Optional[EntityBuilder] = None
+    plan_transform: Optional[PlanTransform] = None
     runtime_fn: Optional[RuntimeFactory] = None
 
     def manifest(self) -> Dict[str, Any]:
@@ -189,4 +192,5 @@ __all__ = [
     "FieldBinding",
     "CommandBinding",
     "ModuleBuild",
+    "PlanTransform",
 ]
