@@ -16,6 +16,24 @@ class EntityModuleContractError(ValueError):
 
 
 @dataclass(frozen=True)
+class FieldBinding:
+    group: str
+    field: str
+    key: str = "value"
+    movement: bool = False
+    scale: Optional[float] = None
+    offset: Optional[float] = None
+    on_values: Optional[Tuple[Any, ...]] = None
+
+
+@dataclass(frozen=True)
+class CommandBinding:
+    group: str
+    command: str
+    alias: str = ""
+
+
+@dataclass(frozen=True)
 class EntityTemplate:
     key: str
     platform: str
@@ -23,6 +41,10 @@ class EntityTemplate:
     state_key: str = "value"
     optional: bool = False
     defaults: Mapping[str, Any] = dc_field(default_factory=dict)
+    state: Tuple[FieldBinding, ...] = ()
+    movement: Tuple[FieldBinding, ...] = ()
+    commands: Tuple[CommandBinding, ...] = ()
+    quirks: Tuple[Mapping[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -104,6 +126,8 @@ class EntityModuleDefinition:
                         "key": entity.key,
                         "platform": entity.platform,
                         **({"field": entity.field} if entity.field else {}),
+                        **({"defaults": dict(entity.defaults)}
+                           if entity.defaults else {}),
                         **({"optional": True} if entity.optional else {}),
                     }
                     for entity in self.entities
@@ -163,5 +187,7 @@ __all__ = [
     "EntityModuleDefinition",
     "EntityModuleRegistry",
     "EntityTemplate",
+    "FieldBinding",
+    "CommandBinding",
     "ModuleBuild",
 ]

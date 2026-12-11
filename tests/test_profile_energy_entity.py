@@ -12,9 +12,12 @@ def test_energy_entity_module_manifest():
     assert manifest["name"] == "meross.energy"
     assert manifest["version"] == "2"
     assert manifest["provides"]["entities"][:3] == [
-        {"key": "power", "platform": "sensor", "field": "power"},
-        {"key": "voltage", "platform": "sensor", "field": "voltage"},
-        {"key": "current", "platform": "sensor", "field": "current"},
+        {"key": "power", "platform": "sensor", "field": "power",
+         "defaults": {"device_class": "power", "unit": "W"}},
+        {"key": "voltage", "platform": "sensor", "field": "voltage",
+         "defaults": {"device_class": "voltage", "unit": "V"}},
+        {"key": "current", "platform": "sensor", "field": "current",
+         "defaults": {"device_class": "current", "unit": "A"}},
     ]
     assert manifest["composes"][0]["candidates"][0]["name"] == (
         "meross.cap.energy.electricityx")

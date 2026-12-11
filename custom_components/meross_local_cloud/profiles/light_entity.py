@@ -4,9 +4,11 @@ from __future__ import annotations
 from .entity_modules import (
     CapabilityCandidate,
     CapabilityGroup,
+    CommandBinding,
     EntityModuleBuildContext,
     EntityModuleDefinition,
     EntityTemplate,
+    FieldBinding,
     ModuleBuild,
 )
 from .family_helpers import find_capability, raw_commands, raw_identity, raw_state
@@ -54,3 +56,34 @@ LIGHT_ENTITY_MODULE = EntityModuleDefinition(
 )
 
 __all__ = ["LIGHT_ENTITY_MODULE"]
+
+
+LIGHT_ENTITY_MODULE_V3 = EntityModuleDefinition(
+    name="meross.light",
+    version="3",
+    min_engine=">=3.3",
+    entities=(
+        EntityTemplate(
+            key="light",
+            platform="light",
+            state=(
+                FieldBinding("light", "brightness", "brightness"),
+                FieldBinding("light", "color_temp", "color_temp"),
+            ),
+            movement=(FieldBinding("onoff", "onoff", "onoff"),),
+            commands=tuple(
+                CommandBinding("light", name)
+                for name in ("turn_on", "turn_off", "set_brightness",
+                             "set_color_temp")),
+        ),
+    ),
+    composes=(
+        CapabilityGroup("light", (CapabilityCandidate(
+            name="meross.cap.light.light", range="^2", priority=10),)),
+        CapabilityGroup("onoff", (CapabilityCandidate(
+            name="meross.cap.onoff.togglex", range="^2", priority=20),)),
+    ),
+    options_schema={"type": "object", "additionalProperties": True},
+)
+
+__all__ = ["LIGHT_ENTITY_MODULE", "LIGHT_ENTITY_MODULE_V3"]

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Mapping, Optional
 
+from dataclasses import replace
+
 from .capabilities import CapabilityDefinition
 
 
@@ -66,6 +68,32 @@ LIGHT_LIGHT = CapabilityDefinition(
     parse_fn=_parse_light,
 )
 
-LIGHT_CAPABILITIES = (LIGHT_LIGHT,)
+LIGHT_LIGHT_V2 = replace(
+    LIGHT_LIGHT,
+    version="2.0.0",
+    payloads={
+        "Appliance.Control.Light": {
+            "methods": ["SET", "SETACK", "PUSH"],
+            "content": "control",
+            "fields": {
+                "channel": {"type": "integer"},
+                "capacity": {"type": "integer"},
+                "light": {
+                    "type": "object",
+                    "fields": {
+                        "channel": {"type": "integer"},
+                        "onoff": {"type": "integer"},
+                        "luminance": {"type": "integer", "unit": "%"},
+                        "temperature": {"type": "integer"},
+                        "capacity": {"type": "integer"},
+                        "effect": {"type": "integer"},
+                    },
+                },
+            },
+        },
+    },
+)
 
-__all__ = ["LIGHT_CAPABILITIES", "LIGHT_LIGHT"]
+LIGHT_CAPABILITIES = (LIGHT_LIGHT, LIGHT_LIGHT_V2)
+
+__all__ = ["LIGHT_CAPABILITIES", "LIGHT_LIGHT", "LIGHT_LIGHT_V2"]
