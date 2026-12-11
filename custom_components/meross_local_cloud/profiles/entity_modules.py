@@ -126,8 +126,7 @@ class EntityModuleDefinition:
                         "key": entity.key,
                         "platform": entity.platform,
                         **({"field": entity.field} if entity.field else {}),
-                        **({"defaults": dict(entity.defaults)}
-                           if entity.defaults else {}),
+                        "defaults": dict(entity.defaults),
                         **({"optional": True} if entity.optional else {}),
                     }
                     for entity in self.entities

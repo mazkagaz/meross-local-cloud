@@ -37,7 +37,9 @@ GARAGE_ENTITY_MODULE = EntityModuleDefinition(
     name="meross.garage",
     version="2",
     min_engine=">=3.2",
-    entities=(EntityTemplate(key="door", platform="cover"),),
+    entities=(EntityTemplate(
+        key="door", platform="cover",
+        defaults={"name": "Garage door", "device_class": "garage"}),),
     composes=(CapabilityGroup("door", (CapabilityCandidate(
         name=GARAGE_DOOR.name, range="^1", priority=10),)),),
     options_schema={"type": "object", "additionalProperties": True},

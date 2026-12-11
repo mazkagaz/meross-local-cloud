@@ -29,7 +29,10 @@ HUB_ENTITY_MODULE = EntityModuleDefinition(
     name="meross.hub",
     version="2",
     min_engine=">=3.2",
-    entities=(EntityTemplate(key="online", platform="binary_sensor"),),
+    entities=(EntityTemplate(
+        key="online", platform="binary_sensor",
+        defaults={"name": "Hub online", "device_class": "connectivity",
+                  "entity_category": "diagnostic"}),),
     composes=(CapabilityGroup("online", (CapabilityCandidate(
         name=HUB_ONLINE.name, range="^1", priority=10),)),),
     options_schema={"type": "object", "additionalProperties": True},
