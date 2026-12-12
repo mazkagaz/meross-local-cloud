@@ -2,6 +2,17 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.2.3 — profile update identity after discovery
+
+- run the update-entity identity migration when update entities are actually
+  added, after discovery has filled the device runtimes;
+- scan the whole entity registry so orphaned residues are removed;
+- keep the migrated `Profile` update identity stable across reloads;
+- add functional coverage for platform-before-probe, orphaned entries and
+  subdevices.
+
+English entries from 4.1.3 onward. Older entries remain in French.
+
 ## 5.2.2 — stable profile update identity
 
 - make the per-device profile update entity keep a stable `unique_id`
