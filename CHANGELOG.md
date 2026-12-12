@@ -18,8 +18,6 @@ English entries from 4.1.3 onward. Older entries remain in French.
 - redact list and exception log arguments as well as strings;
 - require a valid signature on the profile catalog and refuse unsigned catalogs.
 
-English entries from 4.1.3 onward. Older entries remain in French.
-
 ## 5.2.2 — stable profile update identity
 
 - make the per-device profile update entity keep a stable `unique_id`
