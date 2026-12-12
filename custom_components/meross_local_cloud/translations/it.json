@@ -2,7 +2,8 @@
   "config": {
     "abort": {
       "single_instance_allowed": "È consentita una sola configurazione di Meross Local Cloud.",
-      "reauth_successful": "Riautenticazione riuscita."
+      "reauth_successful": "Riautenticazione riuscita.",
+      "yaml_import_removed": "La configurazione YAML non è più supportata. Configura Meross Local Cloud da Impostazioni → Dispositivi e servizi."
     },
     "error": {
       "invalid_credentials": "Nome utente locale o password non validi.",

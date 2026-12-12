@@ -165,6 +165,7 @@ async def test_invalid_port_is_rejected(hass, monkeypatch):
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "configure_manager_missing"
     assert result["errors"]["base"] == "invalid_port"
+    assert _defaults(result)[CONF_PASSWORD] == ""
 
 
 async def test_port_2003_is_reserved(hass, monkeypatch):
@@ -221,6 +222,14 @@ async def test_host_accepts_pasted_url(hass, monkeypatch, fake_ca):
     assert result["data"][CONF_HTTP_ENDPOINT] == "https://10.0.0.6:2004"
 
 
+async def test_yaml_import_is_rejected_explicitly(hass, monkeypatch):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_IMPORT},
+        data={CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004"})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "yaml_import_removed"
+
+
 async def test_reauth_reuses_existing_entry(hass, monkeypatch):
     endpoint = "https://10.0.0.5:2004"
     mqtt_endpoint = "10.0.0.5:2001"
@@ -251,7 +260,8 @@ async def test_reauth_reuses_existing_entry(hass, monkeypatch):
     monkeypatch.setattr(
         MerossFlowHandler, "_test_authorization", staticmethod(fake_test_authorization)
     )
-    monkeypatch.setattr(type(hass.config_entries), "async_reload", AsyncMock())
+    reload = AsyncMock()
+    monkeypatch.setattr(type(hass.config_entries), "async_reload", reload)
 
     result = await hass.config_entries.flow.async_init(
         DOMAIN,
@@ -280,6 +290,7 @@ async def test_reauth_reuses_existing_entry(hass, monkeypatch):
 
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
+    reload.assert_not_awaited()
     entries = hass.config_entries.async_entries(DOMAIN)
     assert len(entries) == 1
     assert entries[0].data[CONF_STORED_CREDS]["token"] == "new-token"

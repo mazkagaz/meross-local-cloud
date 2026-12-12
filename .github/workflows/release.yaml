@@ -17,16 +17,16 @@ jobs:
     env:
       MEROSS_BROKER_REPO: ${{ github.workspace }}/broker-src
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Check out the pinned broker contracts
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: mazkagaz/meross-local-broker
           ref: 639ec0c7bcab5a30c2a3b7ee7552a350f8f58dfa
           path: broker-src
 
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.14"
           cache: pip
@@ -80,7 +80,7 @@ jobs:
           zip -qr "$RUNNER_TEMP/evidence-${GITHUB_REF_NAME}.zip" .
 
       - name: Upload release evidence
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: release-evidence
           path: ${{ runner.temp }}/evidence-*.zip
@@ -91,7 +91,7 @@ jobs:
     needs: tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Validate the tag against the manifest
         run: |
@@ -123,7 +123,7 @@ jobs:
           PY
 
       - name: Download release evidence
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: release-evidence
           path: ${{ runner.temp }}/release-evidence

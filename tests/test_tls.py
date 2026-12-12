@@ -1,3 +1,4 @@
+import pytest
 import ipaddress
 import ssl
 from datetime import datetime, timedelta, timezone
@@ -97,3 +98,86 @@ def test_client_context_loads_the_ca():
     context = build_client_ssl_context(ca_pem, check_hostname=False)
     assert context.verify_mode == ssl.CERT_REQUIRED
     assert context.check_hostname is False
+
+
+def test_client_context_rejects_a_certificate_from_another_ca(tmp_path, socket_enabled):
+    """A chain signed by a different CA must not be accepted."""
+    import socket
+    import threading
+
+    ca_key = _key()
+    ca_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Trusted CA")])
+    now = datetime.now(timezone.utc)
+    ca_cert = (
+        x509.CertificateBuilder().subject_name(ca_name).issuer_name(ca_name)
+        .public_key(ca_key.public_key()).serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=30))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(ca_key.public_key()), critical=False)
+        .add_extension(x509.KeyUsage(
+            digital_signature=False, content_commitment=False, key_encipherment=False,
+            data_encipherment=False, key_agreement=False, key_cert_sign=True,
+            crl_sign=True, encipher_only=False, decipher_only=False), critical=True)
+        .sign(ca_key, hashes.SHA256()))
+    other_key = _key()
+    other_name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Other CA")])
+    other_cert = (
+        x509.CertificateBuilder().subject_name(other_name).issuer_name(other_name)
+        .public_key(other_key.public_key()).serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=30))
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(x509.SubjectKeyIdentifier.from_public_key(other_key.public_key()), critical=False)
+        .add_extension(x509.KeyUsage(
+            digital_signature=False, content_commitment=False, key_encipherment=False,
+            data_encipherment=False, key_agreement=False, key_cert_sign=True,
+            crl_sign=True, encipher_only=False, decipher_only=False), critical=True)
+        .sign(other_key, hashes.SHA256()))
+    server_key = _key()
+    server_cert = (
+        x509.CertificateBuilder().subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Broker")]))
+        .issuer_name(other_cert.subject).public_key(server_key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=30))
+        .add_extension(x509.SubjectAlternativeName([
+            x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]), critical=False)
+        .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
+            other_key.public_key()), critical=False)
+        .sign(other_key, hashes.SHA256()))
+    ca_file = tmp_path / "ca.pem"
+    cert_file = tmp_path / "server.pem"
+    key_file = tmp_path / "server.key"
+    ca_file.write_bytes(ca_cert.public_bytes(serialization.Encoding.PEM))
+    cert_file.write_bytes(server_cert.public_bytes(serialization.Encoding.PEM)
+                          + other_cert.public_bytes(serialization.Encoding.PEM))
+    key_file.write_bytes(server_key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption()))
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_context.load_cert_chain(cert_file, key_file)
+    listener = socket.socket()
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    port = listener.getsockname()[1]
+
+    def serve():
+        try:
+            connection, _ = listener.accept()
+            with server_context.wrap_socket(connection, server_side=True):
+                pass
+        except Exception:
+            pass
+
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    try:
+        context = build_client_ssl_context(
+            ca_file.read_text(encoding="utf-8"), check_hostname=True)
+        with socket.create_connection(("127.0.0.1", port), timeout=3) as raw:
+            with pytest.raises(ssl.SSLCertVerificationError):
+                context.wrap_socket(raw, server_hostname="127.0.0.1")
+    finally:
+        listener.close()
+        thread.join(3)

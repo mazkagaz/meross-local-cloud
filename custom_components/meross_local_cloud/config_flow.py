@@ -91,9 +91,7 @@ class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             vol.Optional(
                 CONF_USERNAME,
                 default=(username if username is not None else self._username) or ""): str,
-            vol.Optional(
-                CONF_PASSWORD,
-                default=(password if password is not None else self._password) or ""): str,
+            vol.Optional(CONF_PASSWORD, default=""): str,
         }
         if requires_mfa:
             params[vol.Required(CONF_MFA_CODE)] = str
@@ -472,7 +470,6 @@ class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             entry = self._reauth_entry()
             self.hass.config_entries.async_update_entry(
                 entry, data=data, title=endpoint)
-            await self.hass.config_entries.async_reload(entry.entry_id)
             return self.async_abort(reason="reauth_successful")
 
         await self.async_set_unique_id(endpoint)
@@ -502,7 +499,10 @@ class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             )
             return self.async_abort(reason="single_instance_allowed")
 
-        return await self.async_step_user(import_config)
+        _LOGGER.error(
+            "YAML configuration is no longer supported; use the Home Assistant "
+            "integration UI. The YAML entry was ignored.")
+        return self.async_abort(reason="yaml_import_removed")
 
 
 class MerossOptionsFlowHandler(config_entries.OptionsFlow):
