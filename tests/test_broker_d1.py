@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from tests.catalog_signature import sign_catalog
 from custom_components.meross_local_cloud.broker_adapter import BrokerProfileAdapter
 from custom_components.meross_local_cloud.broker_profile_sensor import (
     BrokerProfileSensor,
@@ -300,7 +301,7 @@ async def test_adapter_builds_descriptors_and_summary():
             patch(
                 "custom_components.meross_local_cloud.broker_adapter."
                 "async_fetch_catalog", AsyncMock(
-                    return_value={"revision": "abc"})):
+                    return_value=sign_catalog({"revision": "abc"}))):
         adapter = BrokerProfileAdapter(SimpleNamespace(loop=None), coordinator)
         await adapter.async_start()
 
@@ -333,7 +334,7 @@ async def test_adapter_opens_a_single_mqtt_transport():
             patch(
                 "custom_components.meross_local_cloud.broker_adapter."
                 "async_fetch_catalog", AsyncMock(
-                    return_value={"revision": "abc", "profiles": []})):
+                    return_value=sign_catalog({"revision": "abc", "profiles": []}))):
         adapter = BrokerProfileAdapter(
             SimpleNamespace(loop=None), coordinator_stub)
         await adapter.async_start()
@@ -342,7 +343,7 @@ async def test_adapter_opens_a_single_mqtt_transport():
     assert adapter.summary()["state"] == "connected"
 
 
-async def test_adapter_aborts_after_the_first_descriptor_failure():
+async def test_adapter_isolates_a_descriptor_failure():
     class FailingTransport(FakeTransport):
         calls = 0
 
@@ -374,14 +375,15 @@ async def test_adapter_aborts_after_the_first_descriptor_failure():
             patch(
                 "custom_components.meross_local_cloud.broker_adapter."
                 "async_fetch_catalog", AsyncMock(
-                    return_value={"revision": "abc"})):
+                    return_value=sign_catalog({"revision": "abc"}))):
         adapter = BrokerProfileAdapter(SimpleNamespace(loop=None), coordinator)
         await adapter.async_start()
 
-    assert FailingTransport.calls == 1
-    assert adapter.summary()["state"] == "error"
+    assert FailingTransport.calls == 2
+    assert adapter.summary()["state"] == "connected"
     assert adapter.descriptors == {}
-    assert "TimeoutError" in adapter.last_error
+    assert adapter.last_error is None
+    assert adapter._undescribed == {"u1", "u2"}
 
 
 def test_sensor_shows_starting_before_the_probe_runs():

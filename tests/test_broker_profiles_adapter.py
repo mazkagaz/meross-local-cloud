@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import yaml
 
+from tests.catalog_signature import sign_catalog
 from custom_components.meross_local_cloud.broker_adapter import (
     BrokerProfileAdapter,
     _subdevice_descriptors,
@@ -134,7 +135,29 @@ class FakeHubTransport(FakeTransport):
         return DeviceDescriptor(HUB_PAYLOAD)
 
 
+async def run_unsigned_adapter(catalog):
+    with patch(
+            "custom_components.meross_local_cloud.broker_adapter."
+            "async_list_devices", AsyncMock(
+                return_value=[SimpleNamespace(uuid="u1")])), \
+            patch(
+                "custom_components.meross_local_cloud.broker_adapter."
+            "BrokerMqttTransport", return_value=FakeTransport()), \
+            patch(
+                "custom_components.meross_local_cloud.broker_adapter."
+                "async_fetch_revision", AsyncMock(
+                    return_value={"revision": "abc", "count": 1})), \
+            patch(
+                "custom_components.meross_local_cloud.broker_adapter."
+                "async_fetch_catalog", AsyncMock(return_value=catalog)):
+        adapter = BrokerProfileAdapter(SimpleNamespace(loop=None), coordinator())
+        await adapter.async_start()
+    return adapter
+
+
 async def run_adapter(catalog, transport=FakeTransport):
+    if not isinstance(catalog, dict) or not catalog.get("signature"):
+        catalog = sign_catalog(catalog if isinstance(catalog, dict) else {})
     with patch(
             "custom_components.meross_local_cloud.broker_adapter."
             "async_list_devices", AsyncMock(
@@ -356,14 +379,17 @@ async def test_catalog_unavailable_keeps_the_adapter_in_error():
     assert adapter.runtimes == {}
 
 
-async def test_unsigned_catalog_is_reported():
-    adapter = await run_adapter({
+async def test_unsigned_catalog_is_refused():
+    adapter = await run_unsigned_adapter({
         "schema_version": 1,
         "revision": "abc",
         "profiles": [profile_entry("mss310")],
     })
 
-    assert adapter.summary()["catalog_signature"] == "absent"
+    summary = adapter.summary()
+    assert summary["state"] == "error"
+    assert summary["catalog_signature"] == "absent"
+    assert "not signed" in adapter.last_error
 
 
 async def test_catalog_change_advertises_update_without_reload(

@@ -1,4 +1,5 @@
 import pytest
+from homeassistant.exceptions import ConfigEntryNotReady
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.meross_local_cloud import _async_prepare_tls
@@ -58,7 +59,8 @@ async def test_prepare_tls_requires_a_valid_ca(hass, monkeypatch):
             hass, entry, "https://10.0.0.5:2004", "10.0.0.5")
 
 
-async def test_prepare_tls_reports_a_changed_ca(hass, monkeypatch, ca_pem, server_pem):
+async def test_prepare_tls_fails_closed_on_changed_ca(
+        hass, monkeypatch, ca_pem, server_pem):
     async def fake_fetch(endpoint):
         return ca_pem
 
@@ -72,15 +74,14 @@ async def test_prepare_tls_reports_a_changed_ca(hass, monkeypatch, ca_pem, serve
         CONF_CA_FINGERPRINT: "AA:BB:CC",
     })
     entry.add_to_hass(hass)
+    original_data = dict(entry.data)
 
-    (_, ca_fingerprint, _, _, _, _, ca_change) = await _async_prepare_tls(
-        hass, entry, "https://10.0.0.5:2004", "10.0.0.5")
+    with pytest.raises(ConfigEntryNotReady, match="certificate changed"):
+        await _async_prepare_tls(
+            hass, entry, "https://10.0.0.5:2004", "10.0.0.5")
 
-    assert ca_fingerprint == fingerprint(parse_certificate(ca_pem))
-    assert ca_change["old_fingerprint"] == "AA:BB:CC"
-    assert ca_change["new_fingerprint"] == ca_fingerprint
-    assert ca_change["endpoint"] == "https://10.0.0.5:2004"
-    assert ca_change["subject"] == "CN=Test CA"
+    assert entry.data == original_data
+    assert entry.data[CONF_CA_FINGERPRINT] == "AA:BB:CC"
 
 
 async def test_prepare_tls_does_not_report_the_same_ca(hass, monkeypatch, ca_pem, server_pem):

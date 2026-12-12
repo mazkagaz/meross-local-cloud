@@ -1,18 +1,15 @@
-"""Functional: a CA change is visible but never blocks the setup."""
-from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
-
+"""Functional: a changed broker CA fails closed without mutating the entry."""
+import pytest
+from homeassistant.exceptions import ConfigEntryNotReady
 from pytest_homeassistant.common import MockConfigEntry
 
-import custom_components.meross_local_cloud as integration
-from custom_components.meross_local_cloud import repairs
+from custom_components.meross_local_cloud import async_setup_entry
 from custom_components.meross_local_cloud.common import (
     CONF_CA_FINGERPRINT,
     CONF_HTTP_ENDPOINT,
     CONF_STORED_CREDS,
     DOMAIN,
 )
-from homeassistant.helpers import issue_registry as ir
 
 
 def _credentials(endpoint):
@@ -27,120 +24,30 @@ def _credentials(endpoint):
     }
 
 
-class _Coordinator:
-    def __init__(self, **kwargs):
-        self.data = {}
-        self.credentials = SimpleNamespace()
-        self.http_api_endpoint = kwargs["http_api_endpoint"]
-        self.http_ssl_context = kwargs["http_ssl_context"]
-        self.user_agent = "test"
-
-    async def initial_setup(self):
-        return None
-
-    def async_add_listener(self, callback):
-        return lambda: None
-
-    async def async_stop(self):
-        return None
-
-
-class _Adapter:
-    def __init__(self, hass, coordinator):
-        self.state = "connected"
-        self.entities_only = False
-
-    def start_background(self, hass):
-        return None
-
-    def async_update_devices(self, devices):
-        return None
-
-    def unknown_devices(self, devices):
-        return []
-
-    async def async_stop(self):
-        return None
-
-
-async def _setup(hass, monkeypatch, ca_pem, ca_change):
+async def test_ca_change_fails_closed_without_mutating_entry(
+        hass, monkeypatch, ca_pem, server_pem):
     endpoint = "https://10.0.0.5:2004"
     entry = MockConfigEntry(domain=DOMAIN, data={
         CONF_HTTP_ENDPOINT: endpoint,
         CONF_STORED_CREDS: _credentials(endpoint),
-        CONF_CA_FINGERPRINT: "old-fingerprint",
+        CONF_CA_FINGERPRINT: "AA:BB:CC",
     })
     entry.add_to_hass(hass)
+    original_data = dict(entry.data)
 
-    async def prepare(*args, **kwargs):
-        return (ca_pem, "new-fingerprint", object(), True, True, {}, ca_change)
+    async def fake_fetch(_endpoint):
+        return ca_pem
 
-    monkeypatch.setattr(integration, "_async_prepare_tls", prepare)
-    monkeypatch.setattr(integration, "MerossCoordinator", _Coordinator)
-    monkeypatch.setattr(integration, "BrokerProfileAdapter", _Adapter)
     monkeypatch.setattr(
-        integration, "RollerShutterConfigCache", lambda *a, **kw: object())
+        "custom_components.meross_local_cloud.async_fetch_ca",
+        fake_fetch)
     monkeypatch.setattr(
-        integration, "async_prune_stale_profile_entities", Mock())
-    monkeypatch.setattr(
-        hass.config_entries, "async_forward_entry_setups", AsyncMock())
-    monkeypatch.setattr(
-        hass.config_entries, "async_forward_entry_unload", AsyncMock(return_value=True))
+        "custom_components.meross_local_cloud.fetch_server_certificate",
+        lambda _host, _port: server_pem)
 
-    assert await integration.async_setup_entry(hass, entry) is True
-    return entry
+    with pytest.raises(ConfigEntryNotReady, match="certificate changed"):
+        await async_setup_entry(hass, entry)
 
-
-async def test_ca_change_is_non_blocking_and_creates_a_repair(
-        hass, monkeypatch, ca_pem):
-    change = {
-        "old_fingerprint": "old-fingerprint",
-        "new_fingerprint": "new-fingerprint",
-        "subject": "CN=New CA",
-        "issuer": "CN=New CA",
-        "valid_until": "2036-01-01T00:00:00+00:00",
-        "endpoint": "https://10.0.0.5:2004",
-        "detected_at": "2026-11-28T10:00:00+00:00",
-    }
-
-    entry = await _setup(hass, monkeypatch, ca_pem, change)
-
-    issue_id = repairs.ca_change_issue_id(entry.entry_id, "new-fingerprint")
-    issue = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
-    assert issue is not None
-    assert issue.severity is ir.IssueSeverity.WARNING
-    assert issue.translation_placeholders["old_fingerprint"] == "old-fingerprint"
-    assert issue.translation_placeholders["new_fingerprint"] == "new-fingerprint"
-    assert entry.data[CONF_CA_FINGERPRINT] == "new-fingerprint"
-    assert entry.disabled_by is None
-
-
-async def test_unchanged_ca_does_not_create_a_repair(
-        hass, monkeypatch, ca_pem):
-    entry = await _setup(hass, monkeypatch, ca_pem, None)
-
-    assert not [
-        item for item in ir.async_get(hass).issues.values()
-        if item.domain == DOMAIN and item.issue_id.startswith(
-            repairs.CA_CHANGE_ISSUE_PREFIX)
-    ]
-
-
-async def test_a_warning_failure_does_not_block_setup(
-        hass, monkeypatch, ca_pem):
-    change = {
-        "old_fingerprint": "old-fingerprint",
-        "new_fingerprint": "new-fingerprint",
-        "subject": "CN=New CA",
-        "issuer": "CN=New CA",
-        "valid_until": "2036-01-01T00:00:00+00:00",
-        "endpoint": "https://10.0.0.5:2004",
-        "detected_at": "2026-11-28T10:00:00+00:00",
-    }
-    monkeypatch.setattr(
-        integration, "async_create_ca_change_issue",
-        Mock(side_effect=RuntimeError("repair registry unavailable")))
-
-    entry = await _setup(hass, monkeypatch, ca_pem, change)
-
-    assert entry.disabled_by is None
+    assert entry.data == original_data
+    assert entry.data[CONF_CA_FINGERPRINT] == "AA:BB:CC"
+    assert DOMAIN not in hass.data

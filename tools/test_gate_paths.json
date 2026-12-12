@@ -47,6 +47,14 @@
     ],
     "overrides": [
       {
+        "source": "custom_components/meross_local_cloud/__init__.py",
+        "tests": [
+          "tests/test_lifecycle.py",
+          "tests/test_setup_tls.py",
+          "tests/functional/test_ca_change.py"
+        ]
+      },
+      {
         "source": "custom_components/meross_local_cloud/profiles/__init__.py",
         "tests": [
           "tests/test_profile_modules.py",

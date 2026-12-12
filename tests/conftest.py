@@ -58,3 +58,20 @@ def server_pem():
         .sign(key, hashes.SHA256())
     )
     return cert.public_bytes(serialization.Encoding.PEM).decode()
+
+
+from unittest.mock import AsyncMock
+
+from tests.catalog_signature import PUBLIC_KEY_RESPONSE
+
+
+@pytest.fixture(autouse=True)
+def signed_catalog_public_key(monkeypatch):
+    """Default every adapter to the test signing key.
+
+    Tests that exercise invalid or missing signatures override this patch.
+    """
+    monkeypatch.setattr(
+        "custom_components.meross_local_cloud.broker_adapter."
+        "async_fetch_public_key",
+        AsyncMock(return_value=PUBLIC_KEY_RESPONSE))

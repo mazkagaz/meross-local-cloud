@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from device_simulator import MSS310Simulator
+from tests.catalog_signature import sign_catalog
 from helpers import catalog_entry
 from mqtt_bus import InMemoryMqttBus
 
@@ -44,7 +45,7 @@ async def start_adapter(hass, requires):
                     "revision": "rev1", "count": 1})), \
             patch(
                 "custom_components.meross_local_cloud.broker_adapter."
-                "async_fetch_catalog", AsyncMock(return_value=catalog)):
+                "async_fetch_catalog", AsyncMock(return_value=sign_catalog(catalog))):
         adapter = BrokerProfileAdapter(hass, coordinator)
         await adapter.async_start()
     return adapter
