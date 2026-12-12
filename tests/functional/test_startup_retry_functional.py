@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from device_simulator import MSS310Simulator
+from tests.catalog_signature import sign_catalog
 from helpers import catalog_entry, wait_for
 from mqtt_bus import InMemoryMqttBus
 
@@ -22,7 +23,7 @@ async def test_startup_probe_recovers_without_entry_reload(hass, monkeypatch):
         "profiles": [catalog_entry("mss310")],
     }
     fetch_catalog = AsyncMock(
-        side_effect=[RuntimeError("broker not ready"), catalog])
+        side_effect=[RuntimeError("broker not ready"), sign_catalog(catalog)])
     coordinator = SimpleNamespace(
         credentials=SimpleNamespace(user_id="1", key="key", token="t"),
         mqtt_address=("localhost", 2001),
