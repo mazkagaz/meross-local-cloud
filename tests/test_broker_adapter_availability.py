@@ -95,8 +95,10 @@ def test_unknown_devices_are_reported_for_reload():
     instance = adapter()
     instance.descriptors = {"u1": {}}
 
+    instance._undescribed = {"u2"}
     assert instance.unknown_devices([
-        SimpleNamespace(uuid="u1"), SimpleNamespace(uuid="u2")]) == {"u2"}
+        SimpleNamespace(uuid="u1"), SimpleNamespace(uuid="u2"),
+        SimpleNamespace(uuid="u3")]) == {"u3"}
 
 
 def test_availability_requires_a_connected_adapter():

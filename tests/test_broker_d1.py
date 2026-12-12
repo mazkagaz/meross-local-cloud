@@ -342,7 +342,7 @@ async def test_adapter_opens_a_single_mqtt_transport():
     assert adapter.summary()["state"] == "connected"
 
 
-async def test_adapter_aborts_after_the_first_descriptor_failure():
+async def test_adapter_isolates_a_descriptor_failure():
     class FailingTransport(FakeTransport):
         calls = 0
 
@@ -378,10 +378,11 @@ async def test_adapter_aborts_after_the_first_descriptor_failure():
         adapter = BrokerProfileAdapter(SimpleNamespace(loop=None), coordinator)
         await adapter.async_start()
 
-    assert FailingTransport.calls == 1
-    assert adapter.summary()["state"] == "error"
+    assert FailingTransport.calls == 2
+    assert adapter.summary()["state"] == "connected"
     assert adapter.descriptors == {}
-    assert "TimeoutError" in adapter.last_error
+    assert adapter.last_error is None
+    assert adapter._undescribed == {"u1", "u2"}
 
 
 def test_sensor_shows_starting_before_the_probe_runs():

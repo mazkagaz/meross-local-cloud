@@ -126,6 +126,7 @@ class BrokerProfileAdapter:
         self.schedulers: Dict[str, DeviceScheduler] = {}
         self.device_online: Dict[str, bool] = {}
         self._unmatched: Dict[str, Dict[str, Any]] = {}
+        self._undescribed: set[str] = set()
         self._ready_listeners: list = []
         self._listeners: list = []
         self._entity_listeners: list = []
@@ -264,6 +265,7 @@ class BrokerProfileAdapter:
         return {
             device.uuid for device in devices
             if device.uuid not in self.descriptors
+            and device.uuid not in self._undescribed
         }
 
     def add_ready_listener(self, callback) -> None:
@@ -363,7 +365,9 @@ class BrokerProfileAdapter:
 
     async def _async_probe(self) -> None:
         mqtt_host, mqtt_port = self._coordinator.mqtt_address
+        await self._async_cleanup_failed_probe()
         await self._async_fetch_profiles()
+        self._undescribed.clear()
         self._transport = BrokerMqttTransport(
             mqtt_host,
             mqtt_port,
@@ -385,12 +389,12 @@ class BrokerProfileAdapter:
                 async with asyncio.timeout(_DESCRIBE_TIMEOUT):
                     descriptor = await self._transport.async_describe(
                         device.uuid)
-            except Exception as err:  # noqa: BLE001 - abort at first failure
-                self.last_error = f"{type(err).__name__}: {err}"
+            except Exception as err:  # noqa: BLE001 - isolate this device
+                self._undescribed.add(device.uuid)
                 _LOGGER.warning(
                     "Unable to describe device %s over MQTT: %s",
                     device.uuid, err)
-                break
+                continue
             self.descriptors[device.uuid] = {
                 "name": getattr(device, "dev_name", device.uuid),
                 "type": descriptor.type,
@@ -404,6 +408,9 @@ class BrokerProfileAdapter:
                 "subdevices": _subdevice_descriptors(descriptor),
             }
         self._match_profiles()
+        for scheduler in list(self.schedulers.values()):
+            await scheduler.async_stop()
+        self.schedulers.clear()
         await self._async_restore_state()
         self._sync_unsupported_issues()
         self._start_schedulers()
