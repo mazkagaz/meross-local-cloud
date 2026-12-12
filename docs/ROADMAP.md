@@ -1,7 +1,7 @@
 # Meross Local Cloud — Roadmap
 
-**Last verified:** 2026-12-11
-**Current version:** 5.1.0
+**Last verified:** 2026-12-12
+**Current version:** 5.2.3
 
 ## Déjà livré
 
