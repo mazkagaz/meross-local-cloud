@@ -9,7 +9,13 @@ English entries from 4.1.3 onward. Older entries remain in French.
 - scan the whole entity registry so orphaned residues are removed;
 - keep the migrated `Profile` update identity stable across reloads;
 - add functional coverage for platform-before-probe, orphaned entries and
-  subdevices.
+  subdevices;
+- require explicit confirmation before trusting a changed broker CA;
+- enforce a single integration entry;
+- keep a device discovery failure from blocking healthy devices;
+- clean up transports, schedulers and persistent stores on unload/removal;
+- report TLS verification results truthfully in diagnostics;
+- redact list and exception log arguments as well as strings.
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
