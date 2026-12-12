@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import logging
 import re
+import secrets
 
 _UUID_RE = re.compile(r"\b[0-9a-fA-F]{32}\b")
 _MAC_RE = re.compile(r"\b(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b")
@@ -53,8 +54,14 @@ class Redactor:
 def _redact_args(redactor: Redactor, value):
     if isinstance(value, str):
         return redactor.redact(value)
+    if isinstance(value, BaseException):
+        return redactor.redact(str(value))
     if isinstance(value, tuple):
         return tuple(_redact_args(redactor, item) for item in value)
+    if isinstance(value, list):
+        return [_redact_args(redactor, item) for item in value]
+    if isinstance(value, set):
+        return {_redact_args(redactor, item) for item in value}
     if isinstance(value, dict):
         return {key: _redact_args(redactor, item)
                 for key, item in value.items()}
@@ -82,7 +89,9 @@ def install(entry_id: str) -> None:
     logger = logging.getLogger("custom_components.meross_local_cloud")
     if any(isinstance(item, RedactionFilter) for item in logger.filters):
         return
-    redactor = Redactor(entry_id.encode("utf8"))
+    # A random per-process key keeps aliases stable for one run without making
+    # them reversible from the public config-entry id.
+    redactor = Redactor(entry_id.encode("utf8") + secrets.token_bytes(32))
     logger.addFilter(RedactionFilter(redactor, only_prefix=""))
     # Records propagate to the root handlers, where logger-level filters are
     # not applied; install there too, scoped to this integration.

@@ -15,6 +15,8 @@
       "mdns_lookup_failed": "Broker no detectado.",
       "missing_mfa": "Tu cuenta requiere un código MFA para continuar. Introdúcelo.",
       "ca_unavailable": "No se ha podido obtener un certificado CA válido del broker. Actualiza el broker (1.2.1 o posterior).",
+      "ca_changed": "El certificado del broker ha cambiado. Confirma el nuevo certificado para continuar.",
+      "ca_confirmation_required": "Debes confirmar el nuevo certificado del broker.",
       "missing_broker_host": "Introduce la dirección del Meross Local Broker.",
       "invalid_port": "Los puertos deben ser números entre 1 y 65535.",
       "port_reserved": "El puerto 2003 está reservado."
@@ -29,7 +31,8 @@
           "mqtt_port": "Puerto MQTT",
           "username": "Inicio de sesión local",
           "password": "Contraseña",
-          "mfa_code": "Código MFA"
+          "mfa_code": "Código MFA",
+          "confirm_ca_change": "Confirmo el nuevo certificado del broker"
         }
       },
       "configure_manager_missing": {
@@ -53,7 +56,8 @@
           "mqtt_port": "Puerto MQTT",
           "username": "Inicio de sesión local",
           "password": "Contraseña",
-          "mfa_code": "Código MFA"
+          "mfa_code": "Código MFA",
+          "confirm_ca_change": "Confirmo el nuevo certificado del broker"
         }
       }
     }

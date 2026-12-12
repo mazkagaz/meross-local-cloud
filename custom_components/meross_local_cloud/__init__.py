@@ -275,19 +275,14 @@ async def _async_prepare_tls(
         if cert is not None and is_ca(cert):
             ca_fp = fingerprint(cert)
             if stored_fp and ca_fp != stored_fp:
-                _LOGGER.warning(
-                    "Broker TLS CA changed (SHA-256 %s); trusting the new CA "
-                    "and creating a non-blocking repair notice.",
-                    ca_fp)
-                ca_change = {
-                    "old_fingerprint": stored_fp,
-                    "new_fingerprint": ca_fp,
-                    "subject": cert.subject.rfc4514_string(),
-                    "issuer": cert.issuer.rfc4514_string(),
-                    "valid_until": cert.not_valid_after_utc.isoformat(),
-                    "endpoint": endpoint,
-                    "detected_at": datetime.now(timezone.utc).isoformat(),
-                }
+                _LOGGER.error(
+                    "Broker TLS CA changed (stored %s, served %s); refusing "
+                    "to trust it automatically. Re-authenticate to confirm "
+                    "the new certificate.",
+                    stored_fp, ca_fp)
+                raise ConfigEntryNotReady(
+                    "The broker TLS certificate changed. Re-authenticate and "
+                    "confirm the new certificate.")
             ca_pem = fetched
         else:
             raise ConfigEntryNotReady(
@@ -406,8 +401,12 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry):
     hass.data[DOMAIN] = {}
     hass.data[DOMAIN]["ADDED_ENTITIES_IDS"] = set()
     hass.data[DOMAIN]["TLS_INFO"] = {
-        "http_verified": True,
-        "mqtt_verified": True,
+        "http_chain_verified": True,
+        "mqtt_chain_verified": True,
+        "http_hostname_verified": bool(http_check_hostname),
+        "mqtt_hostname_verified": bool(ca_check_hostname),
+        "http_verified": bool(http_check_hostname),
+        "mqtt_verified": bool(ca_check_hostname),
         "http_host": urlparse(http_api_endpoint).hostname,
         "mqtt_host": mqtt_host or urlparse(http_api_endpoint).hostname,
         "http_check_hostname": http_check_hostname,
@@ -533,29 +532,38 @@ async def async_unload_entry(hass, entry):
         ),
         return_exceptions=True,
     )
-    if any(isinstance(result, Exception) or not result for result in results):
+    unload_ok = not any(
+        isinstance(result, Exception) or not result for result in results)
+    if not unload_ok:
         _LOGGER.warning("Not all Meross platforms unloaded cleanly")
-        return False
 
-    adapter = hass.data.get(DOMAIN, {}).get(BROKER_ADAPTER)
+    runtime = hass.data.get(DOMAIN)
+    adapter = runtime.get(BROKER_ADAPTER) if runtime else None
     if adapter is not None:
         await adapter.async_stop()
 
     _LOGGER.info("Cleaning up memory...")
-    for plat in MEROSS_PLATFORMS:
-        if plat in hass.data[DOMAIN]:
-            hass.data[DOMAIN][plat].clear()
-            del hass.data[DOMAIN][plat]
-    hass.data[DOMAIN].clear()
-    del hass.data[DOMAIN]
+    if runtime is not None:
+        for plat in MEROSS_PLATFORMS:
+            platform_data = runtime.get(plat)
+            if platform_data is not None:
+                platform_data.clear()
+                runtime.pop(plat, None)
+        runtime.clear()
+        hass.data.pop(DOMAIN, None)
 
     _LOGGER.info("Meross Local Cloud component removal done.")
-    return True
+    return unload_ok
 
 
 async def async_remove_entry(hass, entry) -> None:
-    # TODO
-    pass
+    """Remove persistent state owned by a deleted config entry."""
+    from homeassistant.helpers.storage import Store
+    from .runtime_store import STORE_KEY, STORE_VERSION
+
+    await Store(hass, 1, f"{DOMAIN}.missing_devices.{entry.entry_id}").async_remove()
+    if not hass.config_entries.async_entries(DOMAIN):
+        await Store(hass, STORE_VERSION, STORE_KEY).async_remove()
 
 
 async def async_setup(hass, config):

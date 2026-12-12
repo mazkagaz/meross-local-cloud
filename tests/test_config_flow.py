@@ -12,6 +12,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.meross_local_cloud.common import (
     CONF_BROKER_HOST,
+    CONF_CA_FINGERPRINT,
     CONF_CA_PEM,
     CONF_HTTP_ENDPOINT,
     CONF_HTTPS_PORT,
@@ -21,6 +22,7 @@ from custom_components.meross_local_cloud.common import (
     DOMAIN,
 )
 from custom_components.meross_local_cloud.config_flow import MerossFlowHandler
+from custom_components.meross_local_cloud.config_flow import CONF_CONFIRM_CA_CHANGE
 
 
 @pytest.fixture(autouse=True)
@@ -220,6 +222,74 @@ async def test_host_accepts_pasted_url(hass, monkeypatch, fake_ca):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["data"][CONF_HTTP_ENDPOINT] == "https://10.0.0.6:2004"
 
+
+async def test_second_entry_is_rejected(hass, monkeypatch):
+    existing = MockConfigEntry(domain=DOMAIN, data={})
+    existing.add_to_hass(hass)
+
+    async def fake_discover(self):
+        return None
+
+    monkeypatch.setattr(MerossFlowHandler, "_discover_services", fake_discover)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER})
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "single_instance_allowed"
+
+
+async def test_reauth_requires_explicit_ca_confirmation(
+        hass, monkeypatch, fake_ca):
+    endpoint = "https://10.0.0.5:2004"
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=endpoint, unique_id=endpoint,
+        data={
+            CONF_HTTP_ENDPOINT: endpoint,
+            CONF_OVERRIDE_MQTT_ENDPOINT: "10.0.0.5:2001",
+            CONF_CA_FINGERPRINT: "stored-fingerprint",
+            CONF_STORED_CREDS: {
+                "domain": endpoint, "mqtt_domain": "", "token": "old-token",
+                "key": "key", "user_id": "1", "user_email": "local-user",
+                "issued_on": datetime.now().isoformat(),
+            },
+        })
+    entry.add_to_hass(hass)
+
+    async def fake_test_authorization(
+            api_base_url, username, password, mfa_code=None, ssl_context=None):
+        return _creds(api_base_url, username, token="new-token")
+
+    monkeypatch.setattr(
+        MerossFlowHandler, "_test_authorization",
+        staticmethod(fake_test_authorization))
+    monkeypatch.setattr(type(hass.config_entries), "async_reload", AsyncMock())
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_REAUTH, "entry_id": entry.entry_id},
+        data=entry.data)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input={
+            CONF_BROKER_HOST: "10.0.0.5",
+            CONF_HTTPS_PORT: "2004",
+            CONF_MQTT_PORT: "2001",
+            CONF_USERNAME: "local-user",
+            CONF_PASSWORD: "secret",
+        })
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"]["base"] == "ca_changed"
+    assert CONF_CONFIRM_CA_CHANGE in {
+        str(marker.schema) for marker in result["data_schema"].schema}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], user_input={
+            CONF_BROKER_HOST: "10.0.0.5",
+            CONF_HTTPS_PORT: "2004",
+            CONF_MQTT_PORT: "2001",
+            CONF_USERNAME: "local-user",
+            CONF_PASSWORD: "secret",
+            CONF_CONFIRM_CA_CHANGE: True,
+        })
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
 
 async def test_reauth_reuses_existing_entry(hass, monkeypatch):
     endpoint = "https://10.0.0.5:2004"

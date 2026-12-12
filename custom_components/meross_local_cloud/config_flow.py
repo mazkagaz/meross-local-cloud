@@ -42,6 +42,7 @@ from .version import MEROSS_INTEGRATION_VERSION
 
 _LOGGER = logging.getLogger(__name__)
 PARALLEL_UPDATES = 1
+CONF_CONFIRM_CA_CHANGE = "confirm_ca_change"
 
 
 class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
@@ -68,6 +69,9 @@ class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self._discovered_api: Optional[str] = None
         self._discovered_mqtt: Optional[str] = None
         self._discovered_https: bool = False
+        self._ca_change_pending: bool = False
+        self._ca_change_pem: Optional[str] = None
+        self._ca_change_fingerprint: Optional[str] = None
 
     @staticmethod
     def _sanitize_host(raw: Optional[str]) -> str:
@@ -97,6 +101,9 @@ class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         }
         if requires_mfa:
             params[vol.Required(CONF_MFA_CODE)] = str
+        if self._ca_change_pending:
+            params[vol.Required(
+                CONF_CONFIRM_CA_CHANGE, default=False)] = bool
         return vol.Schema(params)
 
     def _show_form(self, errors=None, username=None, password=None,
@@ -308,6 +315,8 @@ class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input=None) -> Dict[str, Any]:
         """Configure the local broker connection."""
+        if self._async_current_entries():
+            return self.async_abort(reason="single_instance_allowed")
         _LOGGER.info("Starting local broker setup (integration %s)",
                      MEROSS_INTEGRATION_VERSION)
         self._local_mode = True
@@ -415,6 +424,27 @@ class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 username=username, password=password,
                 requires_mfa=requires_mfa)
         ca_fingerprint = fingerprint(ca_cert)
+        stored_fp = None
+        if self._is_reauth:
+            stored_fp = self._reauth_entry().data.get(CONF_CA_FINGERPRINT)
+        if stored_fp and ca_fingerprint != stored_fp:
+            if (not self._ca_change_pending
+                    or ca_fingerprint != self._ca_change_fingerprint):
+                self._ca_change_pending = True
+                self._ca_change_pem = ca_pem
+                self._ca_change_fingerprint = ca_fingerprint
+                return self._show_form(
+                    errors={"base": "ca_changed"},
+                    username=username, password=password,
+                    requires_mfa=requires_mfa)
+            if not user_input.get(CONF_CONFIRM_CA_CHANGE):
+                return self._show_form(
+                    errors={"base": "ca_confirmation_required"},
+                    username=username, password=password,
+                    requires_mfa=requires_mfa)
+            self._ca_change_pending = False
+            self._ca_change_pem = None
+            self._ca_change_fingerprint = None
         ssl_context = await self.hass.async_add_executor_job(
             build_client_ssl_context, ca_pem, False)
 
