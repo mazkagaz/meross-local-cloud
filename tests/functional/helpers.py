@@ -8,6 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from tests.catalog_signature import sign_catalog
+
 import yaml
 from homeassistant.helpers.entity_component import EntityComponent
 from pytest_homeassistant.common import MockConfigEntry
@@ -156,6 +158,11 @@ async def start_adapter_with_bus(hass, bus, profiles, uuids, catalog=None):
         http_api_endpoint="https://broker:2004",
         async_request_refresh=AsyncMock(),
     )
+    resolved_catalog = (
+        catalog if catalog is not None else {
+            "schema_version": 1, "revision": "rev1",
+            "profiles": [catalog_entry(name) for name in profiles]})
+    resolved_catalog = sign_catalog(resolved_catalog)
     with patch(
             "custom_components.meross_local_cloud.broker_adapter."
             "BrokerMqttTransport", return_value=bus), \
@@ -171,11 +178,8 @@ async def start_adapter_with_bus(hass, bus, profiles, uuids, catalog=None):
                     "count": len(catalog["profiles"]) if catalog else len(profiles)})), \
             patch(
                 "custom_components.meross_local_cloud.broker_adapter."
-                "async_fetch_catalog", AsyncMock(return_value=(
-                    catalog if catalog is not None else {
-                        "schema_version": 1, "revision": "rev1",
-                        "profiles": [catalog_entry(name)
-                                     for name in profiles]}))):
+                "async_fetch_catalog", AsyncMock(
+                    return_value=resolved_catalog)):
         adapter = BrokerProfileAdapter(hass, coordinator)
         await adapter.async_start()
     bus.message_listener = adapter._dispatch_message

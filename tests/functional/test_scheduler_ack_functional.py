@@ -5,6 +5,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from tests.catalog_signature import sign_catalog
 from helpers import catalog_entry, wait_for
 
 from custom_components.meross_local_cloud.broker_adapter import BrokerProfileAdapter
@@ -105,9 +106,9 @@ async def start_adapter(hass):
                     "revision": "rev1", "count": 1})), \
             patch(
                 "custom_components.meross_local_cloud.broker_adapter."
-                "async_fetch_catalog", AsyncMock(return_value={
+                "async_fetch_catalog", AsyncMock(return_value=sign_catalog({
                     "schema_version": 1, "revision": "rev1",
-                    "profiles": [catalog_entry("mss310")]})):
+                    "profiles": [catalog_entry("mss310")]}))):
         adapter = BrokerProfileAdapter(hass, coordinator)
         await adapter.async_start()
     return adapter, transport

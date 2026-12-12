@@ -898,14 +898,16 @@ class BrokerProfileAdapter:
         revision = await async_fetch_revision(http)
         catalog = await async_fetch_catalog(http)
         self.signature_status = "absent"
-        if isinstance(catalog, dict) and catalog.get("signature"):
-            public = await async_fetch_public_key(http)
-            pem = public.get("public_key") if isinstance(public, dict) else None
-            if not pem or not verify_catalog(catalog, pem):
-                self.signature_status = "invalid"
-                raise ValueError("invalid profile catalog signature")
-            self.signature_status = "valid"
-            self.public_key_fingerprint = public.get("fingerprint")
+        signature = catalog.get("signature") if isinstance(catalog, dict) else None
+        if not signature:
+            raise ValueError("profile catalog is not signed")
+        public = await async_fetch_public_key(http)
+        pem = public.get("public_key") if isinstance(public, dict) else None
+        if not pem or not verify_catalog(catalog, pem):
+            self.signature_status = "invalid"
+            raise ValueError("invalid profile catalog signature")
+        self.signature_status = "valid"
+        self.public_key_fingerprint = public.get("fingerprint")
         self.revision = revision.get("revision")
         self.profile_count = int(revision.get("count") or 0)
         self.catalog_version = catalog.get("revision")

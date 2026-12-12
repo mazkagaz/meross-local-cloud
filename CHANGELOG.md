@@ -15,7 +15,8 @@ English entries from 4.1.3 onward. Older entries remain in French.
 - keep a device discovery failure from blocking healthy devices;
 - clean up transports, schedulers and persistent stores on unload/removal;
 - report TLS verification results truthfully in diagnostics;
-- redact list and exception log arguments as well as strings.
+- redact list and exception log arguments as well as strings;
+- require a valid signature on the profile catalog and refuse unsigned catalogs.
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
