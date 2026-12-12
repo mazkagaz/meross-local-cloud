@@ -17,6 +17,9 @@ jobs:
     name: Latest supported Home Assistant
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
+      pull-requests: write
     env:
       MEROSS_BROKER_REPO: ${{ github.workspace }}/broker-src
     steps:
@@ -39,13 +42,62 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install --upgrade \
-            pytest-homeassistant paho-mqtt jsonschema
+            pytest-homeassistant pytest-cov paho-mqtt jsonschema
 
       - name: Check documentation translations
         run: python tools/check_docs_translations.py
 
       - name: Run the full suite against latest Home Assistant
         run: python -m pytest tests -q
+
+      - name: Record the tested harness version and update the pin
+        id: pin
+        run: |
+          python - <<'PY'
+          import importlib.metadata as metadata
+          from pathlib import Path
+          version = metadata.version("pytest-homeassistant")
+          path = Path("tests/requirements_test.txt")
+          text = path.read_text()
+          updated = []
+          for line in text.splitlines():
+              if line.startswith("pytest-homeassistant=="):
+                  updated.append(f"pytest-homeassistant=={version}")
+              else:
+                  updated.append(line)
+          new = "\n".join(updated) + "\n"
+          if new != text:
+              path.write_text(new)
+          print(f"tested_harness={version}")
+          with open("harness-version.txt", "w") as out:
+              out.write(version)
+          PY
+
+      - name: Open a controlled pin PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(cat harness-version.txt)
+          if git diff --quiet -- tests/requirements_test.txt; then
+            echo "Pin already at $VERSION; no PR."
+            exit 0
+          fi
+          BRANCH="chore/pytest-homeassistant-${VERSION}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add tests/requirements_test.txt
+          git commit -m "chore: pin pytest-homeassistant ${VERSION}"
+          git push origin "HEAD:${BRANCH}"
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq 'length')" != "0" ]; then
+            echo "PR already open for $BRANCH"
+          else
+            gh pr create \
+              --base main \
+              --head "$BRANCH" \
+              --title "chore: pin pytest-homeassistant ${VERSION}" \
+              --body "Automated weekly harness update. Full suite passed against ${VERSION} in run ${{ github.run_id }}."
+          fi
 
   runtime-dependencies:
     name: Runtime dependency audit
