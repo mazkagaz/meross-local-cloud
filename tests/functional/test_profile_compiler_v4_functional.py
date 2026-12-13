@@ -191,3 +191,31 @@ async def test_module_quirk_invocation_is_applied_in_ha_context(hass):
     assert compiled.errors == []
     assert any(item["name"] == "garage_door"
                for item in compiled.entities["switch"].quirks)
+
+
+async def test_exception_firmware_and_provenance_in_ha_context(hass):
+    profile = ProfileMeta(
+        id="test.firmware", version="1", source="test", digest=None,
+        requires_engine=">=3.3",
+        data={
+            "schema_version": 4,
+            "profile": {"id": "test.firmware", "version": "1",
+                        "requires_engine": ">=3.3"},
+            "match": {"type": ["mss310"]},
+            "entities": [{"key": "switch", "platform": "switch", "channel": 0}],
+            "modules": [{"name": "meross.toggle", "version": "2",
+                         "options": {"entity": "switch"}}],
+            "exceptions": {"abilities": {"add": [{
+                "ability": "Appliance.Control.ToggleX",
+                "reason": "fixture",
+                "evidence": {"kind": "test", "id": "x",
+                             "date": "2026-12-13"},
+                "firmware": ">=7.6.20 <8.0",
+            }]}},
+        })
+    matched = compile_profile(profile, [], firmware="7.7.0")
+    unknown = compile_profile(profile, [], firmware=None)
+    assert "switch" in matched.entities
+    assert "switch" not in unknown.entities
+    assert matched.exceptions[0]["applied"] is True
+    assert unknown.exceptions[0]["applied"] is False

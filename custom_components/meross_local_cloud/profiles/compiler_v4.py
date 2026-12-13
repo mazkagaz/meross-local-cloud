@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import re
 from typing import Any, Dict, Iterable, Mapping, Optional
+
+from packaging.version import InvalidVersion, Version
 
 from .capabilities import CapabilityDefinition, CapabilityRegistry
 from .compiler import (
@@ -104,8 +107,40 @@ def _option_errors(schema: Mapping[str, Any], options: Mapping[str, Any],
     return not found
 
 
-def _namespace_exceptions(data: Mapping[str, Any],
-                         errors: list) -> tuple[list[dict], set[str]]:
+def _firmware_matches(spec: Any, firmware: Optional[str]) -> bool:
+    if spec in (None, "", "*"):
+        return True
+    if not isinstance(spec, str) or firmware is None:
+        return False
+    try:
+        current = Version(str(firmware))
+    except InvalidVersion:
+        return False
+    for match in re.finditer(
+            r"(>=|<=|>|<|=)?\s*([0-9][0-9A-Za-z.\-]*)", spec):
+        operator = match.group(1) or "=="
+        try:
+            required = Version(match.group(2))
+        except InvalidVersion:
+            return False
+        if operator == ">=" and not current >= required:
+            return False
+        if operator == "<=" and not current <= required:
+            return False
+        if operator == ">" and not current > required:
+            return False
+        if operator == "<" and not current < required:
+            return False
+        if operator == "==" and current != required:
+            return False
+    return True
+
+
+def _namespace_exceptions(
+        data: Mapping[str, Any], errors: list,
+        firmware: Optional[str] = None,
+        records: Optional[list] = None,
+) -> tuple[list[dict], set[str]]:
     exceptions = data.get("exceptions")
     if not isinstance(exceptions, dict):
         return [], set()
@@ -124,6 +159,21 @@ def _namespace_exceptions(data: Mapping[str, Any],
                     entry.get("namespace"), str):
                 errors.append(
                     f"exceptions.namespaces.{action}: namespace is required")
+                continue
+            matched = _firmware_matches(entry.get("firmware"), firmware)
+            if records is not None:
+                records.append({
+                    "kind": "namespace",
+                    "target": entry["namespace"],
+                    "action": action,
+                    "firmware": entry.get("firmware"),
+                    "evidence": entry.get("evidence"),
+                    "activate": entry.get("activate"),
+                    "entities": entry.get("entities"),
+                    "reason": entry.get("reason"),
+                    "applied": matched,
+                })
+            if not matched:
                 continue
             if action == "observe":
                 observed.append(entry)
@@ -856,8 +906,11 @@ def _select_capability(
     return None
 
 
-def _compile_exceptions(data: Mapping[str, Any],
-                        abilities: set[str], errors: list) -> None:
+def _compile_exceptions(
+        data: Mapping[str, Any], abilities: set[str], errors: list,
+        firmware: Optional[str] = None,
+        records: Optional[list] = None,
+) -> None:
     exceptions = data.get("exceptions")
     if exceptions is None:
         return
@@ -879,6 +932,21 @@ def _compile_exceptions(data: Mapping[str, Any],
                 errors.append(
                     f"exceptions.abilities.{action}: ability is required")
                 continue
+            matched = _firmware_matches(entry.get("firmware"), firmware)
+            if records is not None:
+                records.append({
+                    "kind": "ability",
+                    "target": entry["ability"],
+                    "action": action,
+                    "firmware": entry.get("firmware"),
+                    "evidence": entry.get("evidence"),
+                    "activate": entry.get("activate"),
+                    "entities": entry.get("entities"),
+                    "reason": entry.get("reason"),
+                    "applied": matched,
+                })
+            if not matched:
+                continue
             if action == "add":
                 abilities.add(entry["ability"])
             else:
@@ -893,6 +961,7 @@ def compile_profile_v4(
         abilities: Optional[Iterable[str]] = None,
         capabilities: Optional[CapabilityRegistry] = None,
         entity_modules: Optional[EntityModuleRegistry] = None,
+        firmware: Optional[str] = None,
 ) -> CompiledProfile:
     from .builtin import DEFAULT_CAPABILITIES, DEFAULT_ENTITY_MODULES
 
@@ -905,11 +974,14 @@ def compile_profile_v4(
         schema_version=4,
         abilities=tuple(sorted(ability_set)),
     )
-    _compile_exceptions(data, ability_set, compiled.errors)
+    exception_records = []
+    _compile_exceptions(
+        data, ability_set, compiled.errors, firmware, exception_records)
     observed_entries, ignored_namespaces = _namespace_exceptions(
-        data, compiled.errors)
+        data, compiled.errors, firmware, exception_records)
+    compiled.exceptions = tuple(exception_records)
     observed_caps = frozenset(
-        entry.get("activate") for entry in observed_entries
+        entry.get("activate") for entry in exception_records
         if isinstance(entry.get("activate"), str))
     ignored_namespaces = frozenset(ignored_namespaces)
     effective_abilities = frozenset(ability_set)
