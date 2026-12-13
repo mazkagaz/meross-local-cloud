@@ -2,21 +2,43 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
-## 5.2.3 — profile update identity after discovery
+## 5.3.0 — profile engine 3.3.0 and correction-plan alignment
 
-- run the update-entity identity migration when update entities are actually
-  added, after discovery has filled the device runtimes;
-- scan the whole entity registry so orphaned residues are removed;
-- keep the migrated `Profile` update identity stable across reloads;
-- add functional coverage for platform-before-probe, orphaned entries and
-  subdevices;
-- require explicit confirmation before trusting a changed broker CA;
-- enforce a single integration entry;
-- keep a device discovery failure from blocking healthy devices;
-- clean up transports, schedulers and persistent stores on unload/removal;
-- report TLS verification results truthfully in diagnostics;
-- redact list and exception log arguments as well as strings;
-- require a valid signature on the profile catalog and refuse unsigned catalogs.
+### Profile engine
+
+- sync the shared engine on profile engine **3.3.0**;
+- derive entity identity from the frozen identity only, independent of profile
+  and module;
+- publish complete module and capability manifests with entity defaults;
+- make contract hashes reproducible from the published manifest;
+- validate generated manifests against the JSON schemas;
+- validate module and capability options, priorities and ties;
+- route builder and energy entities through `EntityPlan` and reject collisions;
+- enforce `min_engine`, orphan identities, `raw` identities and linked
+  platform checks;
+- apply namespace exceptions, module quirks, firmware runtime filtering and
+  module activation;
+- reject unknown `schema_version`, missing or invalid `requires_engine`, and
+  unknown consumed namespaces.
+
+### Tests
+
+- include `uid` in integration and broker parity comparisons;
+- add meta tests preventing the return of `uid` masking;
+- keep schema 3 fallback coverage.
+
+### Scope
+
+- no generic family profile is shipped;
+- no profile migration or entity identity change is performed;
+- H3/H4 remain out of scope;
+- the profile review is tracked separately as PROF-1..PROF-4.
+
+### Compatibility
+
+- existing schema 3 profiles remain supported;
+- schema 4 profiles require the matching engine;
+- no Home Assistant entity identity change is expected from this release.
 
 ## 5.2.2 — stable profile update identity
 
