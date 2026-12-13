@@ -2,6 +2,15 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.3.1 — compact broker profile sensor attributes
+
+- expose a compact summary on the diagnostic `broker_profile_backend` sensor;
+- keep the full engine manifest available in diagnostics instead of state attributes;
+- expose engine version, module and capability counts in the sensor;
+- expose clock and error counts without the full per-device payload;
+- keep the sensor unique_id, state and entity category unchanged;
+- no broker, profile, matching or entity identity change.
+
 ## 5.3.0 — profile engine 3.3.0 and correction-plan alignment
 
 ### Profile engine
