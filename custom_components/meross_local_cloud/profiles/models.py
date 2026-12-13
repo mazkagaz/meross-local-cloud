@@ -278,5 +278,6 @@ class CompiledProfile:
     modules: Tuple[str, ...] = ()
     abilities: Tuple[str, ...] = ()
     module_behaviors: Tuple[Any, ...] = ()
+    exceptions: Tuple[Dict[str, Any], ...] = ()
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)

@@ -80,7 +80,8 @@ def _is_number(value: Any) -> bool:
 
 def compile_profile(profile: ProfileMeta,
                     abilities: Optional[Iterable[str]] = None,
-                    modules: Optional[ModuleRegistry] = None) -> CompiledProfile:
+                    modules: Optional[ModuleRegistry] = None,
+                    firmware: Optional[str] = None) -> CompiledProfile:
     """Compile one profile; entity errors stay isolated.
 
     ``abilities`` filters declarations carrying a ``requires`` block. The
@@ -91,7 +92,7 @@ def compile_profile(profile: ProfileMeta,
     data = profile.data if isinstance(profile.data, dict) else {}
     if data.get("schema_version") == 4:
         from .compiler_v4 import compile_profile_v4
-        return compile_profile_v4(profile, abilities)
+        return compile_profile_v4(profile, abilities, firmware=firmware)
     profile_doc = data.get("profile")
     description = (profile_doc.get("description")
                    if isinstance(profile_doc, dict) else None)
