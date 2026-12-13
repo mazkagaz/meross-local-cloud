@@ -1394,3 +1394,21 @@ def test_state_select_last_is_compiled():
     compiled = compile_profile(meta(data))
     assert compiled.errors == []
     assert compiled.entities["consumption"].state.select_last is True
+
+
+def test_compile_profile_accepts_firmware_and_exposes_provenance():
+    from custom_components.meross_local_cloud.profiles import ProfileMeta
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        compile_profile)
+    data = {
+        "schema_version": 3,
+        "profile": {"id": "test.firmware", "version": "1"},
+        "match": {"type": ["test"]},
+        "entities": [],
+        "payloads": {},
+    }
+    compiled = compile_profile(
+        ProfileMeta(id="test.firmware", version="1", source="test",
+                    digest=None, requires_engine=None, data=data),
+        [], firmware="1.0.0")
+    assert compiled.exceptions == ()

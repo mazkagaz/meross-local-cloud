@@ -286,3 +286,9 @@ def test_compiled_entity_identity_is_profile_independent():
     assert data.entities["switch"].uid == "switch:switch:0"
     for entity in data.entities.values():
         assert "meross.mss310" not in entity.uid
+
+
+def test_compiled_profile_exposes_exception_records():
+    data = compiled("mss310")
+    assert hasattr(data, "exceptions")
+    assert isinstance(data.exceptions, tuple)
