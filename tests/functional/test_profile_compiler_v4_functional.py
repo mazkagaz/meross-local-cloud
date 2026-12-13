@@ -276,3 +276,12 @@ async def test_module_activation_is_recorded_in_ha_context(hass):
         entity_modules=EntityModuleRegistry([module]))
     assert compiled.errors == []
     assert compiled.exceptions[0]["used_by"] == ["test.activate"]
+
+
+async def test_unknown_schema_version_is_rejected_in_ha_context(hass):
+    profile = ProfileMeta(
+        id="test.unknown", version="1", source="test", digest=None,
+        requires_engine=None,
+        data={"schema_version": 5, "profile": {"id": "test.unknown"}})
+    compiled = compile_profile(profile)
+    assert any("unknown schema_version" in error for error in compiled.errors)

@@ -240,3 +240,41 @@ def test_module_activation_records_provenance():
         entity_modules=EntityModuleRegistry([module]))
     assert compiled.errors == []
     assert compiled.exceptions[0]["used_by"] == ["test.activate"]
+
+
+def test_capability_consumes_must_exist():
+    from custom_components.meross_local_cloud.profiles.capabilities import (
+        CapabilityDefinition, CapabilityRegistry)
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        compile_profile_v4)
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup, EntityModuleDefinition,
+        EntityModuleRegistry, EntityTemplate, FieldBinding)
+    capability = CapabilityDefinition(
+        name="test.cap.a", version="1", priority=10,
+        consumes_namespaces=("Missing.Namespace",),
+        fields={"value": {"type": "number"}},
+        state={"namespace": "Missing.Namespace",
+               "fields": {"value": "value"}})
+    module = EntityModuleDefinition(
+        name="test.module", version="1", min_engine=">=3.0",
+        entities=(EntityTemplate(key="switch", platform="switch",
+                                 state=(FieldBinding("group", "value", "value"),)),),
+        composes=(CapabilityGroup("group", (CapabilityCandidate(
+            "test.cap.a", "^1", 10),)),))
+    data = {
+        "schema_version": 4,
+        "profile": {"id": "test", "version": "1",
+                    "requires_engine": ">=3.3"},
+        "match": {"type": ["test"]},
+        "payloads": {},
+        "entities": [{"key": "switch", "platform": "switch", "channel": 0}],
+        "modules": [{"name": "test.module", "version": "1", "options": {}}],
+    }
+    compiled = compile_profile_v4(
+        ProfileMeta(id="test", version="1", source="test", digest=None,
+                    requires_engine=">=3.3", data=data), None,
+        capabilities=CapabilityRegistry([capability]),
+        entity_modules=EntityModuleRegistry([module]))
+    assert any("consumes unknown namespace" in error
+               for error in compiled.errors)

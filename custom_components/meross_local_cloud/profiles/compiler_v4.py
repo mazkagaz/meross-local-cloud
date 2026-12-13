@@ -340,32 +340,35 @@ def _add_capability_payloads(
 ) -> None:
     profile_payloads = (profile.data or {}).get("payloads") or {}
     for capability in selected:
-        if not capability.payloads:
-            continue
-        namespaces = _compile_namespaces(
-            f"{profile.id}:{capability.name}",
-            {"payloads": dict(capability.payloads)}, compiled, abilities)
-        for namespace, spec in namespaces.items():
-            if namespace in profile_payloads:
-                payload = profile_payloads[namespace]
-                if _overlap_justification(payload):
-                    # Documented exception: the profile override wins.
-                    continue
-                if isinstance(payload, dict) and "x-allow-overlap" in payload:
+        if capability.payloads:
+            namespaces = _compile_namespaces(
+                f"{profile.id}:{capability.name}",
+                {"payloads": dict(capability.payloads)}, compiled, abilities)
+            for namespace, spec in namespaces.items():
+                if namespace in profile_payloads:
+                    payload = profile_payloads[namespace]
+                    if _overlap_justification(payload):
+                        continue
+                    if isinstance(payload, dict) and "x-allow-overlap" in payload:
+                        compiled.errors.append(
+                            f"{capability.name}: namespace {namespace} requires "
+                            "a non-empty x-allow-overlap justification")
+                        continue
                     compiled.errors.append(
-                        f"{capability.name}: namespace {namespace} requires "
-                        "a non-empty x-allow-overlap justification")
+                        f"{capability.name}: namespace {namespace} belongs to the "
+                        "capability and cannot be declared in profile payloads "
+                        "without x-allow-overlap")
                     continue
+                if namespace in compiled.namespaces:
+                    compiled.errors.append(
+                        f"{capability.name}: namespace {namespace} declared twice")
+                    continue
+                compiled.namespaces[namespace] = spec
+        for namespace in capability.consumes_namespaces:
+            if namespace not in compiled.namespaces:
                 compiled.errors.append(
-                    f"{capability.name}: namespace {namespace} belongs to the "
-                    "capability and cannot be declared in profile payloads "
-                    "without x-allow-overlap")
-                continue
-            if namespace in compiled.namespaces:
-                compiled.errors.append(
-                    f"{capability.name}: namespace {namespace} declared twice")
-                continue
-            compiled.namespaces[namespace] = spec
+                    f"{capability.name}: consumes unknown namespace "
+                    f"{namespace!r}")
 
 
 def _check_global_payload_overlap(
@@ -1034,6 +1037,13 @@ def compile_profile_v4(
         schema_version=4,
         abilities=tuple(sorted(ability_set)),
     )
+    requirement = (data.get("profile") or {}).get("requires_engine")
+    if (not isinstance(requirement, str)
+            or not engine_satisfies(requirement)):
+        compiled.errors.append(
+            f"{profile.id}: requires_engine {requirement!r} is missing, "
+            "invalid or not satisfied")
+        return compiled
     exception_records = []
     _compile_exceptions(
         data, ability_set, compiled.errors, firmware, exception_records)

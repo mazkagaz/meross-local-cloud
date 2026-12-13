@@ -90,7 +90,18 @@ def compile_profile(profile: ProfileMeta,
     """
     ability_set = frozenset(abilities or ())
     data = profile.data if isinstance(profile.data, dict) else {}
-    if data.get("schema_version") == 4:
+    schema_version = data.get("schema_version")
+    if schema_version not in (2, 3, 4):
+        compiled = CompiledProfile(
+            profile_id=profile.id,
+            version=profile.version,
+            schema_version=schema_version,
+            abilities=tuple(sorted(ability_set)),
+        )
+        compiled.errors.append(
+            f"{profile.id}: unknown schema_version {schema_version!r}")
+        return compiled
+    if schema_version == 4:
         from .compiler_v4 import compile_profile_v4
         return compile_profile_v4(profile, abilities, firmware=firmware)
     profile_doc = data.get("profile")
