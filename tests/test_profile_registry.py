@@ -447,6 +447,7 @@ def test_upgrade_downgrade_selects_slim_full_then_schema3(monkeypatch):
     assert slim.id == "meross.mss310.v4s"
     assert full.id == "meross.mss310.v4"
     assert schema.id == "meross.mss310"
+    monkeypatch.setattr(mod, "ENGINE_VERSION", "3.3.0")
 
     def ids(meta):
         compiled = compile_profile(
@@ -498,6 +499,7 @@ def test_mrs100_engine_3_2_selects_the_full_v4_profile(monkeypatch):
     )
     assert result.profile is not None
     assert result.profile.id == "meross.mrs100.v4"
+    monkeypatch.setattr(mod, "ENGINE_VERSION", "3.3.0")
 
     abilities = [
         "Appliance.RollerShutter.State",

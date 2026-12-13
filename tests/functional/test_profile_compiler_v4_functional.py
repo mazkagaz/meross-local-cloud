@@ -84,3 +84,26 @@ async def test_invalid_capability_options_are_rejected(hass):
         })
     compiled = compile_profile(profile, ["Appliance.Control.ToggleX"])
     assert any("payload_shape" in error for error in compiled.errors)
+
+
+async def test_raw_identity_is_compiled_in_ha_context(hass):
+    profile = ProfileMeta(
+        id="test.raw", version="1", source="test", digest=None,
+        requires_engine=">=3.3",
+        data={
+            "schema_version": 4,
+            "profile": {"id": "test.raw", "version": "1",
+                        "requires_engine": ">=3.3"},
+            "match": {"type": ["test"]},
+            "payloads": {"test.ns": {"methods": ["GETACK"], "fields": {}}},
+            "entities": [{
+                "key": "legacy", "platform": "switch", "channel": 0,
+                "raw": True,
+                "state": {"namespace": "test.ns",
+                          "fields": {"value": "value"}},
+            }],
+            "modules": [],
+        })
+    compiled = compile_profile(profile)
+    assert compiled.errors == []
+    assert "legacy" in compiled.entities
