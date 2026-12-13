@@ -94,6 +94,10 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 
 <!-- END VERSION TABLE -->
 
+> **Version de développement et version publiée :** `main` déclare `5.2.2`
+> et contient les durcissements fusionnés après 5.2.2. La dernière release
+> publiée est `5.2.3` ; la prochaine release sera préparée depuis `main`.
+
 ## Canal de test (bêta)
 
 Les versions stables sont publiées depuis `main`. Les versions de test sont
