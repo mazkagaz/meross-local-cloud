@@ -30,7 +30,7 @@ def _normalized(compiled):
     result = {}
     for key, entity in compiled.entities.items():
         item = asdict(entity)
-        for field in ("uid", "capabilities", "requires"):
+        for field in ("capabilities", "requires"):
             item.pop(field, None)
         result[key] = item
     return result
