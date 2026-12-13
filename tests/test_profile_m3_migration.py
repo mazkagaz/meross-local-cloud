@@ -69,3 +69,17 @@ def test_m3_family_parity():
         assert _entities(v3) == _entities(v4), v4_name
         assert _unique_ids(v3) == _unique_ids(v4), v4_name
         assert _subdevices(v3) == _subdevices(v4), v4_name
+
+
+def test_m3_family_uses_frozen_internal_identities():
+    for v3_name, v4_name, abilities in CASES:
+        v3 = _compile(v3_name, abilities)
+        v4 = _compile(v4_name, abilities)
+        assert {
+            key: entity.uid for key, entity in v3.entities.items()
+        } == {
+            key: entity.uid for key, entity in v4.entities.items()
+        }, v4_name
+        for entity in v4.entities.values():
+            assert entity.uid.startswith(f"{entity.platform}:{entity.key}")
+            assert "meross." not in entity.uid
