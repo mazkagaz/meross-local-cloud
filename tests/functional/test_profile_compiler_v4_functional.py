@@ -107,3 +107,26 @@ async def test_raw_identity_is_compiled_in_ha_context(hass):
     compiled = compile_profile(profile)
     assert compiled.errors == []
     assert "legacy" in compiled.entities
+
+
+async def test_exception_can_add_an_ability(hass):
+    profile = ProfileMeta(
+        id="test.exception", version="1", source="test", digest=None,
+        requires_engine=">=3.3",
+        data={
+            "schema_version": 4,
+            "profile": {"id": "test.exception", "version": "1",
+                        "requires_engine": ">=3.3"},
+            "match": {"type": ["mss310"]},
+            "entities": [{"key": "switch", "platform": "switch", "channel": 0}],
+            "modules": [{"name": "meross.toggle", "version": "2",
+                         "options": {"entity": "switch"}}],
+            "exceptions": {"abilities": {"add": [{
+                "ability": "Appliance.Control.ToggleX",
+                "reason": "functional fixture",
+                "evidence": {"kind": "test", "id": "x", "date": "2026-12-13"},
+            }]}},
+        })
+    compiled = compile_profile(profile, [])
+    assert compiled.errors == []
+    assert "switch" in compiled.entities

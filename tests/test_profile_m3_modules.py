@@ -186,3 +186,9 @@ def test_mts300_v3_schedule_uses_the_family_scale():
     start = datetime(2026, 1, 5, tzinfo=timezone.utc)
     events = thermostat.calendar_events(start, start.replace(hour=23))
     assert events[0].summary == "21 °C"
+
+
+def test_module_manifests_have_explicit_quirks():
+    from custom_components.meross_local_cloud.profiles import DEFAULT_ENTITY_MODULES
+    for module in DEFAULT_ENTITY_MODULES.manifest():
+        assert isinstance(module["quirks"], list)

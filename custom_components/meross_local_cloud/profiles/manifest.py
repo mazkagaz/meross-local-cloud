@@ -44,7 +44,7 @@ def build_engine_manifest(
             "min_engine": manifest["min_engine"],
             "provides": manifest.get("provides") or {"entities": []},
             "composes": manifest.get("composes") or [],
-            "quirks": [],
+            "quirks": manifest.get("quirks") or [],
         }
         entry["contract_hash"] = _contract_hash(entry)
         module_entries.append(entry)
