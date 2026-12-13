@@ -1,4 +1,7 @@
 """Functional harness check for the schema 4 pilot compiler."""
+import hashlib
+import json
+
 from custom_components.meross_local_cloud.profiles import (
     ProfileMeta,
     build_engine_manifest,
@@ -44,3 +47,13 @@ async def test_engine_manifest_preserves_entity_contracts(hass):
     for module in modules.values():
         for entity in module["provides"]["entities"]:
             assert set(("key", "platform", "defaults")) <= set(entity)
+
+
+async def test_engine_manifest_hashes_are_recomputable(hass):
+    for entry in build_engine_manifest()["modules"]:
+        published = dict(entry)
+        expected = published.pop("contract_hash")
+        body = json.dumps(
+            published, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False).encode("utf-8")
+        assert hashlib.sha256(body).hexdigest() == expected

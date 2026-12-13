@@ -20,6 +20,13 @@ def _hash(value: Any) -> str:
     return hashlib.sha256(_canonical(value)).hexdigest()
 
 
+def _contract_hash(entry: Dict[str, Any]) -> str:
+    """Hash the published contract, excluding the hash field itself."""
+    body = {key: value for key, value in entry.items()
+            if key != "contract_hash"}
+    return _hash(body)
+
+
 def build_engine_manifest(
         capabilities: Optional[CapabilityRegistry] = None,
         modules: Optional[EntityModuleRegistry] = None,
@@ -38,13 +45,14 @@ def build_engine_manifest(
             "provides": manifest.get("provides") or {"entities": []},
             "composes": manifest.get("composes") or [],
             "quirks": [],
-            "contract_hash": _hash(manifest),
         }
+        entry["contract_hash"] = _contract_hash(entry)
         module_entries.append(entry)
     capability_entries = []
     for manifest in cap_registry.manifest():
         entry = dict(manifest)
-        entry["contract_hash"] = _hash(manifest)
+        entry.pop("contract_hash", None)
+        entry["contract_hash"] = _contract_hash(entry)
         capability_entries.append(entry)
     result = {
         "engine": ENGINE_VERSION,
