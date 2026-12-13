@@ -79,6 +79,7 @@ class CapabilityDefinition:
         return {
             "name": self.name,
             "version": self.version,
+            "kind": "capability",
             "priority": self.priority,
             "requires": {"abilities": {"all": list(self.requires_abilities)}},
             "consumes": {"namespaces": list(self.consumes_namespaces)},
@@ -90,6 +91,11 @@ class CapabilityDefinition:
             **({"movement": dict(self.movement)} if self.movement else {}),
             **({"payloads": dict(self.payloads)} if self.payloads else {}),
             "options_schema": dict(self.options_schema),
+            "contract": {
+                "version": self.version,
+                "semantics": self.contract_semantics,
+                "compatibility": "additive-minor",
+            },
             "contract_hash": self.contract_hash,
         }
 

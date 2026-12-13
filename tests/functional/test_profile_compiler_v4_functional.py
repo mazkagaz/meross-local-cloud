@@ -57,3 +57,10 @@ async def test_engine_manifest_hashes_are_recomputable(hass):
             published, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False).encode("utf-8")
         assert hashlib.sha256(body).hexdigest() == expected
+
+
+async def test_generated_capabilities_expose_contract_metadata(hass):
+    for entry in build_engine_manifest()["capabilities"]:
+        assert entry["kind"] == "capability"
+        assert entry["contract"]["version"] == entry["version"]
+        assert isinstance(entry["contract"]["semantics"], str)
