@@ -3,6 +3,7 @@ import hashlib
 import json
 
 from custom_components.meross_local_cloud.profiles import (
+    CapabilityRegistry,
     ProfileMeta,
     build_engine_manifest,
     compile_profile,
@@ -153,3 +154,40 @@ async def test_namespace_observe_is_registered_in_ha_context(hass):
     compiled = compile_profile(profile, [])
     assert compiled.errors == []
     assert "Appliance.Hub.Bind" in compiled.namespaces
+
+
+async def test_module_quirk_invocation_is_applied_in_ha_context(hass):
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        compile_profile_v4)
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        EntityModuleDefinition, EntityModuleRegistry, EntityTemplate,
+        ModuleBuild)
+    module = EntityModuleDefinition(
+        name="test.quirks", version="1", min_engine=">=3.0",
+        entities=(EntityTemplate(key="switch", platform="switch"),),
+        quirks=({"name": "garage_door", "version": "1",
+                 "entities": ("switch",)},),
+        builder=lambda context: ModuleBuild(entities=({
+            "key": "switch", "platform": "switch",
+            "state": {"namespace": "test.ns",
+                      "fields": {"value": "value"}},
+        },)))
+    data = {
+        "schema_version": 4,
+        "profile": {"id": "test.quirks", "version": "1",
+                    "requires_engine": ">=3.3"},
+        "match": {"type": ["test"]},
+        "payloads": {"test.ns": {"methods": ["GETACK"], "fields": {}}},
+        "entities": [{"key": "switch", "platform": "switch", "channel": 0}],
+        "modules": [{"name": "test.quirks", "version": "1",
+                     "options": {}, "quirks": [{
+                         "name": "garage_door", "params": {"level": 2}}]}],
+    }
+    compiled = compile_profile_v4(
+        ProfileMeta(id="test.quirks", version="1", source="test",
+                    digest=None, requires_engine=">=3.3", data=data),
+        None, capabilities=CapabilityRegistry(),
+        entity_modules=EntityModuleRegistry([module]))
+    assert compiled.errors == []
+    assert any(item["name"] == "garage_door"
+               for item in compiled.entities["switch"].quirks)

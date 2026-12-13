@@ -664,6 +664,7 @@ def _build_module(
         abilities: frozenset[str],
         capabilities: CapabilityRegistry,
         compiled: CompiledProfile,
+        active_quirks: Mapping[str, dict] = {},
 ) -> set[str]:
     context = EntityModuleBuildContext(
         profile_id=profile.id,
@@ -698,6 +699,8 @@ def _build_module(
                 f"{module.name}: collision on entity key {key!r}")
             continue
         seen.add(key)
+        item["quirks"] = _entity_quirks(
+            item.get("quirks") or (), active_quirks, key, compiled.errors)
         generated = {"entities": [dict(item)]}
         entities = _compile_entities(
             profile.id, generated, compiled.namespaces, compiled,
@@ -745,6 +748,82 @@ def _identity(profile: Mapping[str, Any]) -> Dict[str, Dict[str, Any]]:
 def _module_options(module: Mapping[str, Any]) -> Mapping[str, Any]:
     options = module.get("options")
     return options if isinstance(options, dict) else {}
+
+
+def _quirk_definitions(module: EntityModuleDefinition,
+                       errors: list) -> dict[str, dict]:
+    definitions = {}
+    for raw in module.quirks:
+        if not isinstance(raw, dict) or not isinstance(raw.get("name"), str):
+            errors.append(f"{module.name}: quirk declaration is malformed")
+            continue
+        name = raw["name"]
+        entities = raw.get("entities")
+        if (not isinstance(entities, (list, tuple)) or not entities
+                or not all(isinstance(item, str) for item in entities)):
+            errors.append(
+                f"{module.name}: quirk {name!r} requires entities")
+            continue
+        declared = {template.key for template in module.entities}
+        for key in entities:
+            if key not in declared:
+                errors.append(
+                    f"{module.name}: quirk {name!r} targets undeclared "
+                    f"entity {key!r}")
+        if name in definitions:
+            errors.append(f"{module.name}: duplicate quirk {name!r}")
+            continue
+        definitions[name] = dict(raw)
+    return definitions
+
+
+def _invoked_quirks(module_entry: Mapping[str, Any],
+                    definitions: Mapping[str, dict],
+                    errors: list) -> dict[str, dict]:
+    invocations = module_entry.get("quirks")
+    if invocations is None:
+        return {}
+    if not isinstance(invocations, list):
+        errors.append("modules[].quirks must be a list")
+        return {}
+    active = {}
+    for raw in invocations:
+        if not isinstance(raw, dict) or not isinstance(raw.get("name"), str):
+            errors.append("modules[].quirks entry is malformed")
+            continue
+        name = raw["name"]
+        if name not in definitions:
+            errors.append(f"module quirk {name!r} is not declared")
+            continue
+        params = dict(definitions[name].get("params") or {})
+        if isinstance(raw.get("params"), dict):
+            params.update(raw["params"])
+        active[name] = {
+            "name": name,
+            "version": definitions[name].get("version"),
+            "entities": tuple(definitions[name]["entities"]),
+            "params": params,
+        }
+    return active
+
+
+def _entity_quirks(existing: Iterable[Mapping[str, Any]],
+                   active: Mapping[str, dict],
+                   key: str,
+                   errors: list) -> list[dict]:
+    result = [dict(item) for item in existing]
+    for name, quirk in active.items():
+        if key not in quirk["entities"]:
+            continue
+        prior = next((item for item in result
+                      if item.get("name") == name), None)
+        if prior is not None:
+            if (prior.get("version") not in (None, quirk["version"])):
+                errors.append(
+                    f"quirk {name!r} version mismatch for {key!r}")
+            result = [item for item in result if item.get("name") != name]
+        result.append(dict(quirk))
+    return result
 
 
 def _select_capability(
@@ -884,6 +963,9 @@ def compile_profile_v4(
                 module.options_schema, options,
                 f"{module.name} options", compiled.errors):
             continue
+        quirk_definitions = _quirk_definitions(module, compiled.errors)
+        active_quirks = _invoked_quirks(
+            module_entry, quirk_definitions, compiled.errors)
         if any(template.state or template.movement or template.commands
                for template in module.entities):
             selected_caps = _module_capabilities(
@@ -905,10 +987,11 @@ def compile_profile_v4(
                 claimed.add(key)
                 identity = dict(identity)
                 identity.setdefault("key", key)
-                if module.quirks:
-                    template = replace(
-                        template,
-                        quirks=tuple(template.quirks) + tuple(module.quirks))
+                template = replace(
+                    template,
+                    quirks=tuple(_entity_quirks(
+                        template.quirks, active_quirks, key,
+                        compiled.errors)))
                 _compile_bound_entity(
                     profile, template, identity, selected_caps, compiled,
                     ability_set, options, module.plan_transform)
@@ -921,7 +1004,7 @@ def compile_profile_v4(
         if module.builder is not None:
             claimed.update(_build_module(
                 profile, module, data, identities, options, ability_set,
-                cap_registry, compiled))
+                cap_registry, compiled, active_quirks))
             continue
         selected = None
         for template in module.entities:
@@ -991,6 +1074,8 @@ def compile_profile_v4(
                 capabilities=dict(selected.fields),
                 legacy_classifiers=tuple(identity.get("legacy_classifiers") or ()),
                 requires=tuple(selected.requires_abilities),
+                quirks=tuple(_entity_quirks(
+                    (), active_quirks, key, compiled.errors)),
             )
             compiled.entities[key] = entity
 
