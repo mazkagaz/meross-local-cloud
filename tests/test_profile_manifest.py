@@ -18,9 +18,14 @@ def test_manifest_contains_entity_modules_and_capabilities():
     assert manifest["capability_fingerprint"] == DEFAULT_CAPABILITIES.fingerprint
     modules = {item["name"]: item for item in manifest["modules"]}
     capabilities = {item["name"]: item for item in manifest["capabilities"]}
-    assert modules["meross.toggle"]["provides"] == ["switch"]
-    assert modules["meross.energy"]["provides"] == [
+    assert modules["meross.toggle"]["provides"]["entities"][0] == {
+        "key": "switch", "platform": "switch", "defaults": {}}
+    energy = modules["meross.energy"]["provides"]["entities"]
+    assert [item["key"] for item in energy] == [
         "power", "voltage", "current", "consumption"]
+    for item in energy:
+        assert item["platform"] == "sensor"
+        assert isinstance(item["defaults"], dict)
     assert "meross.cap.onoff.togglex" in capabilities
     assert "meross.cap.energy.electricity" in capabilities
     assert all(len(item["contract_hash"]) == 64

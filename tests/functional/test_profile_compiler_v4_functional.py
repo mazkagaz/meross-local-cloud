@@ -1,5 +1,9 @@
 """Functional harness check for the schema 4 pilot compiler."""
-from custom_components.meross_local_cloud.profiles import ProfileMeta, compile_profile
+from custom_components.meross_local_cloud.profiles import (
+    ProfileMeta,
+    build_engine_manifest,
+    compile_profile,
+)
 
 
 async def test_schema4_pilot_compiles_in_ha_context(hass):
@@ -31,3 +35,12 @@ async def test_schema4_pilot_compiles_in_ha_context(hass):
     assert compiled.entities["switch"].commands["turn_on"].payload[
         "togglex"]["onoff"] == 1
     assert compiled.entities["switch"].uid == "switch:switch:0"
+
+
+async def test_engine_manifest_preserves_entity_contracts(hass):
+    modules = {
+        item["name"]: item for item in build_engine_manifest()["modules"]
+    }
+    for module in modules.values():
+        for entity in module["provides"]["entities"]:
+            assert set(("key", "platform", "defaults")) <= set(entity)
