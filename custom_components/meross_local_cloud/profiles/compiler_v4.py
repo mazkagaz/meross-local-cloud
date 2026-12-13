@@ -33,6 +33,7 @@ from .models import (
     EnergySpec,
     EntitySpec,
     FieldSpec,
+    frozen_uid,
     ProfileMeta,
     StateSpec,
 )
@@ -500,7 +501,7 @@ def _compile_bound_entity(
     errors: list = []
     entity = _compile_entity(
         profile.id, raw, compiled.namespaces, errors,
-        uid_prefix=profile.id, default_device="hub",
+        default_device="hub",
         allow_subdevice=False,
         requires=tuple(sorted(set().union(*(
             capability.requires_abilities for capability in selected.values()
@@ -542,7 +543,7 @@ def _build_module(
     }
     compiled.entities.update(_compile_entities(
         profile.id, generated, compiled.namespaces, compiled,
-        uid_prefix=profile.id, default_device="hub",
+        default_device="hub",
         allow_subdevice=False, abilities=abilities))
     if result.subdevices:
         compiled.subdevices = tuple(compiled.subdevices) + _compile_subdevices(
@@ -716,7 +717,9 @@ def compile_profile_v4(
                     f"{template.field!r}")
                 continue
             entity = EntitySpec(
-                uid=key,
+                uid=frozen_uid(
+                    template.platform, key, channel_int,
+                    tuple(identity.get("legacy_classifiers") or ())),
                 key=key,
                 platform=platform,
                 channel=channel_int,
@@ -765,7 +768,7 @@ def compile_profile_v4(
                 ("energy_today", "Energy today"),
                 ("energy_hour", "Energy hour")):
             compiled.entities[key] = EntitySpec(
-                uid=f"{profile.id}:energy:{key}",
+                uid=frozen_uid("sensor", key, source_spec.channel, (key,)),
                 key=key,
                 platform="sensor",
                 channel=source_spec.channel,

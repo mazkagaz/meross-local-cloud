@@ -17,6 +17,7 @@ from .models import (
     EntitySpec,
     NamespaceSpec,
     SubDeviceTemplate,
+    frozen_uid,
 )
 
 
@@ -177,7 +178,10 @@ class CompileContext:
             self.error(f"module entity key {spec.key!r} is duplicated")
             return
         normalized = replace(
-            spec, uid=f"{self.profile_id}:{spec.key}")
+            spec,
+            uid=frozen_uid(
+                spec.platform, spec.key, spec.channel,
+                spec.legacy_classifiers))
         self.compiled.entities[normalized.key] = normalized
         self._module_entities.add(normalized.key)
 
@@ -204,7 +208,11 @@ class CompileContext:
         self.compiled.energy = spec
         for meter in (spec.total, spec.today, spec.hour):
             self.compiled.entities[meter.key] = EntitySpec(
-                uid=f"{self.profile_id}:energy:{meter.key}",
+                uid=frozen_uid(
+                    "sensor", meter.key,
+                    self.compiled.entities[spec.source].channel
+                    if spec.source in self.compiled.entities else None,
+                    (meter.key,)),
                 key=meter.key,
                 platform="sensor",
                 name=meter.name or meter.key,

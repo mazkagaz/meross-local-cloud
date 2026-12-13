@@ -400,7 +400,7 @@ def test_hub_profile_compiles_subdevice_template():
     assert compiled.errors == []
     assert len(compiled.subdevices) == 1
     template = compiled.subdevices[0]
-    assert template.uid == "test.profile:subdevice:0"
+    assert template.uid == "subdevice:0"
     assert template.match == {"type": ["ms100"]}
     assert set(template.entities) == {"temperature"}
 
@@ -411,7 +411,7 @@ def test_subdevice_entities_default_to_subdevice():
 
     entity = compiled.subdevices[0].entities["temperature"]
     assert entity.device == "subdevice"
-    assert entity.uid == "test.profile:subdevice:0:temperature"
+    assert entity.uid == "sensor:temperature"
 
 
 def test_template_entities_cannot_target_the_hub():
@@ -1008,7 +1008,7 @@ def test_id_token_is_refused_outside_a_subdevice_template():
 def test_canonical_profile_entities_carry_stable_ids():
     compiled = compile_profile(meta(fixture_data("mss310"), digest="hash"))
 
-    assert compiled.entities["switch"].uid == "meross.mss310:switch"
+    assert compiled.entities["switch"].uid == "switch:switch:0"
     assert compiled.entities["power"].state.namespace == \
         "Appliance.Control.Electricity"
 
@@ -1069,7 +1069,7 @@ def test_channel_template_expands_for_every_device_channel():
     assert first.state.channel == 0
     assert first.channel_template is False
     assert first.name == "Outlet 1"
-    assert first.uid == "test.profile:outlet:0"
+    assert first.uid == "switch:outlet_0:0"
     assert compiled.entities["outlet_2"].state.channel == 2
     assert compiled.entities["outlet_2"].name == "Outlet 3"
 
