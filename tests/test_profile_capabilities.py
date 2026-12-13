@@ -20,6 +20,9 @@ def test_togglex_capability_manifest():
 
     assert manifest["name"] == "meross.cap.onoff.togglex"
     assert manifest["version"] == "1.0.0"
+    assert manifest["kind"] == "capability"
+    assert manifest["contract"]["version"] == "1.0.0"
+    assert manifest["contract"]["semantics"]
     assert manifest["priority"] == 20
     assert manifest["requires"]["abilities"]["all"] == [
         "Appliance.Control.ToggleX"]
