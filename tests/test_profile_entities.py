@@ -1615,3 +1615,37 @@ async def test_ha_engine_upgrade_downgrade_covers_all_slim_families(
             if item.unique_id == original_unique
         ]
         assert len(matching) == 1, slim_name
+
+
+def test_broker_profile_sensor_uses_a_compact_summary():
+    from custom_components.meross_local_cloud.broker_profile_sensor import (
+        BrokerProfileSensor,
+    )
+
+    adapter = SimpleNamespace(summary=lambda: {
+        "state": "connected",
+        "engine_manifest": {
+            "version": "3.3.0",
+            "modules": [{"payload": "x" * 1000} for _ in range(30)],
+            "capabilities": [{"payload": "x" * 1000} for _ in range(30)],
+        },
+        "clocks": {"device": {"state": "warning", "offset_s": 3.0}},
+        "compile_errors": ["one", "two"],
+        "runtime_errors": ["runtime"],
+        "registry_errors": ["registry"],
+        "skipped_profiles": [{"id": "skipped"}],
+    })
+    attributes = BrokerProfileSensor(adapter).extra_state_attributes
+
+    assert "engine_manifest" not in attributes
+    assert "clocks" not in attributes
+    assert attributes["engine_manifest_version"] == "3.3.0"
+    assert attributes["engine_modules"] == 30
+    assert attributes["engine_capabilities"] == 30
+    assert attributes["clock_devices"] == 1
+    assert attributes["clocks_warning"] == 1
+    assert attributes["compile_error_count"] == 2
+    assert attributes["runtime_error_count"] == 1
+    assert attributes["registry_error_count"] == 1
+    assert attributes["skipped_profile_count"] == 1
+    assert len(json.dumps(attributes, separators=(",", ":"))) < 16384
