@@ -96,6 +96,10 @@ MRS100 ──MQTT/TLS──> Meross Local Broker add-on ──API/MQTT──> th
 
 <!-- END VERSION TABLE -->
 
+> **Development and release versions:** `main` declares `5.2.2` and includes
+> the hardening merged after 5.2.2. The latest published release is `5.2.3`;
+> the next release will be prepared from `main`.
+
 ## Beta channel
 
 Stable versions are published from `main`. Test versions are `X.Y.Z-beta.N`
