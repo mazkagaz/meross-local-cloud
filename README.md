@@ -59,6 +59,12 @@ catalog. See the
 [supported-device matrix](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.md)
 for hardware status and issue links.
 
+Schema 4 slim (`v4s`) profiles are shipped for the families with a validated
+slim contract (garage, MSH300, MRS100, MSL610, MSS110, MSS305, MSS310, MTS200,
+MTS300). The other catalog families remain on schema 3 or the full `v4` fallback.
+Generic family profiles are not shipped; that review is tracked as
+`PROF-1`..`PROF-4` in the broker roadmap.
+
 **Current stable version 5.3.1**, aligned with broker **2.3.0** and pairer
 **2.6.0**. The **4.1.7** line remains the schema 3 compatibility line.
 

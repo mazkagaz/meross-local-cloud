@@ -60,6 +60,12 @@ familles du catalogue. Voir la
 [matrice des appareils supportés](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/SUPPORT.fr.md)
 pour l'état matériel et les liens vers les issues.
 
+Les profils schéma 4 slim (`v4s`) sont livrés pour les familles avec un contrat
+slim validé (garage, MSH300, MRS100, MSL610, MSS110, MSS305, MSS310, MTS200,
+MTS300). Les autres familles du catalogue restent en schéma 3 ou en repli `v4`
+complet. Les profils génériques de famille ne sont pas livrés ; cette revue est
+suivie via `PROF-1`..`PROF-4` dans la roadmap du broker.
+
 **Version stable courante 5.3.1**, alignée sur le broker **2.3.0** et le
 pairer **2.6.0**. La ligne **4.1.7** reste la ligne de compatibilité schéma 3.
 
