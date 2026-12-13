@@ -97,3 +97,9 @@ def test_m3_builder_entities_have_plans():
         assert v4.errors == [], v4_name
         assert v4.entities
         assert set(v4.entities) <= set(v4.plans)
+
+
+def test_m3_family_satisfies_module_min_engine():
+    for v3_name, v4_name, abilities in CASES:
+        v4 = _compile(v4_name, abilities)
+        assert not any("min_engine" in error for error in v4.errors), v4_name

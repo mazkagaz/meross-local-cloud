@@ -15,6 +15,7 @@ from .entity_plan import (
     PlanState,
     Provenance,
 )
+from .registry import engine_satisfies
 from .entity_modules import (
     CapabilityCandidate,
     CapabilityGroup,
@@ -609,7 +610,7 @@ def _build_module(
         abilities: frozenset[str],
         capabilities: CapabilityRegistry,
         compiled: CompiledProfile,
-) -> None:
+) -> set[str]:
     context = EntityModuleBuildContext(
         profile_id=profile.id,
         data=data,
@@ -620,13 +621,14 @@ def _build_module(
     )
     result = module.builder(context) if module.builder is not None else None
     if result is None:
-        return
+        return set()
     if not isinstance(result, ModuleBuild):
         compiled.errors.append(f"{module.name}: builder must return ModuleBuild")
-        return
+        return set()
     declared = {template.key for template in module.entities}
     declared.update((options.get("entities") or {}).values())
     seen = set()
+    emitted = set()
     for item in result.entities:
         if not isinstance(item, dict):
             compiled.errors.append(
@@ -649,6 +651,7 @@ def _build_module(
             allow_subdevice=False, abilities=abilities)
         for entity in entities.values():
             compiled.entities[entity.key] = entity
+            emitted.add(entity.key)
             compiled.plans[entity.key] = EntityPlan(
                 key=entity.key,
                 platform=entity.platform,
@@ -664,6 +667,7 @@ def _build_module(
     if module.runtime_fn is not None:
         compiled.module_behaviors = tuple(compiled.module_behaviors) + (
             (_RuntimeAdapter(module.runtime_fn), dict(options)),)
+    return emitted
 
 
 def _commands(capability: CapabilityDefinition) -> Dict[str, CommandSpec]:
@@ -740,6 +744,7 @@ def compile_profile_v4(
     _check_global_payload_overlap(profile, cap_registry, compiled)
     module_registry = entity_modules or DEFAULT_ENTITY_MODULES
     module_names = []
+    claimed = set()
 
     for module_entry in data.get("modules") or []:
         if not isinstance(module_entry, dict):
@@ -750,6 +755,11 @@ def compile_profile_v4(
         module = module_registry.get(str(name), str(version))
         if module is None:
             compiled.errors.append(f"unknown entity module {name}@{version}")
+            continue
+        if not engine_satisfies(module.min_engine):
+            compiled.errors.append(
+                f"{module.name}: min_engine {module.min_engine!r} is not "
+                f"satisfied")
             continue
         module_names.append(f"{name}@{version}")
         options = _module_options(module_entry)
@@ -774,6 +784,7 @@ def compile_profile_v4(
                     compiled.errors.append(
                         f"{module.name}: missing entity identity {key!r}")
                     continue
+                claimed.add(key)
                 identity = dict(identity)
                 identity.setdefault("key", key)
                 _compile_bound_entity(
@@ -786,9 +797,9 @@ def compile_profile_v4(
                          dict(options)),)
             continue
         if module.builder is not None:
-            _build_module(
+            claimed.update(_build_module(
                 profile, module, data, identities, options, ability_set,
-                cap_registry, compiled)
+                cap_registry, compiled))
             continue
         selected = None
         for template in module.entities:
@@ -804,6 +815,7 @@ def compile_profile_v4(
                 compiled.errors.append(
                     f"{module.name}: missing entity identity {key!r}")
                 continue
+            claimed.add(key)
             platform = identity.get("platform", template.platform)
             if platform != template.platform:
                 compiled.errors.append(
@@ -861,6 +873,26 @@ def compile_profile_v4(
 
     compiled.subdevices = tuple(compiled.subdevices) + _compile_subdevices(
         profile.id, data, compiled, ability_set)
+
+    for key, identity in identities.items():
+        if key in claimed:
+            continue
+        if identity.get("raw") is True:
+            raw = dict(identity)
+            raw["key"] = key
+            entities = _compile_entities(
+                profile.id, {"entities": [raw]}, compiled.namespaces,
+                compiled, default_device="hub", allow_subdevice=False,
+                abilities=ability_set)
+            for entity in entities.values():
+                compiled.entities[entity.key] = entity
+                compiled.plans[entity.key] = EntityPlan(
+                    key=entity.key, platform=entity.platform,
+                    channel=entity.channel, identity=dict(identity),
+                    provenance=(Provenance("raw", "profile", key),))
+            continue
+        compiled.errors.append(
+            f"{profile.id}: unowned identity {key!r}")
 
     for module_entry in data.get("modules") or []:
         if not isinstance(module_entry, dict):
