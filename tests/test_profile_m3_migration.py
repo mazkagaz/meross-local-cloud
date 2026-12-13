@@ -109,3 +109,24 @@ def test_m3_family_has_no_exception_errors():
     for v3_name, v4_name, abilities in CASES:
         v4 = _compile(v4_name, abilities)
         assert not any("exception" in error for error in v4.errors), v4_name
+
+
+def test_namespace_observe_is_registered():
+    data = {
+        "schema_version": 4,
+        "profile": {"id": "test.nsobs", "version": "1",
+                    "requires_engine": ">=3.3"},
+        "match": {"type": ["test"]},
+        "entities": [],
+        "modules": [],
+        "exceptions": {"namespaces": {"observe": [{
+            "namespace": "Appliance.Hub.Bind",
+            "reason": "PUSHed but not advertised",
+            "evidence": {"kind": "test", "id": "x", "date": "2026-12-13"},
+        }]}},
+    }
+    compiled = compile_profile(ProfileMeta(
+        id="test.nsobs", version="1", source="test", digest=None,
+        requires_engine=">=3.3", data=data), [])
+    assert compiled.errors == []
+    assert "Appliance.Hub.Bind" in compiled.namespaces

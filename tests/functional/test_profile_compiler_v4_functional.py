@@ -130,3 +130,26 @@ async def test_exception_can_add_an_ability(hass):
     compiled = compile_profile(profile, [])
     assert compiled.errors == []
     assert "switch" in compiled.entities
+
+
+async def test_namespace_observe_is_registered_in_ha_context(hass):
+    profile = ProfileMeta(
+        id="test.nsobs", version="1", source="test", digest=None,
+        requires_engine=">=3.3",
+        data={
+            "schema_version": 4,
+            "profile": {"id": "test.nsobs", "version": "1",
+                        "requires_engine": ">=3.3"},
+            "match": {"type": ["test"]},
+            "entities": [],
+            "modules": [],
+            "exceptions": {"namespaces": {"observe": [{
+                "namespace": "Appliance.Hub.Bind",
+                "reason": "PUSHed but not advertised",
+                "evidence": {"kind": "test", "id": "x",
+                             "date": "2026-12-13"},
+            }]}},
+        })
+    compiled = compile_profile(profile, [])
+    assert compiled.errors == []
+    assert "Appliance.Hub.Bind" in compiled.namespaces
