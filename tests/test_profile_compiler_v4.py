@@ -79,3 +79,19 @@ def test_schema4_unknown_select_is_reported():
     compiled = compile_profile(_profile(data=data), ["Appliance.Control.ToggleX"])
 
     assert any("no capability selected" in error for error in compiled.errors)
+
+
+def test_capability_options_are_validated():
+    data = deepcopy(_profile().data)
+    data["modules"][0]["options"]["capabilities"]["onoff"]["options"] = {
+        "payload_shape": "invalid"}
+    compiled = compile_profile(_profile(data=data), ["Appliance.Control.ToggleX"])
+    assert any("payload_shape" in error for error in compiled.errors)
+
+
+def test_select_outside_group_is_reported():
+    data = deepcopy(_profile().data)
+    data["modules"][0]["options"]["capabilities"]["onoff"]["select"] = (
+        "meross.cap.missing")
+    compiled = compile_profile(_profile(data=data), ["Appliance.Control.ToggleX"])
+    assert any("select" in error for error in compiled.errors)

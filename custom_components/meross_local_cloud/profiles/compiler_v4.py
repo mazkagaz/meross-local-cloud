@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, Mapping, Optional
 
+import jsonschema
+
 from .capabilities import CapabilityDefinition, CapabilityRegistry
 from .compiler import (
     _compile_entities, _compile_entity, _compile_namespaces,
@@ -39,12 +41,31 @@ from .models import (
 )
 
 
+def _option_errors(schema: Mapping[str, Any], options: Mapping[str, Any],
+                   prefix: str, errors: list) -> bool:
+    if not schema:
+        return True
+    try:
+        validator = jsonschema.Draft202012Validator(schema)
+    except Exception as error:  # noqa: BLE001 - report invalid schema
+        errors.append(f"{prefix}: invalid options schema: {error}")
+        return False
+    found = False
+    for error in sorted(
+            validator.iter_errors(options), key=lambda item: list(item.path)):
+        path = ".".join(str(part) for part in error.path)
+        errors.append(f"{prefix}: {path + ': ' if path else ''}{error.message}")
+        found = True
+    return not found
+
+
 def _candidate_capability(
         group: CapabilityGroup,
         options: Mapping[str, Any],
         abilities: frozenset[str],
         capabilities: CapabilityRegistry,
         unknown_abilities: bool = False,
+        errors: Optional[list] = None,
 ) -> Optional[CapabilityDefinition]:
     if options.get("enabled") is False:
         return None
@@ -52,7 +73,13 @@ def _candidate_capability(
     candidates = list(group.candidates)
     if selected:
         candidates = [item for item in candidates if item.name == selected]
-    candidates.sort(key=lambda item: item.priority, reverse=True)
+        if not candidates:
+            if errors is not None:
+                errors.append(
+                    f"capability select {selected!r} is not in group "
+                    f"{group.group!r}")
+            return None
+    viable = []
     for candidate in candidates:
         capability = capabilities.find(candidate.name, candidate.range)
         if capability is None:
@@ -61,8 +88,24 @@ def _candidate_capability(
                 and not set(capability.requires_abilities).issubset(
                     abilities)):
             continue
-        return capability
-    return None
+        cap_options = options.get("options") or {}
+        if errors is not None and not _option_errors(
+                capability.options_schema, cap_options,
+                f"{capability.name} options", errors):
+            continue
+        priority = (candidate.priority + capability.priority
+                    + int(options.get("priority", 0)))
+        viable.append((priority, candidate.name, capability))
+    if not viable:
+        return None
+    viable.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    if len(viable) > 1 and viable[0][0] == viable[1][0]:
+        if errors is not None:
+            errors.append(
+                f"capability priority tie in group {group.group!r} at "
+                f"priority {viable[0][0]}")
+        return None
+    return viable[0][2]
 
 
 def _field_spec(value: Any, default_path: str) -> FieldSpec:
@@ -120,6 +163,7 @@ def _module_capabilities(
         abilities: frozenset[str],
         capabilities: CapabilityRegistry,
         unknown_abilities: bool = False,
+        errors: Optional[list] = None,
 ) -> Dict[str, CapabilityDefinition]:
     selected: Dict[str, CapabilityDefinition] = {}
     for composition in module.composes:
@@ -128,7 +172,7 @@ def _module_capabilities(
                 composition.group) or {}
             capability = _candidate_capability(
                 composition, group_options, abilities, capabilities,
-                unknown_abilities)
+                unknown_abilities, errors)
             if capability is not None:
                 selected[composition.group] = capability
         else:
@@ -583,6 +627,7 @@ def _select_capability(
         abilities: frozenset[str],
         capabilities: CapabilityRegistry,
         unknown_abilities: bool = False,
+        errors: Optional[list] = None,
 ) -> Optional[CapabilityDefinition]:
     for composition in module.composes:
         if isinstance(composition, CapabilityGroup):
@@ -590,7 +635,7 @@ def _select_capability(
                 composition.group) or {}
             capability = _candidate_capability(
                 composition, group_options, abilities, capabilities,
-                unknown_abilities)
+                unknown_abilities, errors)
             if capability is not None:
                 return capability
         else:
@@ -640,11 +685,15 @@ def compile_profile_v4(
             continue
         module_names.append(f"{name}@{version}")
         options = _module_options(module_entry)
+        if not _option_errors(
+                module.options_schema, options,
+                f"{module.name} options", compiled.errors):
+            continue
         if any(template.state or template.movement or template.commands
                for template in module.entities):
             selected_caps = _module_capabilities(
                 module, options, ability_set, cap_registry,
-                abilities_unknown)
+                abilities_unknown, compiled.errors)
             _add_capability_payloads(
                 profile, selected_caps.values(), compiled, ability_set)
             for template in module.entities:
@@ -696,7 +745,7 @@ def compile_profile_v4(
             if selected is None:
                 selected = _select_capability(
                     module, options, ability_set, cap_registry,
-                    abilities_unknown)
+                    abilities_unknown, compiled.errors)
             if selected is None:
                 compiled.errors.append(
                     f"{module.name}: no capability selected for {key!r}")
