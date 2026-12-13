@@ -7,6 +7,16 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Optional, Tuple
 
 
+def frozen_uid(platform: str, key: str, channel: Optional[int] = None,
+               legacy_classifiers: Tuple[str, ...] = ()) -> str:
+    """Return the profile-independent identity of a compiled entity."""
+    parts = [str(platform), str(key)]
+    if channel is not None:
+        parts.append(str(channel))
+    parts.extend(str(item) for item in legacy_classifiers)
+    return ":".join(parts)
+
+
 MAX_ENERGY_GAP_S = 3600.0
 
 

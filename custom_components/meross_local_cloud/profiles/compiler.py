@@ -18,6 +18,7 @@ from .models import (
     ProfileMeta,
     StateSpec,
     SubDeviceTemplate,
+    frozen_uid,
 )
 from .builtin import DEFAULT_REGISTRY
 from .modules import ModuleRegistry, apply_behaviors
@@ -106,7 +107,6 @@ def compile_profile(profile: ProfileMeta,
     _check_root_quirks(profile.id, data, compiled)
     compiled.entities = _compile_entities(
         profile.id, data, compiled.namespaces, compiled,
-        uid_prefix=profile.id,
         default_device="hub",
         allow_subdevice=False,
         abilities=ability_set,
@@ -138,7 +138,9 @@ def expand_channel_entities(compiled: CompiledProfile,
                 state = replace(state, channel=channel)
             clone = replace(
                 entity,
-                uid=f"{entity.uid}:{channel}",
+                uid=frozen_uid(
+                    entity.platform, f"{entity.key}_{channel}", channel,
+                    entity.legacy_classifiers),
                 key=f"{entity.key}_{channel}",
                 channel=channel,
                 channel_template=False,
@@ -378,7 +380,7 @@ def _check_root_quirks(profile_id: str, data: Dict[str, Any],
 
 def _compile_entities(context_id: str, data: Dict[str, Any],
                       namespaces: Dict[str, NamespaceSpec],
-                      compiled: CompiledProfile, *, uid_prefix: str,
+                      compiled: CompiledProfile, *,
                       default_device: str,
                       allow_subdevice: bool,
                       abilities: FrozenSet[str] = frozenset()
@@ -423,7 +425,6 @@ def _compile_entities(context_id: str, data: Dict[str, Any],
         errors: List[str] = []
         entity = _compile_entity(
             context_id, raw, namespaces, errors,
-            uid_prefix=uid_prefix,
             default_device=default_device,
             allow_subdevice=allow_subdevice,
             requires=requires,
@@ -437,7 +438,7 @@ def _compile_entities(context_id: str, data: Dict[str, Any],
 
 def _compile_entity(context_id: str, raw: Dict[str, Any],
                     namespaces: Dict[str, NamespaceSpec],
-                    errors: List[str], *, uid_prefix: str,
+                    errors: List[str], *,
                     default_device: str,
                     allow_subdevice: bool,
                     requires: Tuple[str, ...] = ()) -> EntitySpec:
@@ -515,7 +516,7 @@ def _compile_entity(context_id: str, raw: Dict[str, Any],
         errors.append(f"{prefix}: {platform} requires capabilities")
 
     return EntitySpec(
-        uid=f"{uid_prefix}:{label}",
+        uid=frozen_uid(platform, label, channel, legacy_classifiers),
         key=label,
         platform=platform,
         channel=channel,
@@ -590,7 +591,7 @@ def _compile_energy(profile_id: str, data: Dict[str, Any],
             return
         meters[kind] = EnergyMeter(key=key, name=name or default_name)
         compiled.entities[key] = EntitySpec(
-            uid=f"{profile_id}:energy:{key}",
+            uid=frozen_uid("sensor", key, source_spec.channel, (key,)),
             key=key,
             platform="sensor",
             channel=source_spec.channel,
@@ -622,8 +623,13 @@ def _compile_subdevices(profile_id: str, data: Dict[str, Any],
         return ()
 
     templates = []
+    seen_uids = set()
     for index, raw in enumerate(raw_subdevices):
-        uid = f"{profile_id}:subdevice:{index}"
+        uid = f"subdevice:{index}"
+        if uid in seen_uids:
+            compiled.errors.append(f"{uid}: duplicate subdevice template")
+            continue
+        seen_uids.add(uid)
         if not isinstance(raw, dict):
             compiled.errors.append(f"{uid}: malformed template")
             continue
@@ -646,7 +652,6 @@ def _compile_subdevices(profile_id: str, data: Dict[str, Any],
         _check_root_quirks(uid, raw, compiled)
         entities = _compile_entities(
             uid, raw, namespaces, compiled,
-            uid_prefix=uid,
             default_device="subdevice",
             allow_subdevice=True,
             abilities=abilities,

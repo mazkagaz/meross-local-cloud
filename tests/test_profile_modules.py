@@ -103,8 +103,8 @@ def test_module_adds_an_entity_and_uses_engine_identity():
 
     assert compiled.errors == []
     assert compiled.modules == ("test.module@1",)
-    assert compiled.entities["module_switch"].uid == "test.module:module_switch"
-    assert compiled.entities["switch"].uid == "test.module:switch"
+    assert compiled.entities["module_switch"].uid == "switch:module_switch"
+    assert compiled.entities["switch"].uid == "switch:switch"
 
 
 def test_module_requires_skips_contributions_without_ability():
@@ -156,7 +156,7 @@ def test_module_cannot_replace_a_profile_entity():
     )
 
     assert any("already used" in error for error in compiled.errors)
-    assert compiled.entities["module_switch"].uid == "test.module:module_switch"
+    assert compiled.entities["module_switch"].uid == "switch:module_switch"
 
 
 def test_module_options_are_validated():

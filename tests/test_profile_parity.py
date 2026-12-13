@@ -279,3 +279,10 @@ def test_compiled_specs_default_to_no_requirements():
 def test_compiled_profiles_use_no_behavior_modules_by_default():
     for name in ("mss", "mss310", "msl610", "mrs100"):
         assert compiled(name).modules == ()
+
+
+def test_compiled_entity_identity_is_profile_independent():
+    data = compiled("mss310")
+    assert data.entities["switch"].uid == "switch:switch:0"
+    for entity in data.entities.values():
+        assert "meross.mss310" not in entity.uid

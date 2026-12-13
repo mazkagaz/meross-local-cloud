@@ -30,3 +30,4 @@ async def test_schema4_pilot_compiles_in_ha_context(hass):
     assert compiled.errors == []
     assert compiled.entities["switch"].commands["turn_on"].payload[
         "togglex"]["onoff"] == 1
+    assert compiled.entities["switch"].uid == "switch:switch:0"
