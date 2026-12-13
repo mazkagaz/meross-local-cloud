@@ -35,6 +35,7 @@ from .models import (
     EnergySpec,
     EntitySpec,
     FieldSpec,
+    NamespaceSpec,
     frozen_uid,
     ProfileMeta,
     StateSpec,
@@ -103,6 +104,34 @@ def _option_errors(schema: Mapping[str, Any], options: Mapping[str, Any],
     return not found
 
 
+def _namespace_exceptions(data: Mapping[str, Any],
+                         errors: list) -> tuple[list[dict], set[str]]:
+    exceptions = data.get("exceptions")
+    if not isinstance(exceptions, dict):
+        return [], set()
+    section = exceptions.get("namespaces") or {}
+    if not isinstance(section, dict):
+        errors.append("exceptions.namespaces must be an object")
+        return [], set()
+    observed, ignored = [], set()
+    for action in ("observe", "ignore"):
+        entries = section.get(action) or []
+        if not isinstance(entries, list):
+            errors.append(f"exceptions.namespaces.{action} must be a list")
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict) or not isinstance(
+                    entry.get("namespace"), str):
+                errors.append(
+                    f"exceptions.namespaces.{action}: namespace is required")
+                continue
+            if action == "observe":
+                observed.append(entry)
+            else:
+                ignored.add(entry["namespace"])
+    return observed, ignored
+
+
 def _candidate_capability(
         group: CapabilityGroup,
         options: Mapping[str, Any],
@@ -110,6 +139,8 @@ def _candidate_capability(
         capabilities: CapabilityRegistry,
         unknown_abilities: bool = False,
         errors: Optional[list] = None,
+        observed_caps: frozenset[str] = frozenset(),
+        ignored_namespaces: frozenset[str] = frozenset(),
 ) -> Optional[CapabilityDefinition]:
     if options.get("enabled") is False:
         return None
@@ -128,7 +159,15 @@ def _candidate_capability(
         capability = capabilities.find(candidate.name, candidate.range)
         if capability is None:
             continue
+        if set(capability.consumes_namespaces) & ignored_namespaces:
+            if errors is not None:
+                errors.append(
+                    f"{capability.name}: ignored namespace "
+                    f"{sorted(set(capability.consumes_namespaces) & ignored_namespaces)[0]!r} "
+                    "is required")
+            continue
         if (not unknown_abilities
+                and capability.name not in observed_caps
                 and not set(capability.requires_abilities).issubset(
                     abilities)):
             continue
@@ -208,6 +247,8 @@ def _module_capabilities(
         capabilities: CapabilityRegistry,
         unknown_abilities: bool = False,
         errors: Optional[list] = None,
+        observed_caps: frozenset[str] = frozenset(),
+        ignored_namespaces: frozenset[str] = frozenset(),
 ) -> Dict[str, CapabilityDefinition]:
     selected: Dict[str, CapabilityDefinition] = {}
     for composition in module.composes:
@@ -216,14 +257,21 @@ def _module_capabilities(
                 composition.group) or {}
             capability = _candidate_capability(
                 composition, group_options, abilities, capabilities,
-                unknown_abilities, errors)
+                unknown_abilities, errors, observed_caps,
+                ignored_namespaces)
             if capability is not None:
                 selected[composition.group] = capability
         else:
             capability = capabilities.find(
                 composition.name, composition.range)
-            if capability is not None and (
+            if capability is not None and set(
+                    capability.consumes_namespaces) & ignored_namespaces:
+                if errors is not None:
+                    errors.append(
+                        f"{capability.name}: ignored namespace is required")
+            elif capability is not None and (
                     unknown_abilities
+                    or composition.name in observed_caps
                     or set(capability.requires_abilities).issubset(abilities)):
                 selected[composition.name] = capability
     return selected
@@ -706,6 +754,8 @@ def _select_capability(
         capabilities: CapabilityRegistry,
         unknown_abilities: bool = False,
         errors: Optional[list] = None,
+        observed_caps: frozenset[str] = frozenset(),
+        ignored_namespaces: frozenset[str] = frozenset(),
 ) -> Optional[CapabilityDefinition]:
     for composition in module.composes:
         if isinstance(composition, CapabilityGroup):
@@ -713,7 +763,8 @@ def _select_capability(
                 composition.group) or {}
             capability = _candidate_capability(
                 composition, group_options, abilities, capabilities,
-                unknown_abilities, errors)
+                unknown_abilities, errors, observed_caps,
+                ignored_namespaces)
             if capability is not None:
                 return capability
         else:
@@ -776,13 +827,37 @@ def compile_profile_v4(
         abilities=tuple(sorted(ability_set)),
     )
     _compile_exceptions(data, ability_set, compiled.errors)
+    observed_entries, ignored_namespaces = _namespace_exceptions(
+        data, compiled.errors)
+    observed_caps = frozenset(
+        entry.get("activate") for entry in observed_entries
+        if isinstance(entry.get("activate"), str))
+    ignored_namespaces = frozenset(ignored_namespaces)
     effective_abilities = frozenset(ability_set)
     compiled.namespaces = _compile_namespaces(
         profile.id, data, compiled, effective_abilities)
+    cap_registry = capabilities or DEFAULT_CAPABILITIES
+    for namespace in ignored_namespaces:
+        compiled.namespaces.pop(namespace, None)
+    manifest_fields = {}
+    for item in cap_registry.manifest():
+        manifest_fields[item["name"]] = (
+            (item.get("provides") or {}).get("fields") or {})
+    for entry in observed_entries:
+        namespace = entry["namespace"]
+        if namespace in ignored_namespaces:
+            continue
+        if namespace in compiled.namespaces:
+            continue
+        activated = entry.get("activate")
+        compiled.namespaces[namespace] = NamespaceSpec(
+            namespace=namespace,
+            methods=("PUSH",),
+            fields=dict(manifest_fields.get(activated) or {}),
+        )
     abilities_unknown = abilities is None
     ability_set = effective_abilities
     identities = _identity(data)
-    cap_registry = capabilities or DEFAULT_CAPABILITIES
     _check_global_payload_overlap(profile, cap_registry, compiled)
     module_registry = entity_modules or DEFAULT_ENTITY_MODULES
     module_names = []
@@ -813,7 +888,8 @@ def compile_profile_v4(
                for template in module.entities):
             selected_caps = _module_capabilities(
                 module, options, ability_set, cap_registry,
-                abilities_unknown, compiled.errors)
+                abilities_unknown, compiled.errors,
+                observed_caps, ignored_namespaces)
             _add_capability_payloads(
                 profile, selected_caps.values(), compiled, ability_set)
             for template in module.entities:
@@ -871,7 +947,8 @@ def compile_profile_v4(
             if selected is None:
                 selected = _select_capability(
                     module, options, ability_set, cap_registry,
-                    abilities_unknown, compiled.errors)
+                    abilities_unknown, compiled.errors,
+                    observed_caps, ignored_namespaces)
             if selected is None:
                 compiled.errors.append(
                     f"{module.name}: no capability selected for {key!r}")
