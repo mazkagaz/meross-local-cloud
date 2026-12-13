@@ -35,10 +35,7 @@ def build_engine_manifest(
             "name": manifest["name"],
             "version": manifest["version"],
             "min_engine": manifest["min_engine"],
-            "provides": [
-                entity["key"]
-                for entity in (manifest.get("provides") or {}).get("entities", [])
-            ],
+            "provides": manifest.get("provides") or {"entities": []},
             "composes": manifest.get("composes") or [],
             "quirks": [],
             "contract_hash": _hash(manifest),
