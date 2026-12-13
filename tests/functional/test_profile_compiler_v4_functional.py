@@ -64,3 +64,23 @@ async def test_generated_capabilities_expose_contract_metadata(hass):
         assert entry["kind"] == "capability"
         assert entry["contract"]["version"] == entry["version"]
         assert isinstance(entry["contract"]["semantics"], str)
+
+
+async def test_invalid_capability_options_are_rejected(hass):
+    profile = ProfileMeta(
+        id="meross.mss310", version="1", source="test", digest=None,
+        requires_engine=">=3.0",
+        data={
+            "schema_version": 4,
+            "profile": {"id": "meross.mss310", "version": "1",
+                        "requires_engine": ">=3.0"},
+            "match": {"kind": "device", "type": ["mss310"]},
+            "entities": [{"key": "switch", "platform": "switch", "channel": 0}],
+            "modules": [{
+                "name": "meross.toggle", "version": "2",
+                "options": {"entity": "switch", "capabilities": {
+                    "onoff": {"options": {"payload_shape": "invalid"}}}},
+            }],
+        })
+    compiled = compile_profile(profile, ["Appliance.Control.ToggleX"])
+    assert any("payload_shape" in error for error in compiled.errors)
