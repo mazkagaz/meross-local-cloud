@@ -322,3 +322,10 @@ async def test_activated_slim_profiles_in_ha_context(hass):
     })
     assert runtime.entities["switch"].values["onoff"] == 1
     assert runtime.entities["power"].values["value"] == 1.234
+
+
+async def test_builder_entities_keep_entity_plans(hass):
+    compiled = _compile("garage_v4.yaml", ["Appliance.GarageDoor.State"])
+    assert compiled.errors == []
+    assert compiled.entities
+    assert set(compiled.entities) <= set(compiled.plans)

@@ -624,13 +624,39 @@ def _build_module(
     if not isinstance(result, ModuleBuild):
         compiled.errors.append(f"{module.name}: builder must return ModuleBuild")
         return
-    generated = {
-        "entities": [dict(item) for item in result.entities if isinstance(item, dict)],
-    }
-    compiled.entities.update(_compile_entities(
-        profile.id, generated, compiled.namespaces, compiled,
-        default_device="hub",
-        allow_subdevice=False, abilities=abilities))
+    declared = {template.key for template in module.entities}
+    declared.update((options.get("entities") or {}).values())
+    seen = set()
+    for item in result.entities:
+        if not isinstance(item, dict):
+            compiled.errors.append(
+                f"{module.name}: builder entity must be an object")
+            continue
+        key = item.get("key")
+        if key not in declared:
+            compiled.errors.append(
+                f"{module.name}: undeclared builder entity {key!r}")
+            continue
+        if key in seen or key in compiled.entities or key in compiled.plans:
+            compiled.errors.append(
+                f"{module.name}: collision on entity key {key!r}")
+            continue
+        seen.add(key)
+        generated = {"entities": [dict(item)]}
+        entities = _compile_entities(
+            profile.id, generated, compiled.namespaces, compiled,
+            default_device="hub",
+            allow_subdevice=False, abilities=abilities)
+        for entity in entities.values():
+            compiled.entities[entity.key] = entity
+            compiled.plans[entity.key] = EntityPlan(
+                key=entity.key,
+                platform=entity.platform,
+                channel=entity.channel,
+                identity=dict(item),
+                provenance=(Provenance(
+                    "module", module.name, entity.key),),
+            )
     if result.subdevices:
         compiled.subdevices = tuple(compiled.subdevices) + _compile_subdevices(
             profile.id, {"subdevices": list(result.subdevices)},
@@ -858,6 +884,10 @@ def compile_profile_v4(
                 ("energy_total", "Energy total"),
                 ("energy_today", "Energy today"),
                 ("energy_hour", "Energy hour")):
+            if key in compiled.entities or key in compiled.plans:
+                compiled.errors.append(
+                    f"meross.energy: collision on entity key {key!r}")
+                continue
             compiled.entities[key] = EntitySpec(
                 uid=frozen_uid("sensor", key, source_spec.channel, (key,)),
                 key=key,
@@ -867,6 +897,14 @@ def compile_profile_v4(
                 device_class="energy",
                 unit="kWh",
                 legacy_classifiers=(key,),
+            )
+            compiled.plans[key] = EntityPlan(
+                key=key,
+                platform="sensor",
+                channel=source_spec.channel,
+                identity={"key": key, "source": source},
+                provenance=(Provenance(
+                    "energy", "meross.energy", key),),
             )
         break
     compiled.modules = tuple(module_names)
