@@ -452,6 +452,10 @@ class BrokerProfileAdapter:
             self.devices_matched += 1
             abilities = tuple(sorted(descriptor["abilities"]))
             firmware = descriptor.get("firmware")
+            if not hasattr(self, "_last_firmware"):
+                self._last_firmware = {}
+            if not hasattr(self, "_last_abilities"):
+                self._last_abilities = {}
             last_firmware = self._last_firmware.get(device_uuid)
             last_abilities = self._last_abilities.get(device_uuid)
             compile_firmware = firmware
