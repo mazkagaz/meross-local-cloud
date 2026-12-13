@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -406,3 +407,42 @@ def test_profile_sensor_exposes_adapter_summary():
     assert sensor.native_value == "connected"
     assert sensor.extra_state_attributes["profiles"] == 3
     assert sensor.unique_id == "broker_profile_backend"
+
+
+def test_profile_sensor_uses_a_compact_summary():
+    engine_manifest = {
+        "version": "3.3.0",
+        "modules": [{"name": f"module-{index}", "payload": "x" * 1000}
+                    for index in range(30)],
+        "capabilities": [{"name": f"capability-{index}",
+                          "payload": "x" * 1000} for index in range(30)],
+    }
+    clocks = {
+        f"device-{index}": {"state": "warning", "offset_s": 3.0}
+        for index in range(30)
+    }
+    adapter = SimpleNamespace(summary=lambda: {
+        "state": "connected", "revision": "abc", "profiles": 3,
+        "devices": 1, "last_error": None,
+        "engine_manifest": engine_manifest,
+        "clocks": clocks,
+        "compile_errors": ["one", "two"],
+        "runtime_errors": ["runtime"],
+        "registry_errors": ["registry"],
+        "skipped_profiles": [{"id": "skipped"}],
+    })
+    sensor = BrokerProfileSensor(adapter)
+    attributes = sensor.extra_state_attributes
+
+    assert "engine_manifest" not in attributes
+    assert "clocks" not in attributes
+    assert attributes["engine_manifest_version"] == "3.3.0"
+    assert attributes["engine_modules"] == 30
+    assert attributes["engine_capabilities"] == 30
+    assert attributes["clock_devices"] == 30
+    assert attributes["clocks_warning"] == 30
+    assert attributes["compile_error_count"] == 2
+    assert attributes["runtime_error_count"] == 1
+    assert attributes["registry_error_count"] == 1
+    assert attributes["skipped_profile_count"] == 1
+    assert len(json.dumps(attributes, separators=(",", ":"))) < 16384
