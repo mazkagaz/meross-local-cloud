@@ -639,3 +639,14 @@ def test_slim_profiles_match_runtime_behaviour():
             runtime.dispatch(namespace, "PUSH", frame)
             results.append(runtime.entities[key].values[value_key])
         assert results == [expected, expected], slim_name
+
+
+def test_no_test_masks_uid_in_parity_normalisation():
+    import re
+    from pathlib import Path
+    pattern = re.compile(r'for field in \([^)]*"uid"')
+    offenders = []
+    for path in Path(__file__).parent.glob("test_*.py"):
+        if pattern.search(path.read_text(encoding="utf-8")):
+            offenders.append(path.name)
+    assert offenders == []
