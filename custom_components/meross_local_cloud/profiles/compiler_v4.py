@@ -956,6 +956,66 @@ def _compile_exceptions(
         errors.append("exceptions.namespaces must be an object")
 
 
+def _apply_module_activations(
+        data: Mapping[str, Any], registry: EntityModuleRegistry,
+        compiled: CompiledProfile,
+        capabilities: Optional[CapabilityRegistry] = None) -> None:
+    declared = {}
+    for entry in data.get("modules") or []:
+        if not isinstance(entry, dict):
+            continue
+        name = entry.get("name")
+        version = entry.get("version")
+        module = registry.get(str(name), str(version))
+        if module is not None:
+            declared[str(name)] = module
+    capability_names = {
+        item["name"] for item in (capabilities.manifest() if capabilities else ())}
+    records = [dict(item) for item in compiled.exceptions]
+    for record in records:
+        activate = record.get("activate")
+        if (not isinstance(activate, str)
+                or activate.startswith("meross.cap.")
+                or activate in capability_names):
+            continue
+        if not record.get("applied", True):
+            continue
+        module = declared.get(activate)
+        if module is None:
+            compiled.errors.append(
+                f"exception activate: module {activate!r} is not declared")
+            record["applied"] = False
+            record["reason"] = "module not declared"
+            continue
+        entities = record.get("entities")
+        if (not isinstance(entities, (list, tuple)) or not entities
+                or not all(isinstance(item, str) for item in entities)):
+            compiled.errors.append(
+                f"exception activate {activate!r}: entities are required")
+            record["applied"] = False
+            record["reason"] = "invalid entities"
+            continue
+        templates = {item.key: item for item in module.entities}
+        for key in entities:
+            if key not in templates:
+                compiled.errors.append(
+                    f"exception activate {activate!r}: entity {key!r} "
+                    "is not declared")
+                record["applied"] = False
+                record["reason"] = "entity not declared"
+            elif key not in compiled.entities:
+                if templates[key].optional:
+                    record["reason"] = "optional entity absent"
+                else:
+                    compiled.errors.append(
+                        f"exception activate {activate!r}: entity {key!r} "
+                        "is not active")
+                    record["applied"] = False
+                    record["reason"] = "entity not active"
+        record["used_by"] = [activate]
+    compiled.exceptions = tuple(records)
+
+
 def compile_profile_v4(
         profile: ProfileMeta,
         abilities: Optional[Iterable[str]] = None,
@@ -1150,6 +1210,8 @@ def compile_profile_v4(
                     (), active_quirks, key, compiled.errors)),
             )
             compiled.entities[key] = entity
+
+    _apply_module_activations(data, module_registry, compiled, cap_registry)
 
     compiled.subdevices = tuple(compiled.subdevices) + _compile_subdevices(
         profile.id, data, compiled, ability_set)
