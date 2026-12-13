@@ -1412,3 +1412,18 @@ def test_compile_profile_accepts_firmware_and_exposes_provenance():
                     digest=None, requires_engine=None, data=data),
         [], firmware="1.0.0")
     assert compiled.exceptions == ()
+
+
+def test_lazy_compilation_cache_includes_firmware():
+    data = doc(entities=[entity()])
+    compiler = ProfileCompiler()
+
+    first = compiler.compile(meta(data, digest="h1"), firmware="7.6.20")
+    same = compiler.compile(meta(data, digest="h1"), firmware="7.6.20")
+    other = compiler.compile(meta(data, digest="h1"), firmware="8.3.7")
+    unknown = compiler.compile(meta(data, digest="h1"), firmware=None)
+
+    assert first is same
+    assert first is not other
+    assert first is not unknown
+    assert compiler.cache_size == 3

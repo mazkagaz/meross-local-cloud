@@ -102,6 +102,7 @@ async def test_match_profiles_passes_descriptor_abilities(monkeypatch):
             "subType": "eu",
             "mac": None,
             "abilities": ["Appliance.Control.Electricity"],
+            "firmware": "7.6.20",
             "is_hub": False,
             "channels": [0],
             "subdevices": [],
@@ -111,14 +112,16 @@ async def test_match_profiles_passes_descriptor_abilities(monkeypatch):
     adapter.devices_unmatched = 0
     adapter.match_ambiguities = 0
     adapter._unmatched = {}
+    adapter._last_firmware = {}
+    adapter._last_abilities = {}
     adapter.compile_errors = []
     adapter.runtimes = {}
     adapter._schedule_state_save = lambda: None
     calls = []
 
     class Compiler:
-        def compile(self, profile, abilities):
-            calls.append((profile.id, tuple(abilities)))
+        def compile(self, profile, abilities, firmware=None):
+            calls.append((profile.id, tuple(abilities), firmware))
             return CompiledProfile(profile.id, profile.version, 2)
 
     profile = ProfileMeta(
@@ -133,5 +136,5 @@ async def test_match_profiles_passes_descriptor_abilities(monkeypatch):
     adapter._match_profiles()
 
     assert calls == [
-        ("mss.optional", ("Appliance.Control.Electricity",))]
+        ("mss.optional", ("Appliance.Control.Electricity",), "7.6.20")]
     assert "u1" in adapter.runtimes
