@@ -3,8 +3,6 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, Mapping, Optional
 
-import jsonschema
-
 from .capabilities import CapabilityDefinition, CapabilityRegistry
 from .compiler import (
     _compile_entities, _compile_entity, _compile_namespaces,
@@ -41,21 +39,65 @@ from .models import (
 )
 
 
+def _schema_errors(schema: Mapping[str, Any], value: Any,
+                   path: str = "") -> list[str]:
+    """Validate the small JSON-schema subset used by module options."""
+    if not isinstance(schema, dict):
+        return []
+    errors: list[str] = []
+    expected = schema.get("type")
+    type_ok = {
+        "object": isinstance(value, dict),
+        "array": isinstance(value, list),
+        "string": isinstance(value, str),
+        "integer": isinstance(value, int) and not isinstance(value, bool),
+        "number": isinstance(value, (int, float))
+        and not isinstance(value, bool),
+        "boolean": isinstance(value, bool),
+    }
+    if expected in type_ok and not type_ok[expected]:
+        return [f"{path + ': ' if path else ''}expected {expected}"]
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(f"{path + ': ' if path else ''}not in enum")
+    if isinstance(value, str) and isinstance(schema.get("pattern"), str):
+        import re
+        if re.search(schema["pattern"], value) is None:
+            errors.append(f"{path + ': ' if path else ''}does not match pattern")
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            errors.append(f"{path + ': ' if path else ''}below minimum")
+        if "maximum" in schema and value > schema["maximum"]:
+            errors.append(f"{path + ': ' if path else ''}above maximum")
+    if isinstance(value, dict):
+        required = schema.get("required") or []
+        for key in required:
+            if key not in value:
+                errors.append(
+                    f"{path + '.' if path else ''}{key}: required")
+        properties = schema.get("properties") or {}
+        for key, item in value.items():
+            child = path + "." + key if path else key
+            if key in properties:
+                errors.extend(_schema_errors(properties[key], item, child))
+                continue
+            additional = schema.get("additionalProperties", True)
+            if additional is False:
+                errors.append(f"{child}: additional property not allowed")
+            elif isinstance(additional, dict):
+                errors.extend(_schema_errors(additional, item, child))
+    if isinstance(value, list) and isinstance(schema.get("items"), dict):
+        for index, item in enumerate(value):
+            child = f"{path}[{index}]" if path else f"[{index}]"
+            errors.extend(_schema_errors(schema["items"], item, child))
+    return errors
+
+
 def _option_errors(schema: Mapping[str, Any], options: Mapping[str, Any],
                    prefix: str, errors: list) -> bool:
     if not schema:
         return True
-    try:
-        validator = jsonschema.Draft202012Validator(schema)
-    except Exception as error:  # noqa: BLE001 - report invalid schema
-        errors.append(f"{prefix}: invalid options schema: {error}")
-        return False
-    found = False
-    for error in sorted(
-            validator.iter_errors(options), key=lambda item: list(item.path)):
-        path = ".".join(str(part) for part in error.path)
-        errors.append(f"{prefix}: {path + ': ' if path else ''}{error.message}")
-        found = True
+    found = _schema_errors(schema, options)
+    errors.extend(f"{prefix}: {error}" for error in found)
     return not found
 
 

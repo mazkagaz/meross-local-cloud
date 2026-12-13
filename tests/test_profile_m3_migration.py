@@ -83,3 +83,9 @@ def test_m3_family_uses_frozen_internal_identities():
         for entity in v4.entities.values():
             assert entity.uid.startswith(f"{entity.platform}:{entity.key}")
             assert "meross." not in entity.uid
+
+
+def test_m3_family_accepts_valid_module_options():
+    for v3_name, v4_name, abilities in CASES:
+        v4 = _compile(v4_name, abilities)
+        assert not any("options" in error for error in v4.errors), v4_name
