@@ -48,3 +48,10 @@ def test_contract_hashes_recompute_from_published_entries():
             published, sort_keys=True, separators=(",", ":"),
             ensure_ascii=False).encode("utf-8")
         assert hashlib.sha256(body).hexdigest() == expected
+
+
+def test_module_manifest_exposes_quirks():
+    modules = {item["name"]: item
+               for item in build_engine_manifest()["modules"]}
+    for module in modules.values():
+        assert isinstance(module["quirks"], list)

@@ -102,6 +102,7 @@ class EntityModuleDefinition:
     builder: Optional[EntityBuilder] = None
     plan_transform: Optional[PlanTransform] = None
     runtime_fn: Optional[RuntimeFactory] = None
+    quirks: Tuple[Mapping[str, Any], ...] = ()
 
     def manifest(self) -> Dict[str, Any]:
         composes = []
@@ -139,6 +140,7 @@ class EntityModuleDefinition:
             "composes": composes,
             "options_schema": dict(self.options_schema),
             "runtime": self.runtime,
+            "quirks": [dict(item) for item in self.quirks],
         }
 
 

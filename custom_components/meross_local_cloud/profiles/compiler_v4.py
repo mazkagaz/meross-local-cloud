@@ -1,6 +1,7 @@
 """Schema 4 compiler: entity modules + shared capabilities."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Dict, Iterable, Mapping, Optional
 
 from .capabilities import CapabilityDefinition, CapabilityRegistry
@@ -496,6 +497,11 @@ def _compile_bound_entity(
 ) -> None:
     key = identity.get("key") or template.key
     platform = identity.get("platform", template.platform)
+    if platform != template.platform:
+        compiled.errors.append(
+            f"{profile.id}: entity {key!r} platform {platform!r} does not "
+            f"match {template.platform!r}")
+        return
     channel = identity.get("channel")
     if key in compiled.plans or key in compiled.entities:
         compiled.errors.append(
@@ -720,6 +726,38 @@ def _select_capability(
     return None
 
 
+def _compile_exceptions(data: Mapping[str, Any],
+                        abilities: set[str], errors: list) -> None:
+    exceptions = data.get("exceptions")
+    if exceptions is None:
+        return
+    if not isinstance(exceptions, dict):
+        errors.append("exceptions must be an object")
+        return
+    abilities_section = exceptions.get("abilities") or {}
+    if not isinstance(abilities_section, dict):
+        errors.append("exceptions.abilities must be an object")
+        return
+    for action in ("add", "ignore"):
+        entries = abilities_section.get(action) or []
+        if not isinstance(entries, list):
+            errors.append(f"exceptions.abilities.{action} must be a list")
+            continue
+        for entry in entries:
+            if not isinstance(entry, dict) or not isinstance(
+                    entry.get("ability"), str):
+                errors.append(
+                    f"exceptions.abilities.{action}: ability is required")
+                continue
+            if action == "add":
+                abilities.add(entry["ability"])
+            else:
+                abilities.discard(entry["ability"])
+    namespaces_section = exceptions.get("namespaces") or {}
+    if not isinstance(namespaces_section, dict):
+        errors.append("exceptions.namespaces must be an object")
+
+
 def compile_profile_v4(
         profile: ProfileMeta,
         abilities: Optional[Iterable[str]] = None,
@@ -729,7 +767,7 @@ def compile_profile_v4(
     from .builtin import DEFAULT_CAPABILITIES, DEFAULT_ENTITY_MODULES
 
     abilities_unknown = abilities is None
-    ability_set = frozenset(abilities or ())
+    ability_set = set(abilities or ())
     data = profile.data if isinstance(profile.data, dict) else {}
     compiled = CompiledProfile(
         profile_id=profile.id,
@@ -737,8 +775,12 @@ def compile_profile_v4(
         schema_version=4,
         abilities=tuple(sorted(ability_set)),
     )
+    _compile_exceptions(data, ability_set, compiled.errors)
+    effective_abilities = frozenset(ability_set)
     compiled.namespaces = _compile_namespaces(
-        profile.id, data, compiled, ability_set)
+        profile.id, data, compiled, effective_abilities)
+    abilities_unknown = abilities is None
+    ability_set = effective_abilities
     identities = _identity(data)
     cap_registry = capabilities or DEFAULT_CAPABILITIES
     _check_global_payload_overlap(profile, cap_registry, compiled)
@@ -787,6 +829,10 @@ def compile_profile_v4(
                 claimed.add(key)
                 identity = dict(identity)
                 identity.setdefault("key", key)
+                if module.quirks:
+                    template = replace(
+                        template,
+                        quirks=tuple(template.quirks) + tuple(module.quirks))
                 _compile_bound_entity(
                     profile, template, identity, selected_caps, compiled,
                     ability_set, options, module.plan_transform)
