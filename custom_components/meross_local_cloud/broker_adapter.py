@@ -114,6 +114,8 @@ class BrokerProfileAdapter:
         self.registry: Optional[ProfileRegistry] = None
         self.profile_count = 0
         self.descriptors: Dict[str, Dict[str, Any]] = {}
+        self._last_firmware: Dict[str, Optional[str]] = {}
+        self._last_abilities: Dict[str, Tuple[str, ...]] = {}
         self.last_error: Optional[str] = None
         self.compiler = ProfileCompiler()
         self.devices_matched = 0
@@ -448,9 +450,23 @@ class BrokerProfileAdapter:
                 }
                 continue
             self.devices_matched += 1
+            abilities = tuple(sorted(descriptor["abilities"]))
+            firmware = descriptor.get("firmware")
+            if not hasattr(self, "_last_firmware"):
+                self._last_firmware = {}
+            if not hasattr(self, "_last_abilities"):
+                self._last_abilities = {}
+            last_firmware = self._last_firmware.get(device_uuid)
+            last_abilities = self._last_abilities.get(device_uuid)
+            compile_firmware = firmware
+            if (firmware is None and last_firmware is not None
+                    and abilities == last_abilities):
+                compile_firmware = last_firmware
+            self._last_firmware[device_uuid] = firmware
+            self._last_abilities[device_uuid] = abilities
             compiled = expand_channel_entities(
                 self.compiler.compile(
-                    result.profile, descriptor["abilities"]),
+                    result.profile, descriptor["abilities"], compile_firmware),
                 descriptor.get("channels") or ())
             for warning in compiled.warnings:
                 _LOGGER.debug("Profile warning: %s", warning)

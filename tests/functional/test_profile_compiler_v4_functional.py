@@ -219,3 +219,21 @@ async def test_exception_firmware_and_provenance_in_ha_context(hass):
     assert "switch" not in unknown.entities
     assert matched.exceptions[0]["applied"] is True
     assert unknown.exceptions[0]["applied"] is False
+
+
+async def test_compiler_cache_includes_firmware(hass):
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        ProfileCompiler)
+    profile = ProfileMeta(
+        id="test.cache", version="1", source="test", digest="h",
+        requires_engine=None,
+        data={"schema_version": 3,
+              "profile": {"id": "test.cache", "version": "1"},
+              "match": {"type": ["test"]},
+              "entities": [], "payloads": {}})
+    compiler = ProfileCompiler()
+    first = compiler.compile(profile, [], firmware="7.6.20")
+    same = compiler.compile(profile, [], firmware="7.6.20")
+    other = compiler.compile(profile, [], firmware="8.3.7")
+    assert first is same
+    assert first is not other
