@@ -1427,3 +1427,29 @@ def test_lazy_compilation_cache_includes_firmware():
     assert first is not other
     assert first is not unknown
     assert compiler.cache_size == 3
+
+
+def test_unknown_schema_version_is_rejected():
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        compile_profile)
+    from custom_components.meross_local_cloud.profiles.models import (
+        ProfileMeta)
+    compiled = compile_profile(ProfileMeta(
+        id="test", version="1", source="test", digest=None,
+        requires_engine=None, data={"schema_version": 5,
+                                    "profile": {"id": "test"}}))
+    assert any("unknown schema_version" in error for error in compiled.errors)
+
+
+def test_schema4_requires_engine_is_mandatory():
+    data = {
+        "schema_version": 4,
+        "profile": {"id": "test.missing", "version": "1"},
+        "match": {"type": ["test"]},
+        "entities": [],
+        "modules": [],
+    }
+    compiled = compile_profile(ProfileMeta(
+        id="test.missing", version="1", source="test", digest=None,
+        requires_engine=None, data=data))
+    assert any("requires_engine" in error for error in compiled.errors)
