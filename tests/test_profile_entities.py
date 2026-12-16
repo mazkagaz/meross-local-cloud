@@ -745,6 +745,167 @@ async def test_msxh0_light_commands_include_capacity(hass):
                for payload in payloads)
 
 
+async def test_msxh0_light_capacity5_uses_state_brightness(hass):
+    device = runtime("msxh0")
+    device.entities["light"].values.update(
+        {"onoff": 1, "brightness": 40, "rgb": 65280})
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(rgb_color=(255, 0, 0))
+
+    assert adapter.sent == [
+        ("u1", "Appliance.Control.Light", "SET", {
+            "channel": 0,
+            "light": {
+                "onoff": 1, "rgb": 16711680, "luminance": 40,
+                "capacity": 5,
+            },
+        })
+    ]
+
+
+async def test_msxh0_light_requested_brightness_wins_without_turn_on(hass):
+    device = runtime("msxh0")
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(rgb_color=(0, 0, 255), brightness=178)
+
+    assert len(adapter.sent) == 1
+    assert adapter.sent[0][3] == {
+        "channel": 0,
+        "light": {
+            "onoff": 1, "rgb": 255, "luminance": 70, "capacity": 5,
+        },
+    }
+
+
+async def test_msxh0_light_unknown_brightness_uses_capacity1_fallback(hass):
+    device = runtime("msxh0")
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(rgb_color=(17, 34, 51))
+
+    assert adapter.sent == [
+        ("u1", "Appliance.Control.Light", "SET", {
+            "channel": 0,
+            "light": {"onoff": 1, "rgb": 0x112233, "capacity": 1},
+        })
+    ]
+
+
+async def test_msxh0_light_unknown_brightness_without_fallback_raises(hass):
+    data = yaml.safe_load((FIXTURES / "msxh0.yaml").read_text())
+    light = next(e for e in data["entities"] if e.get("platform") == "light")
+    light["commands"].pop("set_rgb_fallback")
+    compiled = compile_profile(ProfileMeta(
+        id=data["profile"]["id"], version=data["profile"].get("version"),
+        source="test", digest=None, requires_engine=None, data=data))
+    device = DeviceRuntime("u1", compiled)
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    entity = next(iter(component.entities))
+
+    with pytest.raises(
+            HomeAssistantError, match="RGB requires a known brightness"):
+        await entity.async_turn_on(rgb_color=(255, 0, 0))
+    assert adapter.sent == []
+
+
+async def test_msxh0_captured_light_frames_feed_entity(hass):
+    device = runtime("msxh0")
+    frames = [
+        json.loads(line)
+        for line in (FIXTURES / "msxh0_frames.jsonl").read_text().splitlines()
+        if line.strip()
+    ]
+    for frame in frames:
+        device.dispatch(frame["namespace"], frame["method"], frame["payload"])
+
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    entity = next(iter(component.entities))
+    assert entity.is_on is True
+    assert entity.brightness == round(40 * 255 / 100)
+    assert entity.rgb_color == (255, 0, 0)
+
+
+async def test_msxh0_legacy_profile_stays_capacity1_without_fallback(hass):
+    data = yaml.safe_load((FIXTURES / "msxh0.yaml").read_text())
+    data["profile"]["version"] = "2026.12.1"
+    light = next(e for e in data["entities"] if e.get("platform") == "light")
+    light["commands"]["set_rgb"]["payload"] = {
+        "channel": "$channel",
+        "light": {"onoff": 1, "rgb": "$value", "capacity": 1},
+    }
+    light["commands"].pop("set_rgb_fallback")
+    compiled = compile_profile(ProfileMeta(
+        id=data["profile"]["id"], version=data["profile"].get("version"),
+        source="test", digest=None, requires_engine=None, data=data))
+    device = DeviceRuntime("u1", compiled)
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    entity = next(iter(component.entities))
+
+    await entity.async_turn_on(rgb_color=(1, 2, 3))
+
+    assert adapter.sent == [
+        ("u1", "Appliance.Control.Light", "SET", {
+            "channel": 0,
+            "light": {"onoff": 1, "rgb": 0x010203, "capacity": 1},
+        })
+    ]
+
+
+async def test_msxh0_brightness_only_has_no_trailing_turn_on(hass):
+    device = runtime("msxh0")
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(brightness=128)
+
+    assert adapter.sent == [
+        ("u1", "Appliance.Control.Light", "SET", {
+            "channel": 0,
+            "light": {"onoff": 1, "luminance": 50, "capacity": 4},
+        })
+    ]
+
+
+@pytest.mark.parametrize("profile_name", ["msl", "msl120", "mod", "hp110"])
+async def test_light_profiles_without_onoff_keep_trailing_turn_on(
+        hass, profile_name):
+    device = runtime(profile_name)
+    adapter = FakeAdapter(device)
+    component = await setup_entities(
+        hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(rgb_color=(1, 2, 3))
+
+    assert adapter.sent[0][3]["light"]["rgb"] == 0x010203
+    assert adapter.sent[-1][3] == {"channel": 0, "light": {"onoff": 1}}
+
+
+async def test_mss5_brightness_keeps_trailing_turn_on(hass):
+    device = runtime("mss5")
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(brightness=128)
+
+    assert adapter.sent[-2][3] == {
+        "channel": 0, "light": {"luminance": 50}}
+    assert adapter.sent[-1][3] == {"channel": 0, "light": {"onoff": 1}}
+
+
 async def test_legacy_unique_ids_when_only_mode(hass):
     device = runtime("mss310")
     adapter = FakeAdapter(device)

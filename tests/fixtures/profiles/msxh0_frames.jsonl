@@ -1,0 +1,7 @@
+{"namespace":"Appliance.Control.Spray","method":"PUSH","payload":{"spray":[{"channel":0,"mode":1,"lmTime":1797264982,"lastMode":0,"onoffTime":1797264982}]}}
+{"namespace":"Appliance.Control.Spray","method":"GETACK","payload":{"channel":0,"spray":{"channel":0,"mode":1,"lmTime":1797264982,"lastMode":0,"onoffTime":1797264982}}}
+{"namespace":"Appliance.Control.Spray","method":"PUSH","payload":{"spray":[{"channel":0,"mode":0,"lmTime":1797293183,"lastMode":1,"onoffTime":1797293183}]}}
+{"namespace":"Appliance.Control.Light","method":"PUSH","payload":{"light":{"onoff":1,"capacity":5,"channel":0,"rgb":65280,"luminance":40,"transform":0}}}
+{"namespace":"Appliance.Control.Light","method":"SETACK","payload":{"light":{"onoff":1,"capacity":5,"rgb":65280,"channel":-1,"luminance":40,"transform":-1}}}
+{"namespace":"Appliance.Control.Light","method":"ERROR","payload":{"error":{"code":5000,"detail":"Out of range. rgb value range: 0X0~0XFFFFFF,luminance range:1~100"}}}
+{"namespace":"Appliance.Control.Light","method":"GETACK","payload":{"light":{"onoff":1,"capacity":5,"channel":0,"rgb":16711680,"luminance":40,"transform":0}}}

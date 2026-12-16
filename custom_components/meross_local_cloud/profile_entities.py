@@ -447,6 +447,23 @@ class ProfileLight(ProfileBaseEntity, LightEntity):
         spec = self._spec.commands.get(command)
         return spec is not None and "$brightness" in find_tokens(spec.payload)
 
+    def _command_turns_on(self, command: str) -> bool:
+        spec = self._spec.commands.get(command)
+        if spec is None:
+            return False
+
+        def has_onoff(value: Any) -> bool:
+            if isinstance(value, dict):
+                if value.get("onoff") == 1 and not isinstance(
+                        value.get("onoff"), bool):
+                    return True
+                return any(has_onoff(item) for item in value.values())
+            if isinstance(value, (list, tuple)):
+                return any(has_onoff(item) for item in value)
+            return False
+
+        return has_onoff(spec.payload)
+
     @property
     def rgb_color(self):
         value = self._values().get("rgb")
@@ -469,9 +486,29 @@ class ProfileLight(ProfileBaseEntity, LightEntity):
         brightness_percent = (
             round(brightness * 100 / 255)
             if brightness is not None else self._brightness_percent())
+        onoff_sent = False
+        rgb_brightness_applied = False
         if rgb_color is not None:
             r, g, b = rgb_color
-            await self._send("set_rgb", (r << 16) | (g << 8) | b)
+            rgb_value = (r << 16) | (g << 8) | b
+            if self._command_needs_brightness("set_rgb"):
+                if brightness_percent is None:
+                    if "set_rgb_fallback" in self._spec.commands:
+                        await self._send("set_rgb_fallback", rgb_value)
+                        onoff_sent = self._command_turns_on(
+                            "set_rgb_fallback")
+                    else:
+                        raise HomeAssistantError(
+                            "RGB requires a known brightness or a "
+                            "set_rgb_fallback command")
+                else:
+                    await self._send(
+                        "set_rgb", rgb_value, brightness=brightness_percent)
+                    onoff_sent = self._command_turns_on("set_rgb")
+                    rgb_brightness_applied = True
+            else:
+                await self._send("set_rgb", rgb_value)
+                onoff_sent = self._command_turns_on("set_rgb")
         if color_temp is not None:
             needs_brightness = self._command_needs_brightness(
                 "set_color_temp")
@@ -485,9 +522,14 @@ class ProfileLight(ProfileBaseEntity, LightEntity):
             await self._send(
                 "set_color_temp",
                 _kelvin_to_native_temperature(color_temp), **extra or {})
-        if brightness is not None:
+            if self._command_turns_on("set_color_temp"):
+                onoff_sent = True
+        if brightness is not None and not rgb_brightness_applied:
             await self._send("set_brightness", brightness_percent)
-        await self._send("turn_on")
+            if self._command_turns_on("set_brightness"):
+                onoff_sent = True
+        if not onoff_sent:
+            await self._send("turn_on")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._send("turn_off")

@@ -1,7 +1,7 @@
 schema_version: 3
 profile:
   id: meross.msxh0
-  version: "2026.12.1"
+  version: "2026.12.2"
   requires_engine: ">=2.5"
   description: "Diffuseur MSXH0 : spray et éclairage."
 match:
@@ -100,6 +100,14 @@ entities:
             light: { onoff: 1, luminance: $value, capacity: 4 },
           }
       set_rgb:
+        namespace: Appliance.Control.Light
+        payload:
+          {
+            channel: $channel,
+            light:
+              { onoff: 1, rgb: $value, luminance: $brightness, capacity: 5 },
+          }
+      set_rgb_fallback:
         namespace: Appliance.Control.Light
         payload:
           { channel: $channel, light: { onoff: 1, rgb: $value, capacity: 1 } }
