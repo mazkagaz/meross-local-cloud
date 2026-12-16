@@ -862,6 +862,50 @@ async def test_msxh0_legacy_profile_stays_capacity1_without_fallback(hass):
     ]
 
 
+async def test_msxh0_brightness_only_has_no_trailing_turn_on(hass):
+    device = runtime("msxh0")
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(brightness=128)
+
+    assert adapter.sent == [
+        ("u1", "Appliance.Control.Light", "SET", {
+            "channel": 0,
+            "light": {"onoff": 1, "luminance": 50, "capacity": 4},
+        })
+    ]
+
+
+@pytest.mark.parametrize("profile_name", ["msl", "msl120", "mod", "hp110"])
+async def test_light_profiles_without_onoff_keep_trailing_turn_on(
+        hass, profile_name):
+    device = runtime(profile_name)
+    adapter = FakeAdapter(device)
+    component = await setup_entities(
+        hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(rgb_color=(1, 2, 3))
+
+    assert adapter.sent[0][3]["light"]["rgb"] == 0x010203
+    assert adapter.sent[-1][3] == {"channel": 0, "light": {"onoff": 1}}
+
+
+async def test_mss5_brightness_keeps_trailing_turn_on(hass):
+    device = runtime("mss5")
+    adapter = FakeAdapter(device)
+    component = await setup_entities(hass, adapter, HA_LIGHT, entry())
+    light = next(iter(component.entities))
+
+    await light.async_turn_on(brightness=128)
+
+    assert adapter.sent[-2][3] == {
+        "channel": 0, "light": {"luminance": 50}}
+    assert adapter.sent[-1][3] == {"channel": 0, "light": {"onoff": 1}}
+
+
 async def test_legacy_unique_ids_when_only_mode(hass):
     device = runtime("mss310")
     adapter = FakeAdapter(device)
