@@ -2,6 +2,21 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.3.2 — MXSH0 light capacity 5 with fallback
+
+- use native `capacity: 5` for MXSH0 RGB when requested or state brightness is known;
+- add a `set_rgb_fallback` capacity 1 command when brightness is unknown;
+- give requested brightness priority and avoid a redundant `set_brightness` command;
+- skip the trailing bare `turn_on` when an attribute SET already sends `onoff: 1`, avoiding the MXSH0 `ERROR 5000` sequence;
+- raise an explicit error when a profile requires brightness without a fallback;
+- add sanitized real-frame fixtures and functional regression tests.
+
+### Compatibility
+
+- update the integration before using MXSH0 profile `2026.12.2`;
+- older integrations can raise `UnknownToken` when the MXSH0 state brightness is unknown;
+- no tank or water-level entity is added.
+
 ## 5.3.1 — compact broker profile sensor attributes
 
 - expose a compact summary on the diagnostic `broker_profile_backend` sensor;

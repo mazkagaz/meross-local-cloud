@@ -66,7 +66,7 @@ MTS300). Les autres familles du catalogue restent en schéma 3 ou en repli `v4`
 complet. Les profils génériques de famille ne sont pas livrés ; cette revue est
 suivie via `PROF-1`..`PROF-4` dans la roadmap du broker.
 
-**Version stable courante 5.3.1**, alignée sur le broker **2.3.0** et le
+**Version stable courante 5.3.2**, alignée sur le broker **2.3.0** et le
 pairer **2.6.0**. La ligne **4.1.7** reste la ligne de compatibilité schéma 3.
 
 ## Les trois briques du montage
@@ -90,7 +90,7 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 
 | Brique              | Version actuelle | Remarques                                                                                                                                                                                                                                                                                                                                      |
 | ------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Meross Local Cloud  | 5.3.1            | Moteur de profils **3.3.0** et socle schéma 4 ; **4.1.7** reste la ligne schéma 3. **5.3.1** ajoute le capteur de diagnostic compact. **5.3.0** aligne le moteur 3.3.0 et le plan de correction. **5.2.1** corrige le tuning et la sélection des overrides. [Changelog](https://github.com/mazkagaz/meross-local-cloud/blob/main/CHANGELOG.md) |
+| Meross Local Cloud  | 5.3.2            | Moteur de profils **3.3.0** et socle schéma 4 ; **4.1.7** reste la ligne schéma 3. **5.3.2** ajoute la capacité 5 MXSH0 avec repli capacité 1. **5.3.1** ajoute le capteur de diagnostic compact. **5.3.0** aligne le moteur 3.3.0 et le plan de correction. **5.2.1** corrige le tuning et la sélection des overrides. [Changelog](https://github.com/mazkagaz/meross-local-cloud/blob/main/CHANGELOG.md) |
 | Meross Local Broker | 2.3.0            | Minimum 1.2.1 (1.3.0 pour l'intégration). **2.3.0** aligne le moteur de profils sur 3.3.0 et le plan de correction. **2.2.2** active l’aperçu des profils schéma 4. **2.2.1** corrige le tuning et la sélection des overrides. [Changelog](https://github.com/mazkagaz/meross-local-broker/blob/main/meross_local_broker/CHANGELOG.fr.md)      |
 | Meross Local Pairer | 2.6.0            | HTTPS 2004 uniquement ; Android 7.0+.                                                                                                                                                                                                                                                                                                          |
 | Home Assistant      | 2025.6           | Minimum 2025.6 ; testé avec 2026.12.                                                                                                                                                                                                                                                                                                           |
@@ -98,7 +98,7 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 <!-- END VERSION TABLE -->
 
 > **Version de développement et version publiée :** `main` déclare `5.2.2`
-> **Migration schéma 4 :** la ligne stable courante est `5.3.1` ; le broker
+> **Migration schéma 4 :** la ligne stable courante est `5.3.2` ; le broker
 > `2.3.0` sert le moteur de profils `3.3.0`. Les profils schéma 4 utilisent
 > `v4` (repli complet) et `v4s` (slim, moteur `>=3.3`) ; le schéma 3 reste
 > pris en charge via la ligne `4.1.7`.
