@@ -1,8 +1,8 @@
 # Meross Local Cloud — Roadmap
 
-**Last verified:** 2026-12-12
-**Current published release:** 5.2.3
-**Development line (`main`):** 5.2.2 — contains the hardening merged after 5.2.2
+**Last verified:** 2026-12-18
+**Current published release:** 5.3.3
+**Development line (`main`):** 5.3.3
 
 ## Déjà livré
 
