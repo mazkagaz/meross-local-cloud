@@ -7,6 +7,7 @@ from device_simulator import (
     HubSimulator,
     MSS305Simulator,
     MSS310Simulator,
+    MSS425FSimulator,
     MSS425Simulator,
 )
 from helpers import start_adapter_with_bus, wait_for
@@ -168,6 +169,44 @@ async def test_mss425_over_the_bus(hass):
         assert simulator.onoff[1] == 0
         assert runtime.entities["outlet_1"].values["onoff"] == 0
         assert runtime.entities["outlet_0"].values["onoff"] == 1
+
+        simulator.onoff[2] = 0
+        simulator.emit()
+        assert await wait_for(
+            lambda: runtime.entities["outlet_2"].values["onoff"] == 0)
+    finally:
+        await adapter.async_stop()
+
+async def test_mss425f_over_the_bus(hass):
+    bus = InMemoryMqttBus()
+    simulator = bus.add(MSS425FSimulator())
+    adapter = await start_adapter_with_bus(hass, bus, ["mss425f"], ["stripf1"])
+    runtime = adapter.runtimes["stripf1"]
+    try:
+        assert set(runtime.entities) == {
+            "outlet_0", "outlet_1", "outlet_2",
+            "outlet_3", "outlet_4", "outlet_5"}
+        bus.publish("stripf1", TOGGLE, {"togglex": [
+            {"channel": channel, "onoff": 1} for channel in simulator.channels
+        ]})
+        assert await wait_for(
+            lambda: all(entity.values for entity in runtime.entities.values()))
+        assert not any(
+            namespace == TOGGLE and method in ("GET", "GETACK")
+            for _, namespace, method, _ in bus.requests)
+
+        await adapter.async_send("stripf1", TOGGLE, "SET", {
+            "togglex": {"channel": 1, "onoff": 0}})
+        assert simulator.onoff[1] == 0
+        assert runtime.entities["outlet_1"].values["onoff"] == 0
+        assert runtime.entities["outlet_0"].values["onoff"] == 1
+        set_requests = [
+            payload for _, namespace, method, payload in bus.requests
+            if namespace == TOGGLE and method == "SET"
+        ]
+        assert set_requests == [{"togglex": {"channel": 1, "onoff": 0}}]
+        assert "channel" not in set_requests[0]
+        assert isinstance(set_requests[0]["togglex"], dict)
 
         simulator.onoff[2] = 0
         simulator.emit()
