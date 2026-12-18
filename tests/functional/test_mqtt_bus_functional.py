@@ -184,8 +184,10 @@ async def test_mss425f_over_the_bus(hass):
     runtime = adapter.runtimes["stripf1"]
     try:
         assert set(runtime.entities) == {
-            "outlet_0", "outlet_1", "outlet_2",
-            "outlet_3", "outlet_4", "outlet_5"}
+            "outlet_1", "outlet_2", "outlet_3",
+            "outlet_4", "outlet_5", "outlet_6"}
+        assert runtime.profile.entities["outlet_1"].name == "Master"
+        assert runtime.profile.entities["outlet_6"].name == "USB"
         bus.publish("stripf1", TOGGLE, {"togglex": [
             {"channel": channel, "onoff": 1} for channel in simulator.channels
         ]})
@@ -198,8 +200,8 @@ async def test_mss425f_over_the_bus(hass):
         await adapter.async_send("stripf1", TOGGLE, "SET", {
             "togglex": {"channel": 1, "onoff": 0}})
         assert simulator.onoff[1] == 0
-        assert runtime.entities["outlet_1"].values["onoff"] == 0
-        assert runtime.entities["outlet_0"].values["onoff"] == 1
+        assert runtime.entities["outlet_2"].values["onoff"] == 0
+        assert runtime.entities["outlet_1"].values["onoff"] == 1
         set_requests = [
             payload for _, namespace, method, payload in bus.requests
             if namespace == TOGGLE and method == "SET"
@@ -211,6 +213,6 @@ async def test_mss425f_over_the_bus(hass):
         simulator.onoff[2] = 0
         simulator.emit()
         assert await wait_for(
-            lambda: runtime.entities["outlet_2"].values["onoff"] == 0)
+            lambda: runtime.entities["outlet_3"].values["onoff"] == 0)
     finally:
         await adapter.async_stop()

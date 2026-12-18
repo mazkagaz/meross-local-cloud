@@ -243,28 +243,44 @@ def test_multisocket_profile_expands_and_selects_channels():
         "channel": 1, "togglex": [{"channel": 1, "onoff": 1}]}
 
 
-def test_mss425f_profile_expands_six_channels_with_object_commands():
-    profile = expand_channel_entities(compiled("mss425f"), [0, 1, 2, 3, 4, 5])
+def test_mss425f_profile_defines_six_named_channels_with_object_commands():
+    profile = compiled("mss425f")
     runtime = DeviceRuntime("strip1", profile)
 
-    assert set(profile.entities) == {
-        "outlet_0", "outlet_1", "outlet_2",
-        "outlet_3", "outlet_4", "outlet_5"}
+    expected = {
+        "outlet_1": (0, "Master"),
+        "outlet_2": (1, "Outlet 1"),
+        "outlet_3": (2, "Outlet 2"),
+        "outlet_4": (3, "Outlet 3"),
+        "outlet_5": (4, "Outlet 4"),
+        "outlet_6": (5, "USB"),
+    }
+    assert set(profile.entities) == set(expected)
+    for key, (channel, name) in expected.items():
+        entity = profile.entities[key]
+        assert entity.channel == channel
+        assert entity.name == name
+        assert entity.channel_template is False
+        assert entity.state.channel == channel
+
     assert runtime.dispatch(TOGGLE, "PUSH", {"togglex": [
         {"channel": 0, "onoff": 1},
         {"channel": 2, "onoff": 0},
-    ]}) == 2
-    assert runtime.entities["outlet_0"].values == {"onoff": 1}
-    assert runtime.entities["outlet_2"].values == {"onoff": 0}
-    assert runtime.entities["outlet_1"].values == {}
+        {"channel": 5, "onoff": 1},
+    ]}) == 3
+    assert runtime.entities["outlet_1"].values == {"onoff": 1}
+    assert runtime.entities["outlet_2"].values == {}
+    assert runtime.entities["outlet_3"].values == {"onoff": 0}
+    assert runtime.entities["outlet_6"].values == {"onoff": 1}
 
-    for command, onoff in (("turn_on", 1), ("turn_off", 0)):
-        payload = profile.entities["outlet_1"].commands[command].payload
-        assert "channel" not in payload
-        assert payload["togglex"] == {
-            "channel": "$channel", "onoff": onoff}
-        assert substitute(payload, {"channel": 1}) == {
-            "togglex": {"channel": 1, "onoff": onoff}}
+    for key, (channel, _name) in expected.items():
+        for command, onoff in (("turn_on", 1), ("turn_off", 0)):
+            payload = profile.entities[key].commands[command].payload
+            assert "channel" not in payload
+            assert payload["togglex"] == {
+                "channel": "$channel", "onoff": onoff}
+            assert substitute(payload, {"channel": channel}) == {
+                "togglex": {"channel": channel, "onoff": onoff}}
     assert "GET" not in profile.namespaces[TOGGLE].methods
     assert "GETACK" not in profile.namespaces[TOGGLE].methods
 

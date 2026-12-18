@@ -960,7 +960,9 @@ def test_lazy_compilation_cache_uses_id_version_and_digest():
     ("hp110", {"power", "light"}),
     ("mfc", {"fan"}),
     ("mss425", {"outlet"}),
-    ("mss425f", {"outlet"}),
+    ("mss425f", {
+        "outlet_1", "outlet_2", "outlet_3",
+        "outlet_4", "outlet_5", "outlet_6"}),
     ("mss", {"switch"}),
     ("msl", {"light"}),
     ("mrs", {"cover"}),
