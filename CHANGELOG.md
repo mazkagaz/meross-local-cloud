@@ -2,6 +2,17 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.3.3 — MSS425f profile coverage
+
+- add the MSS425f profile fixture and tests for the six named switches: `Master`, `Outlet 1`–`Outlet 4`, and `USB`;
+- cover exact `mss425f` matching, PUSH-driven state updates, and object `ToggleX` SET commands without a root `channel`;
+- keep the legacy `mss425` profile tests unchanged.
+
+### Compatibility
+
+- the MSS425f profile `meross.mss425f` (`2026.12.18.1`) is provided by broker **2.3.2** or later;
+- no runtime behavior or entity identity change for existing devices.
+
 ## 5.3.2 — MXSH0 light capacity 5 with fallback
 
 - use native `capacity: 5` for MXSH0 RGB when requested or state brightness is known;
