@@ -4,14 +4,14 @@
     {
       "source": "README.fr.md",
       "translation": "README.md",
-      "source_sha256": "95e7ee30cdab6db3fe13c8a62cd63acad0246e96a0d6b4ec37dc9d75e758699e",
-      "translation_sha256": "d6e73cc37873535a305b02ef5db167e4a22801b6bffcb2d87fba74dc35ca4f5e"
+      "source_sha256": "96160454b06b70238a2c4eb5474a555d6b486649759a1e085b4a09149dec0662",
+      "translation_sha256": "d82b47fca0492252919cddd1df95115387be4b5ed3e2102ccf5d3f5de1e19d91"
     },
     {
       "source": "info.fr.md",
       "translation": "info.md",
-      "source_sha256": "09edc1828ff63c3c3b15f271e1b1c0c800781fb1669331c64019209774e15157",
-      "translation_sha256": "e3d95e0b66f41398c05d6d5ebfa8e98559a586832936fd1b21d82891a3e5d95f"
+      "source_sha256": "c09df9e03b25f1c9ba464453fc04b51eaf263cc39823919a093eba1dabc6b118",
+      "translation_sha256": "607cc3d43d58c263879af9d5271a2167048e88c4472f3017c3cea6f3ef2633b2"
     },
     {
       "source": "docs/MIGRATION-4.0.fr.md",
