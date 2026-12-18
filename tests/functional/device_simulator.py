@@ -277,6 +277,45 @@ class MSS425Simulator:
                              self._body(), method)
 
 
+class MSS425FSimulator(MSS425Simulator):
+    """MSS425f variant: six channels, object ToggleX SET, no ToggleX GET."""
+
+    DEVICE_TYPE = "mss425f"
+
+    def __init__(self, uuid="stripf1"):
+        super().__init__(uuid)
+        self.channels = (0, 1, 2, 3, 4, 5)
+        self.onoff = {channel: 1 for channel in self.channels}
+
+    async def async_describe(self, device_uuid):
+        payload = {
+            "all": {"system": {
+                "hardware": {"type": self.DEVICE_TYPE, "subType": "un",
+                             "version": "1.0.0", "uuid": self.uuid,
+                             "macAddress": "AA:BB:CC:DD:EE:06"},
+                "firmware": {"version": "4.2.3"},
+                "online": {"status": 1},
+            }, "digest": {"togglex": [
+                {"channel": channel, "onoff": self.onoff[channel]}
+                for channel in self.channels]}},
+            "ability": {self.NAMESPACE: {}},
+        }
+        return DeviceDescriptor(payload)
+
+    async def async_request(self, uuid, namespace, method, payload):
+        self.requests.append((uuid, namespace, method, payload))
+        if method == "SET" and namespace == self.NAMESPACE:
+            togglex = payload.get("togglex")
+            if isinstance(togglex, dict):
+                channel = togglex.get("channel")
+                if channel in self.onoff and "onoff" in togglex:
+                    self.onoff[channel] = togglex["onoff"]
+        return SimpleNamespace(
+            uuid=uuid, namespace=namespace,
+            method="SETACK" if method == "SET" else "GETACK",
+            payload=self._body())
+
+
 class HubSimulator:
     uuid = "hub1"
     connected = True

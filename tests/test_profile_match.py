@@ -85,6 +85,16 @@ def test_exact_subtype_wins_over_abilities():
     assert result.profile.id == "subtype"
 
 
+def test_mss425f_exact_profile_wins_over_mss425_prefix():
+    result = match_profile(
+        registry(profile("meross.mss425", types=("mss425",)),
+                 profile("meross.mss425f", types=("mss425f",))),
+        context(type="mss425f"),
+    )
+
+    assert result.profile.id == "meross.mss425f"
+
+
 def test_exact_type_wins_over_prefix():
     result = match_profile(
         registry(profile("prefix", types=("mss31",)), profile("exact")),

@@ -243,6 +243,32 @@ def test_multisocket_profile_expands_and_selects_channels():
         "channel": 1, "togglex": [{"channel": 1, "onoff": 1}]}
 
 
+def test_mss425f_profile_expands_six_channels_with_object_commands():
+    profile = expand_channel_entities(compiled("mss425f"), [0, 1, 2, 3, 4, 5])
+    runtime = DeviceRuntime("strip1", profile)
+
+    assert set(profile.entities) == {
+        "outlet_0", "outlet_1", "outlet_2",
+        "outlet_3", "outlet_4", "outlet_5"}
+    assert runtime.dispatch(TOGGLE, "PUSH", {"togglex": [
+        {"channel": 0, "onoff": 1},
+        {"channel": 2, "onoff": 0},
+    ]}) == 2
+    assert runtime.entities["outlet_0"].values == {"onoff": 1}
+    assert runtime.entities["outlet_2"].values == {"onoff": 0}
+    assert runtime.entities["outlet_1"].values == {}
+
+    for command, onoff in (("turn_on", 1), ("turn_off", 0)):
+        payload = profile.entities["outlet_1"].commands[command].payload
+        assert "channel" not in payload
+        assert payload["togglex"] == {
+            "channel": "$channel", "onoff": onoff}
+        assert substitute(payload, {"channel": 1}) == {
+            "togglex": {"channel": 1, "onoff": onoff}}
+    assert "GET" not in profile.namespaces[TOGGLE].methods
+    assert "GETACK" not in profile.namespaces[TOGGLE].methods
+
+
 def test_garage_profile_accepts_a_single_object_state():
     runtime = DeviceRuntime("g1", compiled("garage"))
 
