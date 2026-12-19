@@ -327,6 +327,66 @@ def _module_capabilities(
     return selected
 
 
+_REQUIREMENT_RE = re.compile(
+    r"^\s*(>=|<=|==|>|<)?\s*([0-9][0-9A-Za-z.\-]*)\s*$")
+_OPTIONAL_MIN_ENGINE = Version("3.4.0")
+
+
+def _module_supports_optional(module: EntityModuleDefinition) -> bool:
+    return (module.builder is None
+            and any(template.state or template.movement or template.commands
+                    for template in module.entities))
+
+
+def _module_is_active(
+        module: EntityModuleDefinition,
+        selected: Mapping[str, CapabilityDefinition],
+) -> bool:
+    for composition in module.composes:
+        key = (composition.group
+               if isinstance(composition, CapabilityGroup)
+               else composition.name)
+        if key not in selected:
+            return False
+    return True
+
+
+def _optional_requires_engine_ok(requirement: Any) -> bool:
+    if not isinstance(requirement, str):
+        return False
+    match = _REQUIREMENT_RE.fullmatch(requirement)
+    if match is None:
+        return False
+    operator = match.group(1) or ">="
+    if operator not in (">=", ">", "=="):
+        return False
+    try:
+        required = Version(match.group(2))
+    except InvalidVersion:
+        return False
+    return required >= _OPTIONAL_MIN_ENGINE
+
+
+def _reserve_inactive_identities(
+        module: EntityModuleDefinition,
+        options: Mapping[str, Any],
+        identities: Mapping[str, Mapping[str, Any]],
+        compiled: CompiledProfile,
+        claimed: set[str],
+        reserved: set[str],
+) -> None:
+    for template in module.entities:
+        mapped = (options.get("entities") or {}).get(template.key)
+        key = mapped or template.key
+        if key not in identities:
+            continue
+        if key in compiled.entities or key in compiled.plans or key in reserved:
+            compiled.errors.append(
+                f"{compiled.profile_id}: collision on entity key {key!r}")
+        claimed.add(key)
+        reserved.add(key)
+
+
 def _overlap_justification(payload: Any) -> str:
     reason = payload.get("x-allow-overlap") if isinstance(payload, dict) else None
     return reason.strip() if isinstance(reason, str) else ""
@@ -718,6 +778,7 @@ def _build_module(
         capabilities: CapabilityRegistry,
         compiled: CompiledProfile,
         active_quirks: Mapping[str, dict] = {},
+        reserved: Optional[set[str]] = None,
 ) -> set[str]:
     context = EntityModuleBuildContext(
         profile_id=profile.id,
@@ -748,6 +809,10 @@ def _build_module(
                 f"{module.name}: undeclared builder entity {key!r}")
             continue
         if key in seen or key in compiled.entities or key in compiled.plans:
+            compiled.errors.append(
+                f"{module.name}: collision on entity key {key!r}")
+            continue
+        if reserved and key in reserved:
             compiled.errors.append(
                 f"{module.name}: collision on entity key {key!r}")
             continue
@@ -962,7 +1027,8 @@ def _compile_exceptions(
 def _apply_module_activations(
         data: Mapping[str, Any], registry: EntityModuleRegistry,
         compiled: CompiledProfile,
-        capabilities: Optional[CapabilityRegistry] = None) -> None:
+        capabilities: Optional[CapabilityRegistry] = None,
+        inactive_modules: Optional[frozenset[str]] = None) -> None:
     declared = {}
     for entry in data.get("modules") or []:
         if not isinstance(entry, dict):
@@ -999,6 +1065,7 @@ def _apply_module_activations(
             record["reason"] = "invalid entities"
             continue
         templates = {item.key: item for item in module.entities}
+        inactive = activate in (inactive_modules or frozenset())
         for key in entities:
             if key not in templates:
                 compiled.errors.append(
@@ -1006,6 +1073,12 @@ def _apply_module_activations(
                     "is not declared")
                 record["applied"] = False
                 record["reason"] = "entity not declared"
+            elif inactive:
+                compiled.errors.append(
+                    f"exception activate {activate!r}: entity {key!r} "
+                    "is not active")
+                record["applied"] = False
+                record["reason"] = "entity not active"
             elif key not in compiled.entities:
                 if templates[key].optional:
                     record["reason"] = "optional entity absent"
@@ -1044,6 +1117,14 @@ def compile_profile_v4(
             f"{profile.id}: requires_engine {requirement!r} is missing, "
             "invalid or not satisfied")
         return compiled
+    module_entries = data.get("modules") or []
+    if isinstance(module_entries, (list, tuple)) and any(
+            isinstance(entry, dict) and "optional" in entry
+            for entry in module_entries):
+        if not _optional_requires_engine_ok(requirement):
+            compiled.errors.append(
+                f"{profile.id}: optional modules require "
+                "requires_engine >=3.4.0")
     exception_records = []
     _compile_exceptions(
         data, ability_set, compiled.errors, firmware, exception_records)
@@ -1083,8 +1164,10 @@ def compile_profile_v4(
     module_registry = entity_modules or DEFAULT_ENTITY_MODULES
     module_names = []
     claimed = set()
+    reserved = set()
+    inactive_optional_modules = set()
 
-    for module_entry in data.get("modules") or []:
+    for module_entry in module_entries:
         if not isinstance(module_entry, dict):
             compiled.errors.append("module entry is not an object")
             continue
@@ -1099,7 +1182,20 @@ def compile_profile_v4(
                 f"{module.name}: min_engine {module.min_engine!r} is not "
                 f"satisfied")
             continue
-        module_names.append(f"{name}@{version}")
+        optional_declared = "optional" in module_entry
+        optional_value = module_entry.get("optional", False)
+        optional = False
+        if optional_declared:
+            if not isinstance(optional_value, bool):
+                compiled.errors.append(
+                    f"{module.name}: optional must be a boolean")
+            if not _module_supports_optional(module):
+                compiled.errors.append(
+                    f"{module.name}: optional is not supported for this module")
+            elif optional_value:
+                optional = True
+        if not optional:
+            module_names.append(f"{name}@{version}")
         options = _module_options(module_entry)
         if not _option_errors(
                 module.options_schema, options,
@@ -1114,6 +1210,13 @@ def compile_profile_v4(
                 module, options, ability_set, cap_registry,
                 abilities_unknown, compiled.errors,
                 observed_caps, ignored_namespaces)
+            if optional and not _module_is_active(module, selected_caps):
+                _reserve_inactive_identities(
+                    module, options, identities, compiled, claimed, reserved)
+                inactive_optional_modules.add(str(name))
+                continue
+            if optional:
+                module_names.append(f"{name}@{version}")
             _add_capability_payloads(
                 profile, selected_caps.values(), compiled, ability_set)
             for template in module.entities:
@@ -1127,6 +1230,10 @@ def compile_profile_v4(
                         f"{module.name}: missing entity identity {key!r}")
                     continue
                 claimed.add(key)
+                if key in reserved:
+                    compiled.errors.append(
+                        f"{profile.id}: collision on entity key {key!r}")
+                    continue
                 identity = dict(identity)
                 identity.setdefault("key", key)
                 template = replace(
@@ -1146,7 +1253,7 @@ def compile_profile_v4(
         if module.builder is not None:
             claimed.update(_build_module(
                 profile, module, data, identities, options, ability_set,
-                cap_registry, compiled, active_quirks))
+                cap_registry, compiled, active_quirks, reserved))
             continue
         selected = None
         for template in module.entities:
@@ -1163,6 +1270,10 @@ def compile_profile_v4(
                     f"{module.name}: missing entity identity {key!r}")
                 continue
             claimed.add(key)
+            if key in reserved:
+                compiled.errors.append(
+                    f"{module.name}: collision on entity key {key!r}")
+                continue
             platform = identity.get("platform", template.platform)
             if platform != template.platform:
                 compiled.errors.append(
@@ -1221,12 +1332,19 @@ def compile_profile_v4(
             )
             compiled.entities[key] = entity
 
-    _apply_module_activations(data, module_registry, compiled, cap_registry)
+    _apply_module_activations(
+        data, module_registry, compiled, cap_registry,
+        frozenset(inactive_optional_modules))
 
     compiled.subdevices = tuple(compiled.subdevices) + _compile_subdevices(
         profile.id, data, compiled, ability_set)
 
     for key, identity in identities.items():
+        if key in reserved:
+            if identity.get("raw") is True:
+                compiled.errors.append(
+                    f"{profile.id}: collision on entity key {key!r}")
+            continue
         if key in claimed:
             continue
         if identity.get("raw") is True:
@@ -1246,10 +1364,12 @@ def compile_profile_v4(
         compiled.errors.append(
             f"{profile.id}: unowned identity {key!r}")
 
-    for module_entry in data.get("modules") or []:
+    for module_entry in module_entries:
         if not isinstance(module_entry, dict):
             continue
         if module_entry.get("name") != "meross.energy":
+            continue
+        if str(module_entry.get("name")) in inactive_optional_modules:
             continue
         options = _module_options(module_entry)
         source = options.get("source", "power")
@@ -1268,7 +1388,8 @@ def compile_profile_v4(
                 ("energy_total", "Energy total"),
                 ("energy_today", "Energy today"),
                 ("energy_hour", "Energy hour")):
-            if key in compiled.entities or key in compiled.plans:
+            if (key in compiled.entities or key in compiled.plans
+                    or key in reserved):
                 compiled.errors.append(
                     f"meross.energy: collision on entity key {key!r}")
                 continue

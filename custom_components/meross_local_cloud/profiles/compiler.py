@@ -176,21 +176,26 @@ class ProfileCompiler:
     def __init__(self, modules: Optional[ModuleRegistry] = None) -> None:
         self.modules = modules or DEFAULT_REGISTRY
         self._cache: Dict[
-            Tuple[str, Optional[str], Optional[str], Tuple[str, ...],
-                  Tuple[Tuple[str, str], ...], Optional[str]],
+            Tuple[str, Optional[str], Optional[str],
+                  Optional[Tuple[str, ...]], Tuple[Tuple[str, str], ...],
+                  Optional[str]],
             CompiledProfile] = {}
 
     def compile(self, profile: ProfileMeta,
                 abilities: Optional[Iterable[str]] = None,
                 firmware: Optional[str] = None) -> CompiledProfile:
-        ability_set = frozenset(abilities or ())
+        if abilities is None:
+            cache_abilities = None
+            compile_abilities: Optional[Iterable[str]] = None
+        else:
+            cache_abilities = tuple(sorted(set(abilities)))
+            compile_abilities = cache_abilities
         key = (profile.id, profile.version, profile.digest,
-               tuple(sorted(ability_set)), self.modules.fingerprint,
-               firmware)
+               cache_abilities, self.modules.fingerprint, firmware)
         compiled = self._cache.get(key)
         if compiled is None:
             compiled = compile_profile(
-                profile, ability_set, self.modules, firmware=firmware)
+                profile, compile_abilities, self.modules, firmware=firmware)
             self._cache[key] = compiled
         return compiled
 
