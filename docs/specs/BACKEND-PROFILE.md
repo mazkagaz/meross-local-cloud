@@ -53,6 +53,24 @@ du broker et les descriptors MQTT.
   du profil et ne changent pas.
 - Un profil schéma 3 continue à utiliser le compilateur legacy, figé.
 
+### Modules optionnels
+
+Un profil peut déclarer `optional: true` sur une entrée `modules` ;
+l’optionnalité appartient au profil, pas à la définition du module. Garde :
+moteur 3.4.0+, `profile.requires_engine: ">=3.4.0"`, périmètre v1 limité aux
+modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
+
+- le module est actif si tous ses groupes de capabilities sélectionnent un
+  candidat ; inactif si au moins un groupe n’en sélectionne aucun ;
+- abilities inconnues (`abilities=None`) : module actif ;
+- les erreurs de configuration restent bloquantes, même pour un module
+  inactif ;
+- module inactif : identités réservées sans compilation, absence de
+  `compiled.modules`, de `module_behaviors` et du runtime, aucune entité ni
+  énergie dérivée ; une exception `activate` sur ses entités est une erreur ;
+- la référence normative est la section « Modules optionnels » de
+  `PROFILE-SCHEMA-4` côté broker.
+
 ### Abilities et exceptions
 
 - describe avec timeout 15 s, 3 tentatives (1/3/9 s, jitter), escalade 30 s

@@ -192,3 +192,48 @@ def test_module_manifests_have_explicit_quirks():
     from custom_components.meross_local_cloud.profiles import DEFAULT_ENTITY_MODULES
     for module in DEFAULT_ENTITY_MODULES.manifest():
         assert isinstance(module["quirks"], list)
+
+
+def test_optional_energy_module_is_gated_by_electricity_ability():
+    from copy import deepcopy
+    data = {
+        "schema_version": 4,
+        "profile": {"id": "test.mss.optional", "version": "1",
+                    "requires_engine": ">=3.4.0"},
+        "match": {"type": ["mss"]},
+        "entities": [
+            {"key": "switch", "platform": "switch", "channel": 0},
+            {"key": "power", "platform": "sensor", "channel": 0},
+            {"key": "voltage", "platform": "sensor", "channel": 0},
+            {"key": "current", "platform": "sensor", "channel": 0},
+            {"key": "consumption", "platform": "sensor", "channel": 0},
+        ],
+        "modules": [
+            {"name": "meross.toggle", "version": "3", "options": {
+                "entity": "switch",
+                "capabilities": {"onoff": {
+                    "select": "meross.cap.onoff.togglex",
+                    "options": {"payload_shape": "object"},
+                }},
+            }},
+            {"name": "meross.energy", "version": "3", "optional": True,
+             "options": {"source": "power", "capabilities": {
+                 "electricity": {
+                     "select": "meross.cap.energy.electricity",
+                 },
+             }}},
+        ],
+    }
+    meta = ProfileMeta(
+        id="test.mss.optional", version="1", source="test", digest=None,
+        requires_engine=">=3.4.0", data=deepcopy(data))
+    without = compile_profile(meta, ["Appliance.Control.ToggleX"])
+    with_electricity = compile_profile(
+        meta, ["Appliance.Control.ToggleX",
+               "Appliance.Control.Electricity"])
+    assert without.errors == []
+    assert set(without.entities) == {"switch"}
+    assert without.energy is None
+    assert with_electricity.errors == []
+    assert "energy_total" in with_electricity.entities
+    assert with_electricity.energy is not None
