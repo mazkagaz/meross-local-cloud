@@ -24,6 +24,7 @@ local est proposé : aucun identifiant du cloud officiel n'est utilisé.
 | MSS310 (prises)              | Yes            | En cours                 |
 | MSXH0 (diffuseur)            | Yes            | Validé (firmware 3.1.5)  |
 | MSS305 (prises)              | Yes            | Validé (firmware 8.3.15) |
+| MSS425f (multiprise)         | Yes            | Validé (firmware 4.2.3)  |
 | MSS510X (prises)             | Yes            | Rapporté fonctionnel     |
 | MSG100 (portes de garage)    | Yes            | Rapporté fonctionnel     |
 | Autres familles du catalogue | Yes            | Non validé               |
