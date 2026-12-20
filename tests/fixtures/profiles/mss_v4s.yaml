@@ -1,0 +1,54 @@
+schema_version: 4
+profile:
+  id: meross.mss.v4s
+  version: "2027.1.0"
+  requires_engine: ">=3.4.0"
+  description: "Famille MSS : switch ToggleX PUSH-only, énergie optionnelle."
+match:
+  kind: device
+  type: [mss, mss2, mss3] # match préfixe familles
+  # Convention de priorité (priorités existantes inchangées) : schéma 3 = 0
+  # par défaut (10 pour meross.mss.optional), v4 = 100, v4s = 200. À tier
+  # égal, la priorité départage (200 bat 10 et 0) ; les profils exacts
+  # gagnent par tier, indépendamment de la priorité.
+  priority: 200
+  abilities:
+    all: [Appliance.Control.ToggleX]
+entities:
+  - key: switch
+    platform: switch
+    channel: 0
+  - key: power
+    platform: sensor
+    channel: 0
+    legacy_classifiers: [power, W]
+  - key: voltage
+    platform: sensor
+    channel: 0
+    legacy_classifiers: [voltage, V]
+  - key: current
+    platform: sensor
+    channel: 0
+    legacy_classifiers: [current, A]
+  - key: consumption
+    platform: sensor
+    channel: 0
+    legacy_classifiers: [consumption, kWh]
+modules:
+  - name: meross.toggle
+    version: "3"
+    options:
+      entity: switch
+      capabilities:
+        onoff:
+          select: meross.cap.onoff.togglex
+          options:
+            payload_shape: object
+  - name: meross.energy
+    version: "3"
+    optional: true
+    options:
+      source: power
+      capabilities:
+        electricity:
+          select: meross.cap.energy.electricity

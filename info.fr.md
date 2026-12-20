@@ -29,7 +29,7 @@ local est proposé : aucun identifiant du cloud officiel n'est utilisé.
 | MSG100 (portes de garage)    | Yes            | Rapporté fonctionnel     |
 | Autres familles du catalogue | Yes            | Non validé               |
 
-41 profils livrés dans le catalogue.
+42 profils livrés dans le catalogue.
 
 <!-- END SUPPORT SUMMARY -->
 

@@ -1016,10 +1016,26 @@ def test_canonical_profile_entities_carry_stable_ids():
         "Appliance.Control.Electricity"
 
 
+def test_mss_v4s_optional_energy_follows_electricity():
+    data = fixture_data("mss_v4s")
+    without = compile_profile(
+        meta(data), ["Appliance.Control.ToggleX"])
+    with_electricity = compile_profile(
+        meta(data), ["Appliance.Control.ToggleX",
+                     "Appliance.Control.Electricity"])
+
+    assert without.errors == []
+    assert set(without.entities) == {"switch"}
+    assert without.energy is None
+    assert with_electricity.errors == []
+    assert "energy_total" in with_electricity.entities
+    assert with_electricity.energy is not None
+
+
 @pytest.mark.parametrize("name", [
     "mrs100", "mss310", "mss305", "msl120", "msh300", "mts200", "mts300",
     "em", "msxh0", "hp110", "map100", "ms600", "mfc",
-    "mss425", "mss425f", "mss", "msl", "mrs", "mss5", "mod",
+    "mss425", "mss425f", "mss", "mss_v4s", "msl", "mrs", "mss5", "mod",
 ])
 def test_fixtures_match_the_canonical_broker_profiles(name):
     canonical = BROKER_PROFILES / f"{name}.yaml"
