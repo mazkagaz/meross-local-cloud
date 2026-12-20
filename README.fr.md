@@ -52,7 +52,7 @@ et HP110.
 | MSG100 (portes de garage)    | Yes            | Rapporté fonctionnel     |
 | Autres familles du catalogue | Yes            | Non validé               |
 
-41 profils livrés dans le catalogue.
+42 profils livrés dans le catalogue.
 
 <!-- END SUPPORT SUMMARY -->
 
