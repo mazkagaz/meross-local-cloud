@@ -2,7 +2,7 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
-## 5.4.0 — profile engine 3.4.0 and optional modules
+## 5.4.0 — profile engine 3.4.0, optional modules and mss.v4s coverage
 
 ### Profile engine
 
@@ -13,6 +13,12 @@ English entries from 4.1.3 onward. Older entries remain in French.
 - reject optional modules on builders or legacy mono-capability modules and require `requires_engine >=3.4.0` whenever the key is present;
 - keep `ProfileCompiler` cache entries distinct for unknown abilities (`None`) and an explicit empty ability set.
 
+### Profile coverage
+
+- add the `meross.mss.v4s` profile fixture and compiler coverage;
+- compile the profile as switch-only without `Appliance.Control.Electricity`, and expose the energy entities when it is present;
+- check the fixture against the canonical broker profile.
+
 ### Tests
 
 - add optional-module compiler, parity, lint and runtime coverage;
@@ -20,9 +26,10 @@ English entries from 4.1.3 onward. Older entries remain in French.
 
 ### Compatibility
 
-- engine 3.3 and earlier reject profiles that use the `optional` key;
+- engine 3.3 and earlier reject profiles that use the `optional` key and skip `meross.mss.v4s` through `requires_engine >=3.4.0`, keeping the schema 3 fallback;
+- `meross.mss.v4s` (`2027.1.0`) is provided by broker **2.4.0** or later;
 - existing schema 3 and schema 4 profiles compile unchanged;
-- no profile is activated by this release.
+- recommended pairing: integration **5.4.0** with broker **2.4.0**.
 
 ## 5.3.3 — MSS425f profile coverage
 

@@ -64,10 +64,15 @@ pour l'état matériel et les liens vers les issues.
 Les profils schéma 4 slim (`v4s`) sont livrés pour les familles avec un contrat
 slim validé (garage, MSH300, MRS100, MSL610, MSS110, MSS305, MSS310, MTS200,
 MTS300). Les autres familles du catalogue restent en schéma 3 ou en repli `v4`
-complet. Les profils génériques de famille ne sont pas livrés ; cette revue est
-suivie via `PROF-1`..`PROF-4` dans la roadmap du broker.
+complet. Le profil générique de famille `meross.mss.v4s` est livré pour les
+types MSS sans profil exact ; les autres profils génériques de famille (MSL,
+MRS, EM, diffuseurs) ne sont pas encore livrés et sont suivis dans
+[le ticket broker #290](https://github.com/mazkagaz/meross-local-broker/issues/290).
+Les profils à préfixe de famille du schéma 3 (`meross.mss`, `meross.mss.optional`)
+restent livrés en repli. Cette revue est suivie via `PROF-1`..`PROF-4` dans la
+roadmap du broker.
 
-**Version stable courante 5.3.3**, alignée sur le broker **2.3.2** et le
+**Version stable courante 5.4.0**, alignée sur le broker **2.4.0** et le
 pairer **2.6.0**. La ligne **4.1.7** reste la ligne de compatibilité schéma 3.
 
 ## Les trois briques du montage
@@ -89,19 +94,20 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 
 <!-- BEGIN VERSION TABLE -->
 
-| Brique              | Version actuelle | Remarques                                                                                                                                                                                                                                                                                                                                                                      |
-| ------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Meross Local Cloud  | 5.3.3            | Moteur de profils **3.3.0** et socle schéma 4 ; **4.1.7** reste la ligne schéma 3. **5.3.3** ajoute la couverture du profil MSS425f. **5.3.2** ajoute la capacité 5 MXSH0 avec repli capacité 1. **5.3.1** ajoute le capteur de diagnostic compact. [Changelog](https://github.com/mazkagaz/meross-local-cloud/blob/main/CHANGELOG.md)                                         |
-| Meross Local Broker | 2.3.2            | Minimum 1.2.1 (1.3.0 pour l'intégration). **2.3.2** ajoute le profil MSS425f avec les interrupteurs nommés Master/Outlet/USB. **2.3.1** ajoute la capacité 5 MXSH0 avec repli capacité 1. **2.3.0** aligne le moteur de profils sur 3.3.0 et le plan de correction. [Changelog](https://github.com/mazkagaz/meross-local-broker/blob/main/meross_local_broker/CHANGELOG.fr.md) |
-| Meross Local Pairer | 2.6.0            | HTTPS 2004 uniquement ; Android 7.0+.                                                                                                                                                                                                                                                                                                                                          |
-| Home Assistant      | 2025.6           | Minimum 2025.6 ; testé avec 2026.12.                                                                                                                                                                                                                                                                                                                                           |
+| Brique              | Version actuelle | Remarques                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Meross Local Cloud  | 5.4.0            | Moteur de profils **3.4.0** et socle schéma 4 ; **4.1.7** reste la ligne schéma 3. **5.4.0** ajoute les modules optionnels schéma 4 et la couverture `meross.mss.v4s`. **5.3.3** ajoute la couverture du profil MSS425f. **5.3.2** ajoute la capacité 5 MXSH0 avec repli capacité 1. [Changelog](https://github.com/mazkagaz/meross-local-cloud/blob/main/CHANGELOG.md)                                                    |
+| Meross Local Broker | 2.4.0            | Minimum 1.2.1 (1.3.0 pour l'intégration). **2.4.0** ajoute le moteur de profils 3.4.0, les modules optionnels schéma 4 et le profil générique `meross.mss.v4s`. **2.3.2** ajoute le profil MSS425f avec les interrupteurs nommés Master/Outlet/USB. **2.3.1** ajoute la capacité 5 MXSH0 avec repli capacité 1. [Changelog](https://github.com/mazkagaz/meross-local-broker/blob/main/meross_local_broker/CHANGELOG.fr.md) |
+| Meross Local Pairer | 2.6.0            | HTTPS 2004 uniquement ; Android 7.0+.                                                                                                                                                                                                                                                                                                                                                                                      |
+| Home Assistant      | 2025.6           | Minimum 2025.6 ; testé avec 2026.12.                                                                                                                                                                                                                                                                                                                                                                                       |
 
 <!-- END VERSION TABLE -->
 
-> **Migration schéma 4 :** la ligne stable courante est `5.3.3` ; le broker
-> `2.3.2` sert le moteur de profils `3.3.0`. Les profils schéma 4 utilisent
-> `v4` (repli complet) et `v4s` (slim, moteur `>=3.3`) ; le schéma 3 reste
-> pris en charge via la ligne `4.1.7`.
+> **Migration schéma 4 :** la ligne stable courante est `5.4.0` ; le broker
+> `2.4.0` sert le moteur de profils `3.4.0`. Les profils schéma 4 utilisent
+> `v4` (repli complet) et `v4s` (slim, moteur `>=3.3`) ; le profil générique
+> `meross.mss.v4s` exige le moteur `>=3.4.0`. Le schéma 3 reste pris en charge
+> via la ligne `4.1.7`.
 
 ## Canal de test (bêta)
 
