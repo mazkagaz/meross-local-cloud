@@ -63,10 +63,15 @@ for hardware status and issue links.
 Schema 4 slim (`v4s`) profiles are shipped for the families with a validated
 slim contract (garage, MSH300, MRS100, MSL610, MSS110, MSS305, MSS310, MTS200,
 MTS300). The other catalog families remain on schema 3 or the full `v4` fallback.
-Generic family profiles are not shipped; that review is tracked as
-`PROF-1`..`PROF-4` in the broker roadmap.
+The generic family profile `meross.mss.v4s` is shipped for MSS types without an
+exact profile; the other generic family profiles (MSL, MRS, EM, diffusers) are
+not shipped yet and are tracked in
+[broker issue #290](https://github.com/mazkagaz/meross-local-broker/issues/290).
+The schema 3 family-prefix profiles (`meross.mss`, `meross.mss.optional`) remain
+shipped as fallback. That review is tracked as `PROF-1`..`PROF-4` in the broker
+roadmap.
 
-**Current stable version 5.3.3**, aligned with broker **2.3.2** and pairer
+**Current stable version 5.4.0**, aligned with broker **2.4.0** and pairer
 **2.6.0**. The **4.1.7** line remains the schema 3 compatibility line.
 
 ## The three building blocks
@@ -88,19 +93,19 @@ MRS100 ──MQTT/TLS──> Meross Local Broker add-on ──API/MQTT──> th
 
 <!-- BEGIN VERSION TABLE -->
 
-| Component           | Current version | Notes                                                                                                                                                                                                                                                                                                                                                                |
-| ------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Meross Local Cloud  | 5.3.3           | Profile engine **3.3.0** and schema 4 socle; **4.1.7** remains the schema 3 line. **5.3.3** adds MSS425f profile coverage. **5.3.2** adds MXSH0 light capacity 5 with capacity 1 fallback. **5.3.1** adds the compact diagnostic sensor. [Changelog](https://github.com/mazkagaz/meross-local-cloud/blob/main/CHANGELOG.md)                                          |
-| Meross Local Broker | 2.3.2           | Minimum 1.2.1 (1.3.0 for the integration). **2.3.2** adds the MSS425f profile with named Master/Outlet/USB switches. **2.3.1** adds MXSH0 light capacity 5 with capacity 1 fallback. **2.3.0** aligns the profile engine with 3.3.0 and the correction plan. [Changelog](https://github.com/mazkagaz/meross-local-broker/blob/main/meross_local_broker/CHANGELOG.md) |
-| Meross Local Pairer | 2.6.0           | HTTPS 2004 only; Android 7.0+.                                                                                                                                                                                                                                                                                                                                       |
-| Home Assistant      | 2025.6          | Minimum 2025.6; tested with 2026.12.                                                                                                                                                                                                                                                                                                                                 |
+| Component           | Current version | Notes                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Meross Local Cloud  | 5.4.0           | Profile engine **3.4.0** and schema 4 socle; **4.1.7** remains the schema 3 line. **5.4.0** adds schema 4 optional modules and `meross.mss.v4s` coverage. **5.3.3** adds MSS425f profile coverage. **5.3.2** adds MXSH0 light capacity 5 with capacity 1 fallback. [Changelog](https://github.com/mazkagaz/meross-local-cloud/blob/main/CHANGELOG.md)                                                 |
+| Meross Local Broker | 2.4.0           | Minimum 1.2.1 (1.3.0 for the integration). **2.4.0** adds profile engine 3.4.0, schema 4 optional modules and the generic `meross.mss.v4s` profile. **2.3.2** adds the MSS425f profile with named Master/Outlet/USB switches. **2.3.1** adds MXSH0 light capacity 5 with capacity 1 fallback. [Changelog](https://github.com/mazkagaz/meross-local-broker/blob/main/meross_local_broker/CHANGELOG.md) |
+| Meross Local Pairer | 2.6.0           | HTTPS 2004 only; Android 7.0+.                                                                                                                                                                                                                                                                                                                                                                        |
+| Home Assistant      | 2025.6          | Minimum 2025.6; tested with 2026.12.                                                                                                                                                                                                                                                                                                                                                                  |
 
 <!-- END VERSION TABLE -->
 
-> **Schema 4 migration:** the current stable line is `5.3.3`; broker `2.3.2`
-> serves profile engine `3.3.0`. Schema 4 profiles use `v4` (full fallback) and
-> `v4s` (slim, engine `>=3.3`); schema 3 remains supported through the `4.1.7`
-> line.
+> **Schema 4 migration:** the current stable line is `5.4.0`; broker `2.4.0`
+> serves profile engine `3.4.0`. Schema 4 profiles use `v4` (full fallback) and
+> `v4s` (slim, engine `>=3.3`); the generic `meross.mss.v4s` profile requires
+> engine `>=3.4.0`. Schema 3 remains supported through the `4.1.7` line.
 
 ## Beta channel
 
