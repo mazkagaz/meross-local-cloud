@@ -53,3 +53,23 @@ Dernière revue : **2026-12-05**
 - Les dépendances restent épinglées ; les montées majeures sont des PR dédiées.
 - Un audit ponctuel ne remplace pas un gate CI : chaque constat doit devenir un
   test, un contrôle ou une checklist.
+
+## Incidents connus
+
+### 2026-12-21 — Échec du job hebdo « Latest supported Home Assistant »
+
+- **Run** : [50801043764](https://github.com/mazkagaz/meross-local-cloud/actions/runs/50801043764)
+  (schedule, commit 684d92f) — 1008 erreurs au setup, exit 1.
+- **Cause** : incompatibilité upstream dans le harness de test, sans lien avec le code
+  de l’intégration. `pip install --upgrade pytest-homeassistant` a tiré
+  pytest-homeassistant 2026.12.3 → homeassistant 2026.12.3 → habluetooth 10.0.1
+  (publié le 21/12). habluetooth 10 a renommé `habluetooth.util.recover_adapter` en
+  `recover_adapter_with_result`, mais le fixture `mock_bluetooth_adapters` de
+  pytest-homeassistant 2026.12.3 patche encore l’ancien nom
+  (`pytest_homeassistant/plugins.py:2258`) → `AttributeError` au setup de chaque test.
+- **Impact** : aucun sur la CI des PR (pin `pytest-homeassistant==2026.12.2` inchangé,
+  CI verte). Job `pip-audit` passé. Aucune PR de pin ouverte (étapes skippées).
+- **Correctif upstream** : déjà mergé sur home-assistant/core dev
+  ([PR #199287](https://github.com/home-assistant/core/pull/199287), 21/12) ;
+  en attente de publication sur PyPI. Le run du 28/12 échouera encore si aucune
+  release n’est publiée d’ici là ; il passera ensuite sans action de notre part.
