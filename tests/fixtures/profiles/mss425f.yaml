@@ -1,7 +1,7 @@
 schema_version: 3
 profile:
   id: meross.mss425f
-  version: "2026.12.18.1"
+  version: "2026.12.0"
   requires_engine: ">=2.3"
   description: "Multiprise MSS425f : six canaux nommés, état PUSH et SET ToggleX objet."
 match:

@@ -1,7 +1,7 @@
 schema_version: 4
 profile:
   id: meross.mss.v4s
-  version: "2027.1.0"
+  version: "2026.12.0"
   requires_engine: ">=3.4.0"
   description: "Famille MSS : switch ToggleX PUSH-only, énergie optionnelle."
 match:
