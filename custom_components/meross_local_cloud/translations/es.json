@@ -121,7 +121,6 @@
     },
     "token_expiry_detected": {
       "title": "El token de sesión caduca pronto",
-      "description": "El token de sesión usado para consultar el broker caduca el {expires_at}. Reautentíquese antes de esa fecha para renovarlo; el token anterior se revoca durante la reautenticación.",
       "fix_flow": {
         "step": {
           "init": {

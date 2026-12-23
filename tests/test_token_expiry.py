@@ -306,7 +306,11 @@ def test_translation_keys_present_in_all_locales():
         data = json.loads(path.read_text(encoding="utf-8"))
         issue = data["issues"]["token_expiry_detected"]
         assert issue["title"], path
-        assert "{expires_at}" in issue["description"], path
+        # hassfest 'fixable' exclusion group: a fixable issue carries a
+        # fix_flow, not a top-level description; the expiry placeholder
+        # lives in the fix-flow step description.
+        assert "description" not in issue, path
+        assert "{expires_at}" in issue["fix_flow"]["step"]["init"]["description"], path
         abort = issue["fix_flow"]["abort"]
         assert abort["reauth_started"], path
         assert abort["entry_missing"], path

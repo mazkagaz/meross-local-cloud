@@ -121,7 +121,6 @@
     },
     "token_expiry_detected": {
       "title": "Il token di sessione sta per scadere",
-      "description": "Il token di sessione usato per interrogare il broker scade il {expires_at}. Riautenticati prima di quella data per rinnovarlo; il token precedente viene revocato durante la riautenticazione.",
       "fix_flow": {
         "step": {
           "init": {
