@@ -215,3 +215,50 @@ async def test_diagnostics_reports_the_profile_backend(hass, ca_pem):
     }]
     assert result["profile_backend"] == {
         "state": "connected", "devices_matched": 1}
+
+
+async def test_diagnostics_reports_session_expiry(hass, ca_pem):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    expires = datetime(2027, 6, 23, 3, 14, 42, tzinfo=timezone.utc)
+    idle = datetime(2027, 6, 30, 3, 14, 42, tzinfo=timezone.utc)
+    coordinator = SimpleNamespace(
+        data={},
+        session_expires_at=expires,
+        session_idle_expires_at=idle,
+    )
+    hass.data[DOMAIN] = {DEVICE_LIST_COORDINATOR: coordinator}
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert result["session"] == {
+        "expires_at": "2027-06-23T03:14:42+00:00",
+        "idle_expires_at": "2027-06-30T03:14:42+00:00",
+    }
+
+
+async def test_diagnostics_session_expiry_unknown_stays_null(hass, ca_pem):
+    """Unknown expiry (old broker, endpoint in error): stable null values."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: SimpleNamespace(data={}),
+    }
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert result["session"] == {"expires_at": None, "idle_expires_at": None}

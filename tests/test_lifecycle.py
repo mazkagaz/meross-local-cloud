@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -10,6 +11,7 @@ from custom_components.meross_local_cloud import (
     async_setup_entry,
     async_unload_entry,
 )
+from custom_components.meross_local_cloud.broker_http import BrokerCredentials
 from custom_components.meross_local_cloud.common import (
     BROKER_ADAPTER,
     CONF_HTTP_ENDPOINT,
@@ -122,3 +124,25 @@ async def test_setup_reports_tls_verification_flags(hass, monkeypatch):
     assert tls_info["mqtt_hostname_verified"] is False
     assert tls_info["http_verified"] is True
     assert tls_info["mqtt_verified"] is False
+
+
+async def test_coordinator_session_expiry_starts_unknown(hass):
+    """A freshly built coordinator has no session expiry information."""
+    entry = MockConfigEntry(domain=DOMAIN, data={})
+    entry.add_to_hass(hass)
+    creds = BrokerCredentials(
+        token="token", key="key", user_id="1", user_email="local",
+        domain="https://10.0.0.5:2004", mqtt_domain="",
+        issued_on=datetime.now(timezone.utc))
+    coordinator = integration.MerossCoordinator(
+        hass=hass,
+        config_entry=entry,
+        http_api_endpoint="https://10.0.0.5:2004",
+        creds=creds,
+        mqtt_override_address=None,
+        update_interval=timedelta(seconds=120),
+        ua_header="test",
+        ca_pem="ca-pem",
+    )
+    assert coordinator.session_expires_at is None
+    assert coordinator.session_idle_expires_at is None

@@ -8,6 +8,26 @@
 - Options : uniquement l’user-agent HTTP personnalisé. Un changement recharge
   l’intégration pour l’appliquer aux clients HTTP.
 
+## Token de session HTTP
+
+- Durée de vie absolue : **180 jours** à l’émission (`signIn`) ; les tokens
+  existants conservent leur expiration d’origine (pas de migration).
+- Expiration idle : **7 jours** sans utilisation. HA allumé ⇒ le poll
+  (120 s) maintient le token actif ; c’est l’expiration absolue qui borne.
+- Alerte : à chaque poll, `POST /v1/Auth/session` expose `session_expires_at`
+  (ISO 8601 UTC) ; à **60 jours ou moins** de l’expiration, une issue
+  réparable `token_expiry_<entry_id>` (avertissement) est créée — une seule
+  par entrée. Son flow démarre la réauthentification.
+- Renouvellement = réauthentification par mot de passe : nouveau token
+  (180 j), puis révocation de l’ancien via `POST /v1/Profile/logout` sur
+  l’ancien endpoint (jamais bloquant ; échec réseau/5xx → notification
+  invitant à « Révoquer toutes les sessions » dans l’UI admin du broker ;
+  1022 ignoré silencieusement).
+- Après renouvellement (> 60 j restants), l.issue est supprimée au poll
+  suivant. Endpoint `/v1/Auth/session` absent (ancien broker) ⇒ expiration
+  inconnue : aucune alerte, aucune erreur, poll intact.
+- HA éteint/injoignable > 7 j ⇒ token idle-expiré ⇒ réauth au retour.
+
 ## Suivi des appareils
 
 - Chaque `devList` réussi met à jour la liste connue.
@@ -49,4 +69,5 @@
 
 - INT-CFG-001, INT-REPAIR-001.
 - Tests : `test_config_flow.py`, `test_missing_devices.py`,
-  `test_repairs.py`, `test_d5_hardening_functional.py`.
+  `test_repairs.py`, `test_token_expiry.py`,
+  `test_d5_hardening_functional.py`.

@@ -118,6 +118,21 @@
           }
         }
       }
+    },
+    "token_expiry_detected": {
+      "title": "El token de sesión caduca pronto",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Renovar el token de sesión",
+            "description": "El token de sesión caduca el {expires_at}. Inicie la reautenticación para renovarlo."
+          }
+        },
+        "abort": {
+          "reauth_started": "Reautenticación iniciada. Complete el formulario para renovar el token de sesión; este aviso desaparece cuando el nuevo token es válido por más de 60 días.",
+          "entry_missing": "La entrada de integración ya no existe."
+        }
+      }
     }
   }
 }

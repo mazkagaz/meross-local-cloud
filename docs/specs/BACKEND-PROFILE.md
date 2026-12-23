@@ -133,6 +133,11 @@ modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
 |---|---|
 | HTTP broker indisponible | `ConfigEntryNotReady`, retry |
 | token invalide | `ConfigEntryAuthFailed` |
+| token expiré en cours de route (poll) | `ConfigEntryAuthFailed` → réauth ; polling HTTP arrêté, MQTT continue (commandes, état, availability) |
+| token expiré au setup/reload | entrée non chargée, MQTT ne démarre pas → coupure totale jusqu’à réauth |
+| expiration du token < 60 j | issue réparable `token_expiry_` (avertissement) ; son flow démarre la réauth ; supprimée après renouvellement (> 60 j) |
+| endpoint `/v1/Auth/session` absent (ancien broker) | expiration inconnue : aucune alerte, poll `devList` intact |
+| HA éteint/injoignable > 7 j | token idle-expiré → réauth au retour |
 | catalogue indisponible | adapter en `error`, aucune entité |
 | signature invalide | catalogue refusé |
 | MQTT indisponible | adapter en `error` ou entités indisponibles |

@@ -107,6 +107,16 @@ async def async_get_config_entry_diagnostics(
                     getattr(coordinator, "_mqtt_ssl_context_verified", None)),
             },
         },
+        "session": {
+            "expires_at": (
+                coordinator.session_expires_at.isoformat()
+                if getattr(coordinator, "session_expires_at", None)
+                else None),
+            "idle_expires_at": (
+                coordinator.session_idle_expires_at.isoformat()
+                if getattr(coordinator, "session_idle_expires_at", None)
+                else None),
+        },
         "devices": _device_diagnostics(coordinator, adapter),
         "profile_backend": adapter.summary() if adapter else None,
     }

@@ -182,3 +182,24 @@ async def test_ca_change_can_be_deferred_without_disabling(hass, monkeypatch):
     assert result["reason"] == "remind_later"
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue) is not None
     disable.assert_not_awaited()
+
+
+def test_token_expiry_issue_id_format():
+    assert repairs.TOKEN_EXPIRY_ISSUE_PREFIX == "token_expiry_"
+    assert repairs.token_expiry_issue_id("entry-1") == "token_expiry_entry-1"
+
+
+async def test_token_expiry_issue_routes_to_its_repair_flow(hass):
+    flow = await repairs.async_create_fix_flow(
+        hass, "token_expiry_entry-1",
+        {"entry_id": "entry-1", "expires_at": "2027-01-01T00:00:00+00:00"})
+    assert isinstance(flow, repairs.TokenExpiryRepairFlow)
+
+
+async def test_other_issues_keep_their_existing_routing(hass):
+    ca_flow = await repairs.async_create_fix_flow(
+        hass, "ca_changed_entry-1_ab12cd", {"entry_id": "entry-1"})
+    assert isinstance(ca_flow, repairs.CAChangeRepairFlow)
+    missing_flow = await repairs.async_create_fix_flow(
+        hass, issue_id("u1"), {"uuid": "u1", "name": "Volet"})
+    assert isinstance(missing_flow, repairs.RemoveMissingDeviceRepairFlow)

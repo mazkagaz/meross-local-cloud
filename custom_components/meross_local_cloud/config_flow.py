@@ -23,7 +23,7 @@ from .common import DOMAIN, CONF_STORED_CREDS, CONF_MFA_CODE, \
     CONF_OPT_CUSTOM_USER_AGENT, format_host_port, split_host_port, \
     MEROSS_LOCAL_MDNS_SERVICE_TYPES, MEROSS_LOCAL_MDNS_MQTT_SERVICE_TYPE, \
     MEROSS_LOCAL_MDNS_API_SERVICE_TYPE, CONF_OVERRIDE_MQTT_ENDPOINT, \
-    effective_user_agent
+    effective_user_agent, notify_error
 from .broker_http import (
     BrokerAuthError,
     BrokerCredentials,
@@ -488,6 +488,11 @@ class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                 username=username, password=password,
                 requires_mfa=requires_mfa)
 
+        if self._is_reauth:
+            # The signIn succeeded: revoke the previous token, best effort.
+            # Built from the stored entry data only, never from the form.
+            await self._async_revoke_old_token(self._reauth_entry())
+
         data = {
             CONF_HTTP_ENDPOINT: endpoint,
             CONF_OVERRIDE_MQTT_ENDPOINT: mqtt,
@@ -505,6 +510,50 @@ class MerossFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         await self.async_set_unique_id(endpoint)
         self._abort_if_unique_id_configured(updates=data, reload_on_update=True)
         return self.async_create_entry(title=endpoint, data=data)
+
+    async def _async_revoke_old_token(self, entry: ConfigEntry) -> None:
+        """Revoke the previous session token, best effort (R2.c).
+
+        The old client is built exclusively from the stored entry data
+        (endpoint, token, pinned CA), never from the form values, so the
+        logout always reaches the broker that issued the old token. Any
+        failure lets the reauth complete: the new token is never orphaned.
+        """
+        try:
+            old = entry.data
+            old_endpoint = old.get(CONF_HTTP_ENDPOINT)
+            old_token = (old.get(CONF_STORED_CREDS) or {}).get("token")
+            old_ca_pem = old.get(CONF_CA_PEM)
+            if not (old_endpoint and old_token and old_ca_pem):
+                raise ValueError("incomplete stored data for old token")
+            old_ssl = await self.hass.async_add_executor_job(
+                build_client_ssl_context, old_ca_pem, False)
+            old_client = BrokerHttpClient(old_endpoint, old_token, old_ssl)
+            await old_client.async_post("/v1/Profile/logout", {})
+            # Success: drop an earlier failure notification, if any. The
+            # inner try keeps a dismiss failure from recreating it through
+            # the outer handler.
+            try:
+                await self.hass.services.async_call(
+                    domain="persistent_notification",
+                    service="dismiss",
+                    service_data={
+                        "notification_id":
+                            "meross_local_cloud.old_token_revoke_failed",
+                    },
+                    blocking=True,
+                )
+            except Exception:  # noqa: BLE001 - dismiss is best effort
+                pass
+        except BrokerTokenError:
+            # 1022: the old token is already invalid, stay silent.
+            pass
+        except Exception as err:  # noqa: BLE001 - revocation is best effort
+            _LOGGER.warning("Old token revocation failed: %s", err)
+            notify_error(
+                self.hass, "old_token_revoke_failed", "Meross Local Cloud",
+                "The previous session token could not be revoked. "
+                "Use 'Revoke all sessions' in the broker admin UI.")
 
     @staticmethod
     @callback

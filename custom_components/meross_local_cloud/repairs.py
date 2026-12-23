@@ -1,7 +1,8 @@
-"""Repairs flows for missing devices and broker CA changes."""
+"""Repairs flows for missing devices, broker CA changes and token expiry."""
 from __future__ import annotations
 
 import logging
+from datetime import timezone
 from typing import Any
 
 from homeassistant import data_entry_flow
@@ -24,6 +25,7 @@ from .missing_devices import issue_id
 _LOGGER = logging.getLogger(__name__)
 
 CA_CHANGE_ISSUE_PREFIX = "ca_changed_"
+TOKEN_EXPIRY_ISSUE_PREFIX = "token_expiry_"
 
 
 def ca_change_issue_id(entry_id: str, new_fingerprint: str) -> str:
@@ -52,6 +54,40 @@ def async_create_ca_change_issue(
             key: str(value) for key, value in change.items()
         },
         data={**change, "entry_id": config_entry.entry_id},
+    )
+    return issue
+
+
+def token_expiry_issue_id(entry_id: str) -> str:
+    """Return a stable issue id for one entry's session token expiry."""
+    return f"{TOKEN_EXPIRY_ISSUE_PREFIX}{entry_id}"
+
+
+def async_create_token_expiry_issue(
+        hass: HomeAssistant, config_entry, expires) -> str:
+    """Publish a fixable warning when the session token expires soon."""
+    issue = token_expiry_issue_id(config_entry.entry_id)
+    registry = ir.async_get(hass)
+    if registry.async_get_issue(DOMAIN, issue) is not None:
+        return issue
+    # IssueEntry data/placeholders only accept simple JSON types: serialize
+    # the expiry once, as an UTC ISO string, for both.
+    expires_iso = expires.astimezone(timezone.utc).isoformat()
+    ir.async_create_issue(
+        hass,
+        DOMAIN,
+        issue,
+        is_fixable=True,
+        severity=ir.IssueSeverity.WARNING,
+        translation_key="token_expiry_detected",
+        translation_placeholders={
+            "expires_at": expires_iso,
+            "entry_id": config_entry.entry_id,
+        },
+        data={
+            "entry_id": config_entry.entry_id,
+            "expires_at": expires_iso,
+        },
     )
     return issue
 
@@ -140,6 +176,24 @@ class CAChangeRepairFlow(RepairsFlow):
         return self.async_create_entry(data={})
 
 
+class TokenExpiryRepairFlow(RepairsFlow):
+    """Start reauthentication when the session token expires soon."""
+
+    def __init__(self, entry_id: str) -> None:
+        self._entry_id = entry_id
+
+    async def async_step_init(
+            self, user_input: dict | None = None
+    ) -> data_entry_flow.FlowResult:
+        entry = self.hass.config_entries.async_get_entry(self._entry_id)
+        if entry is None:
+            return self.async_abort(reason="entry_missing")
+        # The standard helper creates the reauth flow and its visible issue;
+        # aborting keeps this token_expiry issue until the poll clears it.
+        entry.async_start_reauth(self.hass)
+        return self.async_abort(reason="reauth_started")
+
+
 class RemoveMissingDeviceRepairFlow(RepairsFlow):
     """Ask the user before deleting the entities of an absent device."""
 
@@ -179,6 +233,8 @@ async def async_create_fix_flow(
                 if key != "entry_id"
             },
         )
+    if issue_id_.startswith(TOKEN_EXPIRY_ISSUE_PREFIX):
+        return TokenExpiryRepairFlow(entry_id=str(data.get("entry_id") or ""))
     return RemoveMissingDeviceRepairFlow(
         device_uuid=data.get("uuid", ""),
         name=data.get("name") or data.get("uuid", "device"),

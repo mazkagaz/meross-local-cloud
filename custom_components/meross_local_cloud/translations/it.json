@@ -118,6 +118,21 @@
           }
         }
       }
+    },
+    "token_expiry_detected": {
+      "title": "Il token di sessione sta per scadere",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Rinnova il token di sessione",
+            "description": "Il token di sessione scade il {expires_at}. Avvia la riautenticazione per rinnovarlo."
+          }
+        },
+        "abort": {
+          "reauth_started": "Riautenticazione avviata. Completa il modulo per rinnovare il token di sessione; questo avviso scompare quando il nuovo token è valido per più di 60 giorni.",
+          "entry_missing": "La voce di integrazione non esiste più."
+        }
+      }
     }
   }
 }
