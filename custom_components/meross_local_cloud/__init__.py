@@ -15,6 +15,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady, ConfigEntryAuthFailed
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .common import (
@@ -42,7 +43,11 @@ from .broker_http import (
     BrokerTokenError,
 )
 from .missing_devices import MissingDeviceTracker
-from .repairs import async_create_ca_change_issue
+from .repairs import (
+    async_create_ca_change_issue,
+    async_create_token_expiry_issue,
+    token_expiry_issue_id,
+)
 from .log_redaction import install as install_log_redaction
 from .version import MEROSS_INTEGRATION_VERSION
 from .tls import (
@@ -117,6 +122,8 @@ class MerossCoordinator(DataUpdateCoordinator):
         self._http_ssl_context = http_ssl_context
         self._mqtt_ssl_context_verified: Optional[ssl.SSLContext] = None
         self._broker_http: Optional[BrokerHttpClient] = None
+        self._session_expires_at: Optional[datetime] = None
+        self._session_idle_expires_at: Optional[datetime] = None
         self._setup_done = False
         self._ua_header = ua_header
         self._missing_tracker = MissingDeviceTracker(hass, config_entry.entry_id)
@@ -134,14 +141,73 @@ class MerossCoordinator(DataUpdateCoordinator):
                 data = {device.uuid: device for device in devices}
                 # Only a successful poll may start or clear a 48 h countdown.
                 await self._missing_tracker.async_update(data.values())
-                return data
-
         except (BrokerAuthError, BrokerTokenError) as err:
             # Raising ConfigEntryAuthFailed will cancel future updates
             # and start a config flow with SOURCE_REAUTH (async_step_reauth)
             raise ConfigEntryAuthFailed from err
         except (BrokerHttpError, TimeoutError, aiohttp.ClientError) as err:
             raise UpdateFailed(f"Error communicating with API: {err}")
+        # Best-effort session expiry check, outside the poll's critical path.
+        await self._async_check_session_expiry()
+        return data
+
+    async def _async_check_session_expiry(self):
+        """Refresh the session token expiry, best effort (R2.d).
+
+        Every failure except an invalid token (1022) leaves the poll
+        untouched: the expiry is simply treated as unknown.
+        """
+        try:
+            async with asyncio.timeout(10):
+                session = await self._broker_http.async_post(
+                    "/v1/Auth/session", {})
+            if (not isinstance(session, dict)
+                    or not isinstance(session.get("session_expires_at"), str)):
+                raise ValueError("session malformed")
+            expires = datetime.fromisoformat(session["session_expires_at"])
+            if expires.tzinfo is None:
+                # Normalize a naive date to UTC.
+                expires = expires.replace(tzinfo=timezone.utc)
+        except BrokerTokenError as err:
+            # 1022 keeps its authentication effect (AC-R2d).
+            raise ConfigEntryAuthFailed from err
+        except Exception as err:  # noqa: BLE001 - expiry is best effort
+            # 404/5xx/timeout/malformed -> unknown, no UpdateFailed, no issue.
+            _LOGGER.debug("Session expiry unavailable: %s", err)
+            self._session_expires_at = None
+            self._session_idle_expires_at = None
+            return
+        # +00:00 guaranteed for the diagnostics.
+        self._session_expires_at = expires.astimezone(timezone.utc)
+        idle = session.get("session_idle_expires_at")
+        self._session_idle_expires_at = None
+        if isinstance(idle, str):
+            try:
+                parsed = datetime.fromisoformat(idle)
+                self._session_idle_expires_at = (
+                    parsed.replace(tzinfo=timezone.utc)
+                    if parsed.tzinfo is None
+                    else parsed.astimezone(timezone.utc))
+            except ValueError:
+                pass
+        try:
+            # The issue registry must never break the poll.
+            self._update_token_expiry_issue(expires)
+        except Exception:  # noqa: BLE001 - an alert must not block the poll
+            _LOGGER.exception("token expiry issue update failed")
+
+    def _update_token_expiry_issue(self, expires: datetime) -> None:
+        """Create or delete the fixable expiry issue (60-day window)."""
+        issue = token_expiry_issue_id(self._entry.entry_id)
+        registry = ir.async_get(self.hass)
+        existing = registry.async_get_issue(DOMAIN, issue)
+        if datetime.now(timezone.utc) >= expires - timedelta(days=60):
+            if existing is None:
+                async_create_token_expiry_issue(
+                    self.hass, self._entry, expires)
+        elif existing is not None:
+            # Renewed: the expiry moved back beyond 60 days.
+            ir.async_delete_issue(self.hass, DOMAIN, issue)
 
     async def initial_setup(self):
         if self._setup_done:
@@ -211,6 +277,16 @@ class MerossCoordinator(DataUpdateCoordinator):
     @property
     def credentials(self) -> BrokerCredentials:
         return self._cached_creds
+
+    @property
+    def session_expires_at(self) -> Optional[datetime]:
+        """Absolute expiry of the session token, None when unknown."""
+        return self._session_expires_at
+
+    @property
+    def session_idle_expires_at(self) -> Optional[datetime]:
+        """Idle expiry of the session token, None when unknown."""
+        return self._session_idle_expires_at
 
     @property
     def user_agent(self) -> str:

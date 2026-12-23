@@ -5,6 +5,10 @@
 - HTTPS obligatoire vers le broker ; vérification de chaîne et du nom d’hôte
   selon le certificat épinglé.
 - Le token et la clé MQTT ne sont jamais journalisés en clair.
+- Le broker ne stocke que le hash SHA-256 du token ; à la
+  réauthentification, l’ancien token est révoqué (au mieux, avec
+  signalement si l’échec) et le **mot de passe n’est jamais stocké** par
+  l’intégration.
 - Les journaux pseudonymisent UUID, MAC, IP, emails et secrets.
 - L’user-agent personnalisé ne doit pas contenir de secret.
 
@@ -14,7 +18,11 @@ Le téléchargement des diagnostics contient :
 
 - version de l’intégration ;
 - endpoint HTTP/MQTT et options non sensibles ;
-- identifiants stockés expurgés (`token`, `key`, `password`, `issued_on`) ;
+- identifiants de session stockés expurgés (`token`, `key`, `issued_on`,
+  `user_email`, `user_id`) ; le mot de passe n’étant pas stocké, `password`
+  est tout de même expurgé défensivement s’il apparaissait ;
+- expiration du token de session (`session.expires_at`,
+  `session.idle_expires_at` : ISO 8601 UTC, ou `null` si inconnu) ;
 - CA, empreinte, validité, certificat serveur ;
 - appareils issus de `devList` et état ONLINE/OFFLINE ;
 - résumé du backend profils et compteurs ;

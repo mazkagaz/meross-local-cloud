@@ -118,6 +118,22 @@
           }
         }
       }
+    },
+    "token_expiry_detected": {
+      "title": "Session token expiring soon",
+      "description": "The session token used to poll the broker expires on {expires_at}. Reauthenticate before that date to renew it; the previous token is revoked during reauthentication.",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Renew the session token",
+            "description": "The session token expires on {expires_at}. Start reauthentication to renew it."
+          }
+        },
+        "abort": {
+          "reauth_started": "Reauthentication started. Complete the form to renew the session token; this notice clears once the new token is valid for more than 60 days.",
+          "entry_missing": "The integration entry no longer exists."
+        }
+      }
     }
   }
 }

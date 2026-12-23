@@ -37,7 +37,7 @@ Status values: `done`, `in-progress`, `planned`, `blocked`, `deferred`.
 | Test suite review | done | Complete audit of unit, functional, E2E and CI gates | [Report](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/testing/TEST-REVIEW.md) |
 | Profile telemetry | in-progress | Content policy, clock diagnostics, generic energy | [Architecture](https://github.com/mazkagaz/meross-local-broker/blob/main/docs/design/PROFILE-TELEMETRY.md); tracked by PT-I1…PT-I4 |
 | BM-5 — Modules volets et garage | done | Modules `meross.cover` et `meross.garage` livrés et dormants ; lumière retirée de BM-5 | Aucun profil de production activé ; tests unitaires et fonctionnels ; activation reportée à C-S4-4 |
-| Session token re-auth UX | planned | Surface broker token expiry, alert 2 months before expiry, and provide a renewal flow to avoid unexpected re-auth | [issue #319](https://github.com/mazkagaz/meross-local-broker/issues/319) |
+| Session token re-auth UX | done | Surface broker token expiry, alert 2 months before expiry, and provide a renewal flow to avoid unexpected re-auth | [issue #319](https://github.com/mazkagaz/meross-local-broker/issues/319) |
 
 ## Schema 4 — consommation et compatibilité
 
