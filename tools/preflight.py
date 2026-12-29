@@ -48,9 +48,14 @@ def pin_checks() -> None:
         return
     # Authoritative coherence of the two broker-contracts refs (tool from PR #221):
     # catches divergence, a missing ref or a broken broker block in ci.yaml/release.yaml.
+    # broker_contracts_pin.py sits next to this file; make its directory importable whether
+    # preflight is run as a script or imported as a module (e.g. under pytest).
+    tools_dir = str(Path(__file__).resolve().parent)
+    if tools_dir not in sys.path:
+        sys.path.insert(0, tools_dir)
     try:
         from broker_contracts_pin import check_pin
-    except ImportError:
+    except ModuleNotFoundError:
         raise SystemExit(
             "preflight: tools/broker_contracts_pin.py not found; "
             "update the cloud clone (PR #221)"
