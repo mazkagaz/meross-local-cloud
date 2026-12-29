@@ -49,6 +49,7 @@ from .profiles import (
     match_candidates,
     match_profile,
 )
+from .startup_digest import apply_startup_digest
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -129,6 +130,7 @@ class BrokerProfileAdapter:
         self.device_online: Dict[str, bool] = {}
         self._unmatched: Dict[str, Dict[str, Any]] = {}
         self._undescribed: set[str] = set()
+        self._startup_digests: Dict[str, Any] = {}
         self._ready_listeners: list = []
         self._listeners: list = []
         self._entity_listeners: list = []
@@ -370,6 +372,7 @@ class BrokerProfileAdapter:
         await self._async_cleanup_failed_probe()
         await self._async_fetch_profiles()
         self._undescribed.clear()
+        self._startup_digests.clear()
         self._transport = BrokerMqttTransport(
             mqtt_host,
             mqtt_port,
@@ -409,11 +412,15 @@ class BrokerProfileAdapter:
                 "channels": _descriptor_channels(descriptor),
                 "subdevices": _subdevice_descriptors(descriptor),
             }
+            digest = getattr(descriptor, "digest", None)
+            if digest:
+                self._startup_digests[device.uuid] = digest
         self._match_profiles()
         for scheduler in list(self.schedulers.values()):
             await scheduler.async_stop()
         self.schedulers.clear()
         await self._async_restore_state()
+        self._apply_startup_digests()
         self._sync_unsupported_issues()
         self._start_schedulers()
         self._async_sync_profile_updates()
@@ -507,6 +514,23 @@ class BrokerProfileAdapter:
             _LOGGER.info(
                 "Restored %d profile entity state(s) from the previous run",
                 self._restored_runtime_entities)
+
+    def _apply_startup_digests(self) -> None:
+        """Seed matched runtimes from the digest captured at describe (issue #215).
+
+        Runs after ``_async_restore_state`` so the fresh device reading wins on
+        the fields it covers, and before the schedulers start. The temporary
+        mapping is always released.
+        """
+        if not self._startup_digests:
+            return
+        try:
+            for device_uuid, digest in self._startup_digests.items():
+                runtime = self.runtimes.get(device_uuid)
+                if runtime is not None:
+                    apply_startup_digest(runtime, digest)
+        finally:
+            self._startup_digests.clear()
 
     def _schedule_state_save(self) -> None:
         hass = getattr(self, "_hass", None)

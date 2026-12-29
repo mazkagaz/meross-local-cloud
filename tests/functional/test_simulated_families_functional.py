@@ -75,7 +75,13 @@ async def test_msl610_color_brightness_and_onoff_over_the_bus(hass):
     component = await setup_entities(hass, adapter, "light", entry())
     entity = next(iter(component.entities))
     try:
-        assert entity.is_on is None
+        # Issue #215 (option A, ToggleX + Light): the real initial state carried
+        # by the System.All digest is applied at startup. The simulator reports
+        # onoff=1, luminance=50, temperature=50, so the bulb starts on, at
+        # brightness 128 and ~4580 K -- no longer "unknown".
+        assert entity.is_on is True
+        assert entity.brightness == 128
+        assert 4500 <= entity.color_temp_kelvin <= 4700
 
         simulator.emit_light()
         simulator.emit_toggle()
