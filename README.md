@@ -71,7 +71,7 @@ The schema 3 family-prefix profiles (`meross.mss`, `meross.mss.optional`) remain
 shipped as fallback. That review is tracked as `PROF-1`..`PROF-4` in the broker
 roadmap.
 
-**Current stable version 5.5.0**, aligned with broker **2.5.0** and pairer
+**Current stable version 5.5.1**, aligned with broker **2.5.0** and pairer
 **2.6.0**. The **4.1.7** line remains the schema 3 compatibility line.
 
 ## The three building blocks
@@ -102,7 +102,7 @@ MRS100 ──MQTT/TLS──> Meross Local Broker add-on ──API/MQTT──> th
 
 <!-- END VERSION TABLE -->
 
-> **Schema 4 migration:** the current stable line is `5.5.0`; broker `2.5.0`
+> **Schema 4 migration:** the current stable line is `5.5.1`; broker `2.5.0`
 > serves profile engine `3.4.0`. Schema 4 profiles use `v4` (full fallback) and
 > `v4s` (slim, engine `>=3.3`); the generic `meross.mss.v4s` profile requires
 > engine `>=3.4.0`. Schema 3 remains supported through the `4.1.7` line.
