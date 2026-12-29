@@ -1,0 +1,50 @@
+name: Dependency canary
+
+# Détecte la dérive amont des dépendances de test par une RÉSOLUTION FRAÎCHE
+# (contrairement au job Tests de ci.yaml qui réutilise un venv en cache).
+# Signal uniquement (run rouge visible), ne bloque pas les PR.
+#
+# Volontairement SANS checkout du broker ni pin « contrats broker » :
+# - l'objectif est la dérive des dépendances (résolution fraîche + suite), qui
+#   ne dépend pas du broker ;
+# - les comparaisons de copies de contrats (tests/test_contracts.py et
+#   tests/test_profile_compiler.py) font pytest.skip quand le broker est absent :
+#   elles ne sont donc pas exercées ici, mais elles le sont dans ci.yaml et
+#   release.yaml qui checkout le broker au pin. Les ajouter ici créerait une
+#   3e référence au pin, à risque d'oubli lors d'un re-pin.
+
+on:
+  schedule:
+    # Quotidien 05:30 UTC — décalé de maintenance.yaml (lundi 05:00).
+    - cron: "30 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-canary-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fresh-resolve:
+    name: Fresh dependency resolution
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+
+      - name: Fresh install (no cache — resolves tests/requirements_test.txt as declared)
+        run: |
+          python -m venv .venv-canary
+          .venv-canary/bin/python -m pip install --upgrade pip
+          .venv-canary/bin/python -m pip install --no-cache-dir -r tests/requirements_test.txt
+
+      - name: Run the full test suite against the fresh resolution
+        run: |
+          mkdir -p reports
+          .venv-canary/bin/python -m pytest tests -q --junitxml=reports/pytest-canary.xml
