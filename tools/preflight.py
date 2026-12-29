@@ -46,6 +46,21 @@ def sync_or_check(sync_fixtures: bool) -> None:
 def pin_checks() -> None:
     if not PROFILES.is_dir():
         return
+    # Authoritative coherence of the two broker-contracts refs (tool from PR #221):
+    # catches divergence, a missing ref or a broken broker block in ci.yaml/release.yaml.
+    try:
+        from broker_contracts_pin import check_pin
+    except ImportError:
+        raise SystemExit(
+            "preflight: tools/broker_contracts_pin.py not found; "
+            "update the cloud clone (PR #221)"
+        ) from None
+    if not check_pin(ROOT):
+        raise SystemExit(
+            "preflight: broker refs incoherent between ci.yaml and release.yaml "
+            "(divergent, missing or broken block); "
+            "run tools/broker_contracts_pin.py --check"
+        )
     pins = set()
     for workflow in sorted((ROOT / ".github" / "workflows").glob("*.yaml")):
         pins.update(PIN_RE.findall(workflow.read_text(encoding="utf-8")))
