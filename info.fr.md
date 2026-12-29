@@ -59,6 +59,8 @@ contacte que le broker local. Le broker **1.2.1** et TLS sont obligatoires.
 - catalogue profils signé, scheduler central et disponibilité par appareil ;
 - entités `number` pour les durées d'ouverture/fermeture, boutons de
   calibration et capteur de statut ;
+- interrupteurs et lumières affichent leur état réel dès le démarrage (plus de
+  `off`/`unknown` alors que l'appareil est déjà allumé) ;
 - réparations pour les appareils absents, dissociés ou sans profil.
 
 La procédure détaillée, les entités et le dépannage sont dans le

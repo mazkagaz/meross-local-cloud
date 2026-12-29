@@ -58,6 +58,8 @@ local broker. Broker **1.2.1** and TLS are required.
 - a signed profile catalog, a central scheduler and per-device availability;
 - `number` entities for open/close durations, a Position slider, calibration
   buttons and a calibration status sensor;
+- switches and lights show their real state right after startup (no more
+  `off`/`unknown` while the device is already on);
 - repairs for missing, unbound or profile-less devices.
 
 The detailed procedure, entities and troubleshooting are in the
