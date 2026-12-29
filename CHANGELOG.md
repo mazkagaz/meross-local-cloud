@@ -2,6 +2,30 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.5.0 — session token expiry alert, renewal and old-token revocation
+
+### Session token lifecycle
+
+- poll the broker `POST /v1/Auth/session` endpoint after each refresh (best effort, outside the poll's critical path) and track `session_expires_at` / `session_idle_expires_at`;
+- raise a fixable **repairs issue** when the session token expires within **60 days**, showing the expiry date; the issue clears automatically once a renewal moves the expiry back beyond 60 days;
+- the issue's fix flow starts a **re-authentication** directly, and the issue is kept until the poll confirms the renewal;
+- on re-authentication, **revoke the previous session token** on the broker that issued it (`POST /v1/Profile/logout`, best effort); a failure leaves a persistent notification, dismissed on a later successful revocation;
+- tolerate brokers without the endpoint, malformed responses or a transient error: the poll and the data stay intact and no issue is raised.
+
+### Diagnostics
+
+- expose the session expiry (`session.expires_at` / `session.idle_expires_at`, ISO 8601 UTC or `null`) in the diagnostics.
+
+### Tests
+
+- add session-expiry issue, repair-flow, malformed-response and re-authentication revocation coverage;
+- sync the `mss425f` / `mss_v4s` profile fixtures and re-pin the broker contracts.
+
+### Compatibility
+
+- the expiry alert requires a broker providing `POST /v1/Auth/session` (broker **2.5.0** or later); older brokers are tolerated (no alert, poll unaffected);
+- recommended pairing: integration **5.5.0** with broker **2.5.0**.
+
 ## 5.4.0 — profile engine 3.4.0, optional modules and mss.v4s coverage
 
 ### Profile engine

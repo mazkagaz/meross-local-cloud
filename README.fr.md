@@ -72,7 +72,7 @@ Les profils à préfixe de famille du schéma 3 (`meross.mss`, `meross.mss.optio
 restent livrés en repli. Cette revue est suivie via `PROF-1`..`PROF-4` dans la
 roadmap du broker.
 
-**Version stable courante 5.4.0**, alignée sur le broker **2.4.0** et le
+**Version stable courante 5.5.0**, alignée sur le broker **2.5.0** et le
 pairer **2.6.0**. La ligne **4.1.7** reste la ligne de compatibilité schéma 3.
 
 ## Les trois briques du montage
@@ -103,8 +103,8 @@ MRS100 ──MQTT/TLS──> add-on Meross Local Broker ──API/MQTT──> ce
 
 <!-- END VERSION TABLE -->
 
-> **Migration schéma 4 :** la ligne stable courante est `5.4.0` ; le broker
-> `2.4.0` sert le moteur de profils `3.4.0`. Les profils schéma 4 utilisent
+> **Migration schéma 4 :** la ligne stable courante est `5.5.0` ; le broker
+> `2.5.0` sert le moteur de profils `3.4.0`. Les profils schéma 4 utilisent
 > `v4` (repli complet) et `v4s` (slim, moteur `>=3.3`) ; le profil générique
 > `meross.mss.v4s` exige le moteur `>=3.4.0`. Le schéma 3 reste pris en charge
 > via la ligne `4.1.7`.
