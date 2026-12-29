@@ -92,15 +92,21 @@ jobs:
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: .venv
-          key: cloud-test-venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('tests/requirements_test.txt') }}
+          key: cloud-test-venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('tests/requirements_test.txt', 'tests/requirements_test.lock') }}
 
       - name: Install test dependencies
         run: |
           if [ ! -x .venv/bin/python ]; then
             python -m venv .venv
             .venv/bin/python -m pip install --upgrade pip
-            .venv/bin/pip install -r tests/requirements_test.txt
+            .venv/bin/pip install --require-hashes -r tests/requirements_test.lock
           fi
+
+      - name: Test the lock checker
+        run: .venv/bin/python tools/test_check_test_lock.py
+
+      - name: Check the lock matches the declared pins
+        run: .venv/bin/python tools/check_test_lock.py
 
       - name: Check test dependency ownership
         run: |
