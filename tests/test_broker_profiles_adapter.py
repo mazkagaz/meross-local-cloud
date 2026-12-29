@@ -791,3 +791,141 @@ async def test_entity_listener_refreshes_after_discovery(hass):
     remove()
     adapter._notify_entity_refresh()
     assert calls == [True]
+
+
+# --- Issue #215: startup digest ingestion (ToggleX + Light) -------------------
+
+def startup_payload(onoff=1, with_digest=True):
+    """MSS305 descriptor whose System.All digest carries the relay state."""
+    all_payload = {
+        "system": {
+            "hardware": {
+                "type": "mss305", "subType": "un", "version": "8.0.0",
+                "uuid": "u1", "macAddress": "AA:BB:CC:DD:EE:FF",
+            },
+            "firmware": {"version": "8.3.6"},
+            "online": {"status": 1},
+        },
+    }
+    if with_digest:
+        all_payload["digest"] = {"togglex": [{"channel": 0, "onoff": onoff}]}
+    return {"all": all_payload, "ability": {"Appliance.Control.ToggleX": {}}}
+
+
+def startup_light_payload():
+    """MSL610 descriptor, mirroring the real-device simulator digest."""
+    return {
+        "all": {
+            "system": {
+                "hardware": {
+                    "type": "msl610", "subType": "un", "version": "1.0.0",
+                    "uuid": "u1", "macAddress": "AA:BB:CC:DD:EE:61",
+                },
+                "firmware": {"version": "1.0.0"},
+                "online": {"status": 1},
+            },
+            "digest": {
+                "light": {"capacity": 6, "channel": 0,
+                          "temperature": 50, "luminance": 50},
+                "togglex": [{"channel": 0, "onoff": 1, "lmTime": 1}],
+            },
+        },
+        "ability": {"Appliance.Control.Light": {},
+                    "Appliance.Control.ToggleX": {}},
+    }
+
+
+def startup_transport(body):
+    class Transport(FakeTransport):
+        async def async_describe(self, device_uuid):
+            return DeviceDescriptor(body)
+    return Transport
+
+
+def startup_catalog(*profiles):
+    return {
+        "schema_version": 1,
+        "revision": "abc",
+        "profiles": [profile_entry(name) for name in profiles],
+    }
+
+
+MSS305_PROFILES = ("mss305", "mss305_v4", "mss305_v4s")
+
+
+async def test_startup_digest_seeds_switch_on_during_probe():
+    adapter = await run_adapter(
+        startup_catalog(*MSS305_PROFILES),
+        transport=startup_transport(startup_payload(onoff=1)))
+
+    assert adapter.summary()["state"] == "connected"
+    assert adapter.summary()["devices_matched"] == 1
+    runtime = adapter.runtimes["u1"]
+    assert runtime.profile.profile_id == "meross.mss305.v4s"
+    assert runtime.entities["switch"].values["onoff"] == 1
+    # Startup ingestion is not a device message: dispatch counters stay at 0.
+    assert adapter.summary()["runtime_updates"] == 0
+    assert adapter.summary()["runtime_messages"] == 0
+    # The temporary capture mapping is always released.
+    assert adapter._startup_digests == {}
+    await adapter.async_stop()
+
+
+async def test_startup_digest_seeds_switch_off_during_probe():
+    adapter = await run_adapter(
+        startup_catalog(*MSS305_PROFILES),
+        transport=startup_transport(startup_payload(onoff=0)))
+
+    runtime = adapter.runtimes["u1"]
+    assert runtime.entities["switch"].values["onoff"] == 0
+    await adapter.async_stop()
+
+
+async def test_probe_without_digest_keeps_the_previous_behaviour():
+    adapter = await run_adapter(
+        startup_catalog(*MSS305_PROFILES),
+        transport=startup_transport(startup_payload(with_digest=False)))
+
+    runtime = adapter.runtimes["u1"]
+    assert runtime.entities["switch"].values == {}
+    assert adapter._startup_digests == {}
+    await adapter.async_stop()
+
+
+async def test_startup_digest_ignores_unmatched_devices():
+    adapter = await run_adapter(
+        startup_catalog("mrs100"),
+        transport=startup_transport(startup_payload(onoff=1)))
+
+    assert adapter.summary()["devices_matched"] == 0
+    assert adapter.runtimes == {}
+    assert adapter._startup_digests == {}
+    await adapter.async_stop()
+
+
+async def test_each_mss305_profile_shape_is_covered():
+    """The ingestion works whichever MSS305 profile shape wins the match."""
+    for profile in MSS305_PROFILES:
+        adapter = await run_adapter(
+            startup_catalog(profile),
+            transport=startup_transport(startup_payload(onoff=1)))
+        runtime = adapter.runtimes.get("u1")
+        assert runtime is not None, profile
+        assert runtime.entities["switch"].values["onoff"] == 1, profile
+        await adapter.async_stop()
+
+
+async def test_startup_digest_seeds_light_state_during_probe():
+    """Option A étendue: the bulb starts with its real on/off + brightness + color_temp."""
+    adapter = await run_adapter(
+        startup_catalog("msl610"),
+        transport=startup_transport(startup_light_payload()))
+
+    assert adapter.summary()["state"] == "connected"
+    runtime = adapter.runtimes["u1"]
+    assert runtime.entities["light"].values == {
+        "brightness": 50, "color_temp": 50, "onoff": 1}
+    assert adapter.summary()["runtime_updates"] == 0
+    assert adapter.summary()["runtime_messages"] == 0
+    assert adapter._startup_digests == {}
+    await adapter.async_stop()
