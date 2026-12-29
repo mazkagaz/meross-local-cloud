@@ -2,6 +2,33 @@
 
 English entries from 4.1.3 onward. Older entries remain in French.
 
+## 5.5.2 — real initial state at startup for switches and lights
+
+### Startup state
+
+- apply the relay state carried by the `System.All` digest to the profile runtime right after startup, so a switch no longer shows `off` when its relay is already on (issue #215);
+- locate each namespace's state through the vendor namespace metadata and the compiled profile state specs, for `Appliance.Control.ToggleX` and `Appliance.Control.Light`;
+- lights also start with their real brightness and color temperature instead of `unknown`;
+- absent or malformed digests are ignored without breaking the runtime or overwriting restored state.
+
+### Behaviour change
+
+- switches and lights now start from their real state instead of `off`/`unknown`; a startup transition from `unknown` to `on`/`off` can trigger state-based automations, as Home Assistant's own state restore already does (flagged as a behaviour change in PR #216).
+
+### Tests
+
+- cover the digest projection (single payload and list forms, schema 3 / schema 4 / v4s shapes, multi-channel devices), precedence over restored state, and persist-then-restore at the next startup.
+
+### Tooling
+
+- pull request gates (feature tests, roadmap) now diff against the current base head (`HEAD^1`) instead of the stored `base.sha` (#214).
+
+### Compatibility
+
+- no broker contract change; recommended pairing unchanged: integration **5.5.2** with broker **2.5.0**;
+- only the main profile entities are seeded at startup: energy accumulation, subdevices and module runtimes are not replayed (existing limit, unchanged);
+- a device that cannot be described at startup (offline) keeps the previous behaviour.
+
 ## 5.5.1 — session token expiry alert, renewal and old-token revocation
 
 ### Session token lifecycle
