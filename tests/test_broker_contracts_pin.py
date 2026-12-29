@@ -209,3 +209,21 @@ def test_file_mode_preserved(tmp_path):
     for name in ("ci.yaml", "release.yaml"):
         mode = stat.S_IMODE((root / ".github" / "workflows" / name).stat().st_mode)
         assert mode == 0o664
+
+
+def test_sha_with_trailing_newline_refused(tmp_path):
+    root = _make_root(tmp_path)
+    before = _read(root, "ci.yaml")
+    with pytest.raises(pin.PinError):
+        pin.update_pin(root, NEW + "\n", broker_repo=None)
+    assert _read(root, "ci.yaml") == before
+
+
+def test_missing_workflow_file_clean_error(tmp_path):
+    root = tmp_path / "empty"  # no .github/workflows
+    root.mkdir()
+    with pytest.raises(pin.PinError) as excinfo:
+        pin.update_pin(root, NEW, broker_repo=None)
+    assert "not found" in str(excinfo.value)
+    # the CLI returns 1 cleanly (no traceback)
+    assert pin.main(["--root", str(root), "--check"]) == 1

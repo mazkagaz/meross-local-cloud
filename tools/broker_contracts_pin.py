@@ -23,7 +23,7 @@ from pathlib import Path
 TARGETS = (".github/workflows/ci.yaml", ".github/workflows/release.yaml")
 BROKER_REPOSITORY = "repository: mazkagaz/meross-local-broker"
 BROKER_PATH = "path: broker-src"
-SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+SHA_RE = re.compile(r"[0-9a-f]{40}")
 REF_LINE_RE = re.compile(r"^ref:\s*([0-9a-f]{40})$")
 ANY_REF40_RE = re.compile(r"^ref:\s*[0-9a-f]{40}$")
 
@@ -87,8 +87,11 @@ def find_broker_ref(lines: list[str], name: str) -> tuple[int, str]:
 
 def _read_target(root: Path, rel: str) -> tuple[Path, str, int, list[str], int, str]:
     path = root / rel
-    content = path.read_text(encoding="utf-8")
-    mode = stat.S_IMODE(path.stat().st_mode)
+    try:
+        content = path.read_text(encoding="utf-8")
+        mode = stat.S_IMODE(path.stat().st_mode)
+    except FileNotFoundError:
+        raise PinError(f"workflow not found: {path}") from None
     lines = content.splitlines(keepends=True)
     idx, sha = find_broker_ref(lines, path.name)
     return path, content, mode, lines, idx, sha
@@ -120,7 +123,7 @@ def check_pin(root: Path) -> bool:
 
 
 def _validate_sha(sha: str) -> None:
-    if not SHA_RE.match(sha):
+    if not SHA_RE.fullmatch(sha):
         raise PinError(f"invalid SHA (expected 40 lowercase hex): {sha!r}")
 
 
