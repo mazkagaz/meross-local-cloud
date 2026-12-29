@@ -1,8 +1,8 @@
 # Meross Local Cloud — Roadmap
 
-**Last verified:** 2026-12-20
+**Last verified:** 2026-12-29
 **Current published release:** 5.4.0
-**Development line (`main`):** 5.4.0
+**Development line (`main`):** 5.5.0
 
 ## Déjà livré
 
