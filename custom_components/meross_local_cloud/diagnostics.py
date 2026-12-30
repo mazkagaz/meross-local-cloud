@@ -51,6 +51,9 @@ def _ca_diagnostics(entry: ConfigEntry) -> dict[str, Any]:
 
 
 def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
+    # Compiled runtimes keyed by device uuid, when the adapter exposes them.
+    # getattr() tolerates adapters/mocks that do not expose "runtimes".
+    runtimes = getattr(adapter, "runtimes", None) or {}
     devices = []
     for device in (getattr(coordinator, "data", None) or {}).values():
         entry = {
@@ -65,6 +68,25 @@ def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
         clock = get_clock(device.uuid) if get_clock is not None else None
         if clock is not None:
             entry["clock"] = clock
+        # Export already-compiled profile data. "abilities" is the
+        # CompiledProfile.abilities field as-is: the device-reported abilities
+        # snapshot taken at compile start, BEFORE profile exceptions add/ignore
+        # are applied. The raw/effective split is intentionally not done here
+        # (tracked separately). An empty list may mean "no ability" or
+        # "abilities unknown" (indistinguishable at this stage). Source tuples
+        # are converted to lists/dicts for JSON-safe serialization.
+        runtime = runtimes.get(device.uuid)
+        compiled = (
+            getattr(runtime, "profile", None) if runtime is not None else None
+        )
+        if compiled is not None:
+            entry["profile"] = {
+                "abilities": list(getattr(compiled, "abilities", ()) or ()),
+                "exceptions": [
+                    dict(record)
+                    for record in (getattr(compiled, "exceptions", ()) or ())
+                ],
+            }
         devices.append(entry)
     return devices
 

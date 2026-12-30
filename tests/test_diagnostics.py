@@ -262,3 +262,165 @@ async def test_diagnostics_session_expiry_unknown_stays_null(hass, ca_pem):
     result = await async_get_config_entry_diagnostics(hass, entry)
 
     assert result["session"] == {"expires_at": None, "idle_expires_at": None}
+
+
+def _adapter_with_compiled_profile(abilities, exceptions, uuid="uuid-1"):
+    """Build an adapter mock exposing a compiled runtime for ``uuid``."""
+    compiled = SimpleNamespace(
+        abilities=tuple(abilities), exceptions=tuple(exceptions))
+    runtime = SimpleNamespace(profile=compiled)
+    return SimpleNamespace(
+        runtimes={uuid: runtime},
+        summary=lambda: {"state": "connected"},
+        clock_diagnostics=lambda device_uuid: None,
+    )
+
+
+async def test_diagnostics_exports_compiled_profile(hass, ca_pem):
+    """A device with a compiled runtime exports its abilities/exceptions."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    device = BrokerDeviceInfo(
+        uuid="uuid-1", name="prise", device_type="mss310",
+        online=True, firmware="7.6.20", hardware="7.0.0")
+    coordinator = SimpleNamespace(data={"uuid-1": device})
+    adapter = _adapter_with_compiled_profile(
+        abilities=["Appliance.Control.ToggleX",
+                   "Appliance.Control.ElectricityX"],
+        exceptions=[{
+            "kind": "ability", "target": "Appliance.Control.ElectricityX",
+            "action": "add", "reason": "fixture", "applied": True,
+        }],
+    )
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: coordinator,
+        BROKER_ADAPTER: adapter,
+    }
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    profile = result["devices"][0]["profile"]
+    assert isinstance(profile["abilities"], list)
+    assert profile["abilities"] == [
+        "Appliance.Control.ToggleX", "Appliance.Control.ElectricityX"]
+    assert isinstance(profile["exceptions"], list)
+    assert isinstance(profile["exceptions"][0], dict)
+    assert profile["exceptions"][0]["target"] == "Appliance.Control.ElectricityX"
+    assert profile["exceptions"][0]["applied"] is True
+
+
+async def test_diagnostics_profile_export_absent_without_compiled_runtime(
+        hass, ca_pem):
+    """A device without a compiled runtime exposes no "profile" key."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    device = BrokerDeviceInfo(
+        uuid="uuid-1", name="prise", device_type="mss310",
+        online=True, firmware="7.6.20", hardware="7.0.0")
+    coordinator = SimpleNamespace(data={"uuid-1": device})
+    adapter = SimpleNamespace(
+        runtimes={},
+        summary=lambda: {"state": "connected"},
+        clock_diagnostics=lambda device_uuid: None,
+    )
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: coordinator,
+        BROKER_ADAPTER: adapter,
+    }
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert "profile" not in result["devices"][0]
+
+
+async def test_diagnostics_profile_export_tolerates_adapter_without_runtimes(
+        hass, ca_pem):
+    """Adapters/mocks without a "runtimes" attribute are tolerated."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    device = BrokerDeviceInfo(
+        uuid="uuid-1", name="prise", device_type="mss310",
+        online=True, firmware="7.6.20", hardware="7.0.0")
+    coordinator = SimpleNamespace(data={"uuid-1": device})
+    adapter = SimpleNamespace(
+        summary=lambda: {"state": "connected"},
+        clock_diagnostics=lambda device_uuid: None,
+    )  # deliberately no "runtimes" attribute
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: coordinator,
+        BROKER_ADAPTER: adapter,
+    }
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert "profile" not in result["devices"][0]
+    assert result["devices"][0]["uuid"] == "uuid-1"
+
+
+async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
+        hass, ca_pem):
+    """Populated profile export stays JSON-serializable and credential-free."""
+    secrets = {
+        "token": "leak-token-9f3a",
+        "key": "leak-key-9f3a",
+        "password": "leak-password-9f3a",
+        "user_email": "leak-user@example.invalid",
+        "user_id": "leak-user-id-9f3a",
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: dict(secrets),
+        },
+    )
+    entry.add_to_hass(hass)
+    device = BrokerDeviceInfo(
+        uuid="uuid-1", name="prise", device_type="mss310",
+        online=True, firmware="7.6.20", hardware="7.0.0")
+    coordinator = SimpleNamespace(data={"uuid-1": device})
+    adapter = _adapter_with_compiled_profile(
+        abilities=["Appliance.Control.ToggleX"],
+        exceptions=[{
+            "kind": "ability", "target": "Appliance.Control.ElectricityX",
+            "action": "add", "reason": "fixture",
+            "evidence": {"kind": "test", "id": "x"}, "applied": True,
+        }],
+    )
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: coordinator,
+        BROKER_ADAPTER: adapter,
+    }
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    payload = json.dumps(result, sort_keys=True)
+
+    # The populated export is present and JSON-safe (lists/dicts).
+    assert result["devices"][0]["profile"]["abilities"] == [
+        "Appliance.Control.ToggleX"]
+    assert isinstance(result["devices"][0]["profile"]["exceptions"], list)
+    # No credential value leaks anywhere in the full payload.
+    for value in secrets.values():
+        assert value not in payload
