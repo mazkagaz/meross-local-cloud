@@ -31,6 +31,18 @@ def auto_enable_custom_integrations(enable_custom_integrations):
     yield
 
 
+def _describe_report(**overrides):
+    report = {
+        "abilities_state": "abilities_ok",
+        "source": "ability",
+        "attempts": 1,
+        "latency_ms": 12,
+        "error_category": None,
+    }
+    report.update(overrides)
+    return report
+
+
 async def test_diagnostics_redacts_secrets(hass, ca_pem):
     entry = MockConfigEntry(
         domain=DOMAIN,
@@ -449,6 +461,10 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
         ),
     )
     adapter = _adapter_with_model_profile(compiled)
+    adapter.describe_diagnostics = lambda device_uuid: {
+        **_describe_report(),
+        "raw_error": secrets["token"],
+    }
     hass.data[DOMAIN] = {
         DEVICE_LIST_COORDINATOR: coordinator,
         BROKER_ADAPTER: adapter,
@@ -472,6 +488,8 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
     assert profile["subdevices"]["subdevice:0"]["name"] == "mts100"
     assert profile["subdevices"]["subdevice:0"]["entities"]["climate"][
         "capabilities"] == {"mode": {"type": "string"}}
+    assert result["devices"][0]["describe"] == _describe_report()
+    assert "raw_error" not in result["devices"][0]["describe"]
     # No credential value leaks anywhere in the full payload.
     for value in secrets.values():
         assert value not in payload
@@ -658,4 +676,51 @@ async def test_diagnostics_mock_without_compiled_details_is_tolerated(
     assert profile["modules"] == []
     assert "entities" not in profile
     assert "subdevices" not in profile
+
+
+async def test_diagnostics_exports_describe_without_runtime_and_omits_missing(
+        hass, ca_pem):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    first = BrokerDeviceInfo(
+        uuid="uuid-1", name="prise", device_type="mss310",
+        online=False, firmware="7.6.20", hardware="7.0.0")
+    second = BrokerDeviceInfo(
+        uuid="uuid-2", name="autre", device_type="mss310",
+        online=True, firmware="7.6.20", hardware="7.0.0")
+    coordinator = SimpleNamespace(data={
+        "uuid-1": first,
+        "uuid-2": second,
+    })
+    failed = _describe_report(
+        abilities_state="abilities_failed",
+        source=None,
+        error_category="timeout",
+    )
+    adapter = SimpleNamespace(
+        runtimes={},
+        summary=lambda: {"state": "connected"},
+        clock_diagnostics=lambda device_uuid: None,
+        describe_diagnostics=(
+            lambda device_uuid: failed if device_uuid == "uuid-1" else None),
+    )
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: coordinator,
+        BROKER_ADAPTER: adapter,
+    }
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    first_result, second_result = result["devices"]
+    assert first_result["describe"] == failed
+    assert "profile" not in first_result
+    assert "describe" not in second_result
+    assert "profile" not in second_result
 

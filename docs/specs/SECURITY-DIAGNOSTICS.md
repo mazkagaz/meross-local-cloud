@@ -31,6 +31,42 @@ Le téléchargement des diagnostics contient :
   capabilities actifs, statut de couverture ;
 - le hash de couverture vérifié et l’état de la signature.
 
+### Observabilité describe (B1)
+
+Chaque appareil effectivement probé porte un objet `describe` lorsqu’un
+rapport existe, au même niveau que `clock` et `profile`. Cet export additif est
+indépendant du runtime compilé : un appareil failed ou non matché est donc
+visible, et les champs A2 de `profile` restent inchangés. Sans rapport, la clé
+`describe` est omise.
+
+L’objet contient exactement cinq champs :
+
+- `abilities_state` : `abilities_ok`, `abilities_empty` ou `abilities_failed` ;
+  `empty` exige un mapping `ability` présent et vide, tandis qu’un mapping
+  absent ou malformed donne `failed` ;
+- `source` : `ability` si un mapping exploitable est présent, `null` sinon ;
+- `attempts` : nombre d’appels `async_describe` dans le probe courant, reset à
+  chaque probe — en B1, un appel par appareil, sans compter les trames internes
+  System.All/System.Ability de `async_identify()` ;
+- `latency_ms` : durée de l’appel mesurée avec une horloge monotone, en
+  millisecondes entières ;
+- `error_category` : toujours présent, `null` pour ok/empty, sinon `timeout`,
+  `describe_error`, `ability_missing` ou `ability_invalid`.
+
+Aucun payload MQTT brut ni texte d’exception n’est exporté. L’état failed est
+une observation et ne change pas le matching : un échec de l’appel laisse
+l’appareil hors du matching actuel, tandis qu’un descripteur retourné avec
+ability absente/malformed conserve son traitement actuel.
+
+Le rapport est réinitialisé à chaque nouveau probe et supprimé à l’arrêt, au
+forget et à l’unbind. Au reconnect MQTT sans nouveau describe, la dernière
+mesure est conservée : elle décrit la dernière tentative terminée, pas une
+preuve de fraîcheur MQTT.
+
+`abilities_partial`, le retry/timing/parallélisme et le fallback
+digest/`allow_unknown_abilities` ne sont pas livrés par B1 ; leurs exigences
+canoniques restent ouvertes dans `BACKEND-PROFILE.md`.
+
 ## Règles
 
 - Aucune donnée d’un appareil ou d’un profil ne doit être modifiable depuis les

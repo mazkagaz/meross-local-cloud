@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
+from collections.abc import Mapping
 from typing import Any, Dict, Optional
 
 from homeassistant.core import HomeAssistant
@@ -69,6 +71,50 @@ def unsupported_device_issue(device_uuid: str) -> str:
     return f"unsupported_device_{device_uuid}"
 
 
+_ABILITY_MISSING = object()
+
+
+def _describe_report(
+        abilities_state: str, source: Optional[str], attempts: int,
+        latency_ms: int, error_category: Optional[str]) -> Dict[str, Any]:
+    """Build the stable, JSON-safe describe report for diagnostics."""
+    return {
+        "abilities_state": abilities_state,
+        "source": source,
+        "attempts": attempts,
+        "latency_ms": latency_ms,
+        "error_category": error_category,
+    }
+
+
+def _classify_descriptor(
+        descriptor, attempts: int, latency_ms: int) -> Dict[str, Any]:
+    """Classify abilities without changing the descriptor or raising."""
+    try:
+        payload = getattr(descriptor, "payload", None)
+        if isinstance(payload, Mapping):
+            ability = payload.get("ability", _ABILITY_MISSING)
+        else:
+            # Historical mocks may only expose the computed attribute.
+            ability = getattr(descriptor, "ability", _ABILITY_MISSING)
+        if ability is _ABILITY_MISSING:
+            return _describe_report(
+                "abilities_failed", None, attempts, latency_ms,
+                "ability_missing")
+        if not isinstance(ability, Mapping):
+            return _describe_report(
+                "abilities_failed", None, attempts, latency_ms,
+                "ability_invalid")
+        if ability:
+            return _describe_report(
+                "abilities_ok", "ability", attempts, latency_ms, None)
+        return _describe_report(
+            "abilities_empty", "ability", attempts, latency_ms, None)
+    except Exception:  # noqa: BLE001 - diagnostics must not abort the probe
+        return _describe_report(
+            "abilities_failed", None, attempts, latency_ms, "ability_invalid")
+
+
 def _descriptor_channels(descriptor) -> list[int]:
     channels = getattr(descriptor, "channels", ()) or ()
     return sorted({
@@ -115,6 +161,7 @@ class BrokerProfileAdapter:
         self.registry: Optional[ProfileRegistry] = None
         self.profile_count = 0
         self.descriptors: Dict[str, Dict[str, Any]] = {}
+        self._describe_reports: Dict[str, Dict[str, Any]] = {}
         self._last_firmware: Dict[str, Optional[str]] = {}
         self._last_abilities: Dict[str, Tuple[str, ...]] = {}
         self.last_error: Optional[str] = None
@@ -368,6 +415,8 @@ class BrokerProfileAdapter:
                 await transport.async_stop()
 
     async def _async_probe(self) -> None:
+        # Each probe is a new observation generation: never leak stale reports.
+        self._describe_reports = {}
         mqtt_host, mqtt_port = self._coordinator.mqtt_address
         await self._async_cleanup_failed_probe()
         await self._async_fetch_profiles()
@@ -390,16 +439,29 @@ class BrokerProfileAdapter:
         devices = await async_list_devices(self._http)
         self.async_update_devices(devices)
         for device in devices:
+            started = time.monotonic()
             try:
                 async with asyncio.timeout(_DESCRIBE_TIMEOUT):
                     descriptor = await self._transport.async_describe(
                         device.uuid)
             except Exception as err:  # noqa: BLE001 - isolate this device
+                latency_ms = max(
+                    0, int((time.monotonic() - started) * 1000))
+                error_category = (
+                    "timeout" if isinstance(err, TimeoutError)
+                    else "describe_error")
+                self._describe_reports[device.uuid] = _describe_report(
+                    "abilities_failed", None, attempts=1,
+                    latency_ms=latency_ms, error_category=error_category)
                 self._undescribed.add(device.uuid)
                 _LOGGER.warning(
                     "Unable to describe device %s over MQTT: %s",
                     device.uuid, err)
                 continue
+            latency_ms = max(
+                0, int((time.monotonic() - started) * 1000))
+            self._describe_reports[device.uuid] = _classify_descriptor(
+                descriptor, attempts=1, latency_ms=latency_ms)
             self.descriptors[device.uuid] = {
                 "name": getattr(device, "dev_name", device.uuid),
                 "type": descriptor.type,
@@ -823,6 +885,15 @@ class BrokerProfileAdapter:
         """Return the observed clock state for diagnostics."""
         return self.clock_tracker.state(device_uuid)
 
+    def describe_diagnostics(
+            self, device_uuid: str) -> Optional[Dict[str, Any]]:
+        """Return a copy of the last describe report, when available."""
+        reports = getattr(self, "_describe_reports", None)
+        if not reports:
+            return None
+        report = reports.get(device_uuid)
+        return dict(report) if report is not None else None
+
     def _dispatch_message(self, message) -> None:
         """Route one decoded MQTT message to the matching device runtime."""
         try:
@@ -857,6 +928,9 @@ class BrokerProfileAdapter:
         self.clock_tracker.forget(device_uuid)
         self.runtimes.pop(device_uuid, None)
         self.descriptors.pop(device_uuid, None)
+        reports = getattr(self, "_describe_reports", None)
+        if reports is not None:
+            reports.pop(device_uuid, None)
         self.device_online.pop(device_uuid, None)
         self._unmatched.pop(device_uuid, None)
         ir.async_delete_issue(
@@ -966,6 +1040,9 @@ class BrokerProfileAdapter:
 
     async def async_stop(self) -> None:
         self._stopping = True
+        reports = getattr(self, "_describe_reports", None)
+        if reports is not None:
+            reports.clear()
         task, self._task = self._task, None
         if task is not None and not task.done():
             task.cancel()
