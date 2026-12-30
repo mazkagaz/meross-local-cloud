@@ -43,7 +43,12 @@ jobs:
 
       - name: Record the validated commit
         run: |
-          echo "Validated commit: $(git rev-parse HEAD) (expected $CANDIDATE_SHA)"
+          actual=$(git rev-parse HEAD)
+          echo "Validated commit: $actual (expected $CANDIDATE_SHA)"
+          if [ "$actual" != "$CANDIDATE_SHA" ]; then
+            echo "::error::checked-out commit $actual differs from the requested $CANDIDATE_SHA"
+            exit 1
+          fi
 
       - name: Resolve the broker contracts pin (dynamic, no hardcoded ref)
         id: pin
