@@ -1,0 +1,83 @@
+schema_version: 4
+profile:
+  id: meross.mts200.v4
+  version: 2026.11.0
+  requires_engine: ">=3.2"
+match:
+  type:
+    - mts2
+  priority: 100
+payloads:
+  Appliance.Control.Thermostat.Mode:
+    x-allow-overlap: "Legacy v4 fallback retained for engine 3.2 until M4."
+    methods:
+      - GET
+      - SET
+      - GETACK
+      - SETACK
+      - PUSH
+    content: control
+    fields:
+      mode:
+        type: array
+        items:
+          type: object
+          fields:
+            channel:
+              type: integer
+            onoff:
+              type: integer
+              values:
+                0: false
+                1: true
+            mode:
+              type: integer
+            state:
+              type: integer
+            currentTemp:
+              type: integer
+              unit: °C
+              scale: 0.1
+            targetTemp:
+              type: integer
+              unit: °C
+              scale: 0.1
+            min:
+              type: integer
+            max:
+              type: integer
+entities:
+  - key: climate
+    platform: climate
+    channel: 0
+    name: Thermostat
+modules:
+  - name: meross.thermostat
+    version: "2"
+    options:
+      family: mts200
+      channel: 0
+
+exceptions:
+  abilities:
+    add:
+      - ability: Appliance.Control.DummyY
+        reason: "diagnostics fixture: unconditional add then ignore"
+        evidence: {kind: test, id: diagnostics}
+      - ability: Appliance.Control.DummyX
+        reason: "diagnostics fixture: firmware-gated add"
+        evidence: {kind: test, id: diagnostics}
+        firmware: ">=7.6.20 <8.0"
+    ignore:
+      - ability: Appliance.Control.DummyY
+        reason: "diagnostics fixture: ignore after add"
+        evidence: {kind: test, id: diagnostics}
+  namespaces:
+    observe:
+      - namespace: Appliance.Control.DummyObs
+        reason: "diagnostics fixture: observe"
+        evidence: {kind: test, id: diagnostics}
+    ignore:
+      - namespace: Appliance.Control.DummyIgn
+        reason: "diagnostics fixture: ignore"
+        evidence: {kind: test, id: diagnostics}

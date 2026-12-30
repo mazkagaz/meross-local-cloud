@@ -19,6 +19,11 @@ from custom_components.meross_local_cloud.common import (
 from custom_components.meross_local_cloud.diagnostics import (
     async_get_config_entry_diagnostics,
 )
+from custom_components.meross_local_cloud.profiles.models import (
+    CompiledProfile,
+    EntitySpec,
+    SubDeviceTemplate,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -412,17 +417,38 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
         uuid="uuid-1", name="prise", device_type="mss310",
         online=True, firmware="7.6.20", hardware="7.0.0")
     coordinator = SimpleNamespace(data={"uuid-1": device})
-    adapter = _adapter_with_compiled_profile(
-        abilities=["Appliance.Control.ToggleX"],
-        effective_abilities=["Appliance.Control.ToggleX",
-                             "Appliance.Control.ElectricityX"],
-        abilities_unknown=False,
-        exceptions=[{
+    compiled = CompiledProfile(
+        profile_id="test", version="1", schema_version=4,
+        abilities=("Appliance.Control.ToggleX",),
+        effective_abilities=("Appliance.Control.ToggleX",
+                             "Appliance.Control.ElectricityX"),
+        modules=("meross.cover@2",),
+        exceptions=({
             "kind": "ability", "target": "Appliance.Control.ElectricityX",
             "action": "add", "reason": "fixture",
             "evidence": {"kind": "test", "id": "x"}, "applied": True,
-        }],
+        },),
+        entities={
+            "cover": EntitySpec(
+                uid="cover:cover", key="cover", platform="cover",
+                quirks=({"name": "calibration", "version": "1"},),
+                capabilities={"onoff": {"type": "integer"}},
+            ),
+        },
+        subdevices=(
+            SubDeviceTemplate(
+                uid="subdevice:0", name="mts100",
+                entities={
+                    "climate": EntitySpec(
+                        uid="climate:climate", key="climate",
+                        platform="climate",
+                        capabilities={"mode": {"type": "string"}},
+                    ),
+                },
+            ),
+        ),
     )
+    adapter = _adapter_with_model_profile(compiled)
     hass.data[DOMAIN] = {
         DEVICE_LIST_COORDINATOR: coordinator,
         BROKER_ADAPTER: adapter,
@@ -438,6 +464,14 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
         "Appliance.Control.ToggleX", "Appliance.Control.ElectricityX"]
     assert profile["abilities_unknown"] is False
     assert isinstance(profile["exceptions"], list)
+    assert profile["modules"] == ["meross.cover@2"]
+    assert profile["entities"]["cover"]["quirks"] == [
+        {"name": "calibration", "version": "1"}]
+    assert profile["entities"]["cover"]["capabilities"] == {
+        "onoff": {"type": "integer"}}
+    assert profile["subdevices"]["subdevice:0"]["name"] == "mts100"
+    assert profile["subdevices"]["subdevice:0"]["entities"]["climate"][
+        "capabilities"] == {"mode": {"type": "string"}}
     # No credential value leaks anywhere in the full payload.
     for value in secrets.values():
         assert value not in payload
@@ -476,3 +510,152 @@ async def test_diagnostics_export_distinguishes_unknown_abilities(hass, ca_pem):
     assert profile["abilities_unknown"] is True
     assert profile["effective_abilities"] == ["Appliance.Control.ElectricityX"]
     assert profile["exceptions"] == []
+
+
+def _adapter_with_model_profile(compiled, uuid="uuid-1"):
+    """Build an adapter mock exposing a real compiled profile for ``uuid``."""
+    runtime = SimpleNamespace(profile=compiled)
+    return SimpleNamespace(
+        runtimes={uuid: runtime},
+        summary=lambda: {"state": "connected"},
+        clock_diagnostics=lambda device_uuid: None,
+    )
+
+
+async def _exported_profile(hass, ca_pem, adapter, uuid="uuid-1"):
+    """Return the exported "profile" mapping for a device with ``adapter``."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    device = BrokerDeviceInfo(
+        uuid=uuid, name="prise", device_type="mss310",
+        online=True, firmware="7.6.20", hardware="7.0.0")
+    coordinator = SimpleNamespace(data={uuid: device})
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: coordinator,
+        BROKER_ADAPTER: adapter,
+    }
+    result = await async_get_config_entry_diagnostics(hass, entry)
+    return result["devices"][0]["profile"]
+
+
+async def test_diagnostics_exports_modules_and_entity_details(hass, ca_pem):
+    compiled = CompiledProfile(
+        profile_id="test", version="1", schema_version=4,
+        modules=("meross.cover@2",),
+        entities={
+            "cover": EntitySpec(
+                uid="cover:cover", key="cover", platform="cover",
+                quirks=({"name": "calibration", "version": "1"},),
+                capabilities={"onoff": {"type": "integer", "values": [0, 1]}},
+            ),
+            "empty": EntitySpec(
+                uid="empty:empty", key="empty", platform="switch"),
+        },
+    )
+    profile = await _exported_profile(
+        hass, ca_pem, _adapter_with_model_profile(compiled))
+
+    assert profile["modules"] == ["meross.cover@2"]
+    assert profile["entities"] == {
+        "cover": {
+            "quirks": [{"name": "calibration", "version": "1"}],
+            "capabilities": {"onoff": {"type": "integer", "values": [0, 1]}},
+        }
+    }
+    assert "empty" not in profile["entities"]
+
+
+async def test_diagnostics_entity_details_omit_empty_fields(hass, ca_pem):
+    compiled = CompiledProfile(
+        profile_id="test", version="1", schema_version=4,
+        entities={
+            "quirks_only": EntitySpec(
+                uid="q:q", key="quirks_only", platform="switch",
+                quirks=({"name": "q"},)),
+            "caps_only": EntitySpec(
+                uid="c:c", key="caps_only", platform="switch",
+                capabilities={"onoff": {"type": "integer"}}),
+            "none_caps": EntitySpec(
+                uid="n:n", key="none_caps", platform="switch",
+                capabilities=None, quirks=()),
+        },
+    )
+    profile = await _exported_profile(
+        hass, ca_pem, _adapter_with_model_profile(compiled))
+
+    assert profile["entities"]["quirks_only"] == {"quirks": [{"name": "q"}]}
+    assert profile["entities"]["caps_only"] == {
+        "capabilities": {"onoff": {"type": "integer"}}}
+    assert "none_caps" not in profile["entities"]
+
+
+async def test_diagnostics_details_keys_absent_when_nothing_rich(hass, ca_pem):
+    compiled = CompiledProfile(
+        profile_id="test", version="1", schema_version=4,
+        entities={"empty": EntitySpec(
+            uid="e:e", key="empty", platform="switch")},
+    )
+    profile = await _exported_profile(
+        hass, ca_pem, _adapter_with_model_profile(compiled))
+
+    assert profile["modules"] == []
+    assert "entities" not in profile
+    assert "subdevices" not in profile
+
+
+async def test_diagnostics_exports_subdevice_entities(hass, ca_pem):
+    compiled = CompiledProfile(
+        profile_id="test", version="1", schema_version=4,
+        subdevices=(
+            SubDeviceTemplate(
+                uid="subdevice:0", name="mts100",
+                entities={
+                    "climate": EntitySpec(
+                        uid="climate:climate", key="climate",
+                        platform="climate",
+                        capabilities={"mode": {"type": "string"}},
+                    ),
+                },
+            ),
+            SubDeviceTemplate(
+                uid="subdevice:1", name="ms130",
+                entities={
+                    "humidity": EntitySpec(
+                        uid="h:h", key="humidity", platform="humidifier"),
+                },
+            ),
+        ),
+    )
+    profile = await _exported_profile(
+        hass, ca_pem, _adapter_with_model_profile(compiled))
+
+    assert profile["subdevices"] == {
+        "subdevice:0": {
+            "name": "mts100",
+            "entities": {
+                "climate": {"capabilities": {"mode": {"type": "string"}}},
+            },
+        }
+    }
+    assert "subdevice:1" not in profile["subdevices"]
+
+
+async def test_diagnostics_mock_without_compiled_details_is_tolerated(
+        hass, ca_pem):
+    adapter = _adapter_with_compiled_profile(
+        abilities=["Appliance.Control.ToggleX"],
+        exceptions=[],
+    )
+    profile = await _exported_profile(hass, ca_pem, adapter)
+
+    assert profile["modules"] == []
+    assert "entities" not in profile
+    assert "subdevices" not in profile
+
