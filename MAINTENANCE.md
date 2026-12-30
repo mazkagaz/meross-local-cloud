@@ -34,6 +34,7 @@ Dernière revue : **2026-12-05**
 ## Checklist de release
 
 - [ ] La CI de la branche est verte.
+- [ ] Le gate pré-tag `pretag.yaml` est vert sur le SHA exact à taguer (dispatch `workflow_dispatch` avec `version` + `sha`), et aucun commit ne s'est intercalé sur `main` avant le `git tag`.
 - [ ] Le manifest et le tag vont porter la même version.
 - [ ] `CHANGELOG.md` contient l’entrée de version.
 - [ ] La section de changelog et le corps de release sont en anglais.
