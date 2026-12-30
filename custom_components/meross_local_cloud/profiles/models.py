@@ -281,3 +281,19 @@ class CompiledProfile:
     exceptions: Tuple[Dict[str, Any], ...] = ()
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
+    # Raw/effective ability split. "abilities" is the device-reported snapshot
+    # taken at compile start, BEFORE profile exceptions are applied;
+    # "effective_abilities" is the set used for compilation, AFTER
+    # exceptions.abilities add/ignore (firmware-matched). It defaults to None
+    # so that constructions which do not know the split fall back to the raw
+    # snapshot in __post_init__; after construction it is always a tuple, never
+    # None. An explicit empty tuple stays empty: exceptions may legitimately
+    # discard every ability. "abilities_unknown" records that the caller passed
+    # abilities=None (device facts unknown): an empty "abilities" then means
+    # "unknown", not "no ability".
+    effective_abilities: Optional[Tuple[str, ...]] = None
+    abilities_unknown: bool = False
+
+    def __post_init__(self) -> None:
+        if self.effective_abilities is None:
+            self.effective_abilities = self.abilities

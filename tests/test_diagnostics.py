@@ -264,10 +264,16 @@ async def test_diagnostics_session_expiry_unknown_stays_null(hass, ca_pem):
     assert result["session"] == {"expires_at": None, "idle_expires_at": None}
 
 
-def _adapter_with_compiled_profile(abilities, exceptions, uuid="uuid-1"):
+def _adapter_with_compiled_profile(abilities, exceptions, uuid="uuid-1",
+                                   effective_abilities=None,
+                                   abilities_unknown=False):
     """Build an adapter mock exposing a compiled runtime for ``uuid``."""
     compiled = SimpleNamespace(
-        abilities=tuple(abilities), exceptions=tuple(exceptions))
+        abilities=tuple(abilities),
+        effective_abilities=tuple(
+            abilities if effective_abilities is None else effective_abilities),
+        abilities_unknown=abilities_unknown,
+        exceptions=tuple(exceptions))
     runtime = SimpleNamespace(profile=compiled)
     return SimpleNamespace(
         runtimes={uuid: runtime},
@@ -292,8 +298,9 @@ async def test_diagnostics_exports_compiled_profile(hass, ca_pem):
         online=True, firmware="7.6.20", hardware="7.0.0")
     coordinator = SimpleNamespace(data={"uuid-1": device})
     adapter = _adapter_with_compiled_profile(
-        abilities=["Appliance.Control.ToggleX",
-                   "Appliance.Control.ElectricityX"],
+        abilities=["Appliance.Control.ToggleX"],
+        effective_abilities=["Appliance.Control.ToggleX",
+                             "Appliance.Control.ElectricityX"],
         exceptions=[{
             "kind": "ability", "target": "Appliance.Control.ElectricityX",
             "action": "add", "reason": "fixture", "applied": True,
@@ -307,9 +314,13 @@ async def test_diagnostics_exports_compiled_profile(hass, ca_pem):
     result = await async_get_config_entry_diagnostics(hass, entry)
 
     profile = result["devices"][0]["profile"]
+    # Raw snapshot (compile start) exported as-is.
     assert isinstance(profile["abilities"], list)
-    assert profile["abilities"] == [
+    assert profile["abilities"] == ["Appliance.Control.ToggleX"]
+    # Effective set (after exceptions) exported additively.
+    assert profile["effective_abilities"] == [
         "Appliance.Control.ToggleX", "Appliance.Control.ElectricityX"]
+    assert profile["abilities_unknown"] is False
     assert isinstance(profile["exceptions"], list)
     assert isinstance(profile["exceptions"][0], dict)
     assert profile["exceptions"][0]["target"] == "Appliance.Control.ElectricityX"
@@ -403,6 +414,9 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
     coordinator = SimpleNamespace(data={"uuid-1": device})
     adapter = _adapter_with_compiled_profile(
         abilities=["Appliance.Control.ToggleX"],
+        effective_abilities=["Appliance.Control.ToggleX",
+                             "Appliance.Control.ElectricityX"],
+        abilities_unknown=False,
         exceptions=[{
             "kind": "ability", "target": "Appliance.Control.ElectricityX",
             "action": "add", "reason": "fixture",
@@ -417,10 +431,48 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
     result = await async_get_config_entry_diagnostics(hass, entry)
     payload = json.dumps(result, sort_keys=True)
 
-    # The populated export is present and JSON-safe (lists/dicts).
-    assert result["devices"][0]["profile"]["abilities"] == [
-        "Appliance.Control.ToggleX"]
-    assert isinstance(result["devices"][0]["profile"]["exceptions"], list)
+    # The populated export is present and JSON-safe (lists/dicts/bool).
+    profile = result["devices"][0]["profile"]
+    assert profile["abilities"] == ["Appliance.Control.ToggleX"]
+    assert profile["effective_abilities"] == [
+        "Appliance.Control.ToggleX", "Appliance.Control.ElectricityX"]
+    assert profile["abilities_unknown"] is False
+    assert isinstance(profile["exceptions"], list)
     # No credential value leaks anywhere in the full payload.
     for value in secrets.values():
         assert value not in payload
+
+
+async def test_diagnostics_export_distinguishes_unknown_abilities(hass, ca_pem):
+    """Empty raw abilities + unknown flag stay distinct from "no ability"."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    device = BrokerDeviceInfo(
+        uuid="uuid-1", name="prise", device_type="mss310",
+        online=True, firmware="7.6.20", hardware="7.0.0")
+    coordinator = SimpleNamespace(data={"uuid-1": device})
+    adapter = _adapter_with_compiled_profile(
+        abilities=[],
+        effective_abilities=["Appliance.Control.ElectricityX"],
+        abilities_unknown=True,
+        exceptions=[],
+    )
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: coordinator,
+        BROKER_ADAPTER: adapter,
+    }
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    profile = result["devices"][0]["profile"]
+    assert profile["abilities"] == []
+    assert profile["abilities_unknown"] is True
+    assert profile["effective_abilities"] == ["Appliance.Control.ElectricityX"]
+    assert profile["exceptions"] == []

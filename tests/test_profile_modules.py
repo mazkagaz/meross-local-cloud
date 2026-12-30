@@ -8,6 +8,7 @@ from custom_components.meross_local_cloud.profiles.compiler import (
     compile_profile,
 )
 from custom_components.meross_local_cloud.profiles.models import (
+    CompiledProfile,
     EntitySpec,
     FieldSpec,
     NamespaceSpec,
@@ -305,3 +306,32 @@ def test_device_runtime_attaches_and_dispatches_module_runtime():
     assert runtime.dispatch(TOGGLE_NS, "PUSH", {"onoff": 1}) == 2
     assert runtime.module_runtimes[0].calls == [
         (TOGGLE_NS, "PUSH", {"onoff": 1})]
+
+
+def test_module_runtime_context_receives_effective_abilities():
+    """DeviceRuntime passe l'effectif (post-exceptions) au contexte module."""
+    seen = {}
+
+    def runtime_fn(context, options):
+        seen["context"] = context
+        return FakeRuntime(context)
+
+    module = ModuleDefinition(
+        name="test.module",
+        version="1",
+        min_engine=">=2.8.0",
+        runtime_fn=runtime_fn,
+    )
+    compiled = CompiledProfile(
+        profile_id="test.module", version="1", schema_version=2,
+        abilities=(TOGGLE_NS,),
+        effective_abilities=(TOGGLE_NS, "Appliance.Control.ElectricityX"),
+        module_behaviors=((module, {}),),
+    )
+
+    DeviceRuntime("u1", compiled)
+
+    assert seen["context"].abilities == (
+        TOGGLE_NS, "Appliance.Control.ElectricityX")
+    assert seen["context"].abilities != compiled.abilities
+    assert seen["context"].compiled is compiled

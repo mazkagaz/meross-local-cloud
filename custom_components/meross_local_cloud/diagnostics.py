@@ -68,13 +68,16 @@ def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
         clock = get_clock(device.uuid) if get_clock is not None else None
         if clock is not None:
             entry["clock"] = clock
-        # Export already-compiled profile data. "abilities" is the
-        # CompiledProfile.abilities field as-is: the device-reported abilities
-        # snapshot taken at compile start, BEFORE profile exceptions add/ignore
-        # are applied. The raw/effective split is intentionally not done here
-        # (tracked separately). An empty list may mean "no ability" or
-        # "abilities unknown" (indistinguishable at this stage). Source tuples
-        # are converted to lists/dicts for JSON-safe serialization.
+        # Export already-compiled profile data (raw/effective ability split).
+        # "abilities" is the device-reported snapshot taken at compile start,
+        # BEFORE profile exceptions add/ignore are applied;
+        # "effective_abilities" is the set used for compilation, AFTER
+        # exceptions. "abilities_unknown" tells an empty "abilities" list
+        # ("unknown" device facts) apart from "no ability". After
+        # CompiledProfile.__post_init__ both ability fields are always tuples;
+        # the getattr()/or () normalization only tolerates mocks and never
+        # falls back from effective to raw. Source tuples are converted to
+        # lists/dicts for JSON-safe serialization.
         runtime = runtimes.get(device.uuid)
         compiled = (
             getattr(runtime, "profile", None) if runtime is not None else None
@@ -82,6 +85,10 @@ def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
         if compiled is not None:
             entry["profile"] = {
                 "abilities": list(getattr(compiled, "abilities", ()) or ()),
+                "effective_abilities": list(
+                    getattr(compiled, "effective_abilities", ()) or ()),
+                "abilities_unknown": bool(
+                    getattr(compiled, "abilities_unknown", False)),
                 "exceptions": [
                     dict(record)
                     for record in (getattr(compiled, "exceptions", ()) or ())
