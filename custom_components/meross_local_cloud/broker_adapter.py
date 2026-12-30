@@ -39,7 +39,6 @@ from .profiles import (
     ENGINE_VERSION,
     CompiledProfile,
     DeviceRuntime,
-    DeviceScheduler,
     MatchContext,
     ProfileCompiler,
     ProfileMeta,
@@ -49,6 +48,7 @@ from .profiles import (
     match_candidates,
     match_profile,
 )
+from .scheduler import DeviceScheduler
 from .startup_digest import apply_startup_digest
 
 _LOGGER = logging.getLogger(__name__)
