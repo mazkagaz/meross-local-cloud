@@ -8,7 +8,10 @@ from custom_components.meross_local_cloud.profiles.compiler import (
     compile_profile,
     expand_channel_entities,
 )
-from custom_components.meross_local_cloud.profiles.models import ProfileMeta
+from custom_components.meross_local_cloud.profiles.models import (
+    CompiledProfile,
+    ProfileMeta,
+)
 from custom_components.meross_local_cloud.profiles.runtime import (
     MAX_PAYLOAD_BYTES,
     DeviceRuntime,
@@ -779,3 +782,35 @@ def test_state_select_last_reads_the_most_recent_item():
         {"time": 10, "value": 10},
     ]})
     assert runtime.entities["consumption"].values["value"] == 20
+
+
+def test_compiled_profile_ability_split_defaults_and_fallback():
+    # Construction sans abilities (pattern de test_broker_start_retry.py:125).
+    legacy = CompiledProfile("test", "1", 2)
+    assert legacy.abilities == ()
+    assert legacy.effective_abilities == ()
+    assert legacy.abilities_unknown is False
+
+    # Construction ne connaissant que le brut : __post_init__ fallback.
+    raw_only = CompiledProfile(
+        profile_id="test", version="1", schema_version=2, abilities=("A",))
+    assert raw_only.abilities == ("A",)
+    assert raw_only.effective_abilities == ("A",)
+    assert raw_only.abilities_unknown is False
+
+    # Un effectif vide explicite reste vide (pas de fallback) : les exceptions
+    # peuvent légitimement retirer toutes les abilities.
+    emptied = CompiledProfile(
+        profile_id="test", version="1", schema_version=2, abilities=("A",),
+        effective_abilities=(), abilities_unknown=True)
+    assert emptied.abilities == ("A",)
+    assert emptied.effective_abilities == ()
+    assert emptied.abilities_unknown is True
+
+
+def test_compiled_fixture_without_device_facts_marks_abilities_unknown():
+    # compile_data() ne passe pas d'abilities -> abilities=None.
+    compiled = compiled_fixture("mss310")
+    assert compiled.abilities == ()
+    assert compiled.effective_abilities == ()
+    assert compiled.abilities_unknown is True

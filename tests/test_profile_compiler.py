@@ -1472,3 +1472,47 @@ def test_schema4_requires_engine_is_mandatory():
         id="test.missing", version="1", source="test", digest=None,
         requires_engine=None, data=data))
     assert any("requires_engine" in error for error in compiled.errors)
+
+
+def test_schema3_reports_raw_and_effective_abilities():
+    from custom_components.meross_local_cloud.profiles import ProfileMeta
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        compile_profile)
+    data = {
+        "schema_version": 3,
+        "profile": {"id": "test.abilities", "version": "1"},
+        "match": {"type": ["test"]},
+        "entities": [],
+        "payloads": {},
+    }
+    meta = ProfileMeta(id="test.abilities", version="1", source="test",
+                       digest=None, requires_engine=None, data=data)
+
+    known = compile_profile(meta, ["Appliance.Control.ToggleX"])
+    assert known.abilities == ("Appliance.Control.ToggleX",)
+    # Schéma 3 : pas d'exceptions -> brut = effectif.
+    assert known.effective_abilities == known.abilities
+    assert known.abilities_unknown is False
+
+    unknown = compile_profile(meta)  # abilities=None
+    assert unknown.abilities == ()
+    assert unknown.effective_abilities == ()
+    assert unknown.abilities_unknown is True
+
+
+def test_unknown_schema_version_reports_ability_fields():
+    from custom_components.meross_local_cloud.profiles import ProfileMeta
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        compile_profile)
+    data = {
+        "schema_version": 99,
+        "profile": {"id": "test.unknown", "version": "1"},
+    }
+    compiled = compile_profile(
+        ProfileMeta(id="test.unknown", version="1", source="test",
+                    digest=None, requires_engine=None, data=data),
+        ["Appliance.Control.ToggleX"])
+    assert compiled.errors  # unknown schema_version signalé
+    assert compiled.abilities == ("Appliance.Control.ToggleX",)
+    assert compiled.effective_abilities == ("Appliance.Control.ToggleX",)
+    assert compiled.abilities_unknown is False

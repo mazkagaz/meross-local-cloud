@@ -97,7 +97,13 @@ EMPTY_REGISTRY = ModuleRegistry()
 
 @dataclass(frozen=True)
 class RuntimeContext:
-    """Per-device context passed to a module runtime factory."""
+    """Per-device context passed to a module runtime factory.
+
+    ``abilities`` is the profile's *effective* ability set (after profile
+    exceptions), i.e. the set used at compilation time. The raw device-reported
+    snapshot remains available as ``compiled.abilities``, and
+    ``compiled.abilities_unknown`` records unknown device facts.
+    """
 
     uuid: str
     profile_id: str

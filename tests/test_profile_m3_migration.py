@@ -278,3 +278,40 @@ def test_capability_consumes_must_exist():
         entity_modules=EntityModuleRegistry([module]))
     assert any("consumes unknown namespace" in error
                for error in compiled.errors)
+
+
+def test_effective_abilities_are_stored_after_exceptions():
+    from custom_components.meross_local_cloud.profiles import ProfileMeta
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        compile_profile)
+    data = {
+        "schema_version": 4,
+        "profile": {"id": "test.effective", "version": "1",
+                    "requires_engine": ">=3.3"},
+        "match": {"type": ["mss310"]},
+        "entities": [{"key": "switch", "platform": "switch", "channel": 0}],
+        "modules": [{"name": "meross.toggle", "version": "2",
+                     "options": {"entity": "switch"}}],
+        "exceptions": {"abilities": {"add": [{
+            "ability": "Appliance.Control.ElectricityX",
+            "reason": "fixture",
+            "evidence": {"kind": "test", "id": "x", "date": "2026-12-13"},
+            "firmware": ">=7.6.20 <8.0",
+        }]}},
+    }
+    profile = ProfileMeta(id="test.effective", version="1", source="test",
+                          digest=None, requires_engine=">=3.3", data=data)
+
+    matched = compile_profile(
+        profile, ["Appliance.Control.ToggleX"], firmware="7.7.0")
+    assert matched.abilities == ("Appliance.Control.ToggleX",)
+    assert matched.effective_abilities == (
+        "Appliance.Control.ElectricityX", "Appliance.Control.ToggleX")
+    assert matched.abilities_unknown is False
+
+    # Firmware non matché : exception non appliquée, effectif = brut.
+    unknown = compile_profile(
+        profile, ["Appliance.Control.ToggleX"], firmware=None)
+    assert unknown.abilities == ("Appliance.Control.ToggleX",)
+    assert unknown.effective_abilities == ("Appliance.Control.ToggleX",)
+    assert unknown.abilities_unknown is False

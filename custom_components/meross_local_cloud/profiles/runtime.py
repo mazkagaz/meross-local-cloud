@@ -69,7 +69,7 @@ class DeviceRuntime:
                     RuntimeContext(
                         uuid=self.uuid,
                         profile_id=self.profile.profile_id,
-                        abilities=self.profile.abilities,
+                        abilities=self.profile.effective_abilities,
                         compiled=self.profile,
                         device_state=self,
                     ),

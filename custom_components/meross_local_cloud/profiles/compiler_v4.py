@@ -1109,6 +1109,8 @@ def compile_profile_v4(
         version=profile.version,
         schema_version=4,
         abilities=tuple(sorted(ability_set)),
+        effective_abilities=tuple(sorted(ability_set)),
+        abilities_unknown=abilities_unknown,
     )
     requirement = (data.get("profile") or {}).get("requires_engine")
     if (not isinstance(requirement, str)
@@ -1136,6 +1138,7 @@ def compile_profile_v4(
         if isinstance(entry.get("activate"), str))
     ignored_namespaces = frozenset(ignored_namespaces)
     effective_abilities = frozenset(ability_set)
+    compiled.effective_abilities = tuple(sorted(effective_abilities))
     compiled.namespaces = _compile_namespaces(
         profile.id, data, compiled, effective_abilities)
     cap_registry = capabilities or DEFAULT_CAPABILITIES
@@ -1157,7 +1160,6 @@ def compile_profile_v4(
             methods=("PUSH",),
             fields=dict(manifest_fields.get(activated) or {}),
         )
-    abilities_unknown = abilities is None
     ability_set = effective_abilities
     identities = _identity(data)
     _check_global_payload_overlap(profile, cap_registry, compiled)

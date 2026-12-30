@@ -89,6 +89,7 @@ def compile_profile(profile: ProfileMeta,
     caller does not provide device facts.
     """
     ability_set = frozenset(abilities or ())
+    abilities_unknown = abilities is None
     data = profile.data if isinstance(profile.data, dict) else {}
     schema_version = data.get("schema_version")
     if schema_version not in (2, 3, 4):
@@ -97,6 +98,8 @@ def compile_profile(profile: ProfileMeta,
             version=profile.version,
             schema_version=schema_version,
             abilities=tuple(sorted(ability_set)),
+            effective_abilities=tuple(sorted(ability_set)),
+            abilities_unknown=abilities_unknown,
         )
         compiled.errors.append(
             f"{profile.id}: unknown schema_version {schema_version!r}")
@@ -113,6 +116,8 @@ def compile_profile(profile: ProfileMeta,
         schema_version=data.get("schema_version"),
         description=description if isinstance(description, str) else None,
         abilities=tuple(sorted(ability_set)),
+        effective_abilities=tuple(sorted(ability_set)),
+        abilities_unknown=abilities_unknown,
     )
     compiled.namespaces = _compile_namespaces(
         profile.id, data, compiled, ability_set)

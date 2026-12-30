@@ -638,3 +638,65 @@ def test_profile_compiler_preserves_none_and_distinguishes_cache():
     assert compiler.cache_size == 2
     assert compiler.compile(profile, None) is unknown
     assert compiler.compile(profile, []) is empty
+
+
+def test_raw_abilities_frozen_effective_follows_exception_add():
+    data = deepcopy(_mss_v4_profile().data)
+    data["exceptions"] = {"abilities": {"add": [{
+        "ability": "Appliance.Control.ElectricityX", "reason": "fixture"}]}}
+    profile = ProfileMeta(
+        id="meross.mss.v4s", version="1", source="test", digest=None,
+        requires_engine=">=3.4.0", data=data)
+
+    compiled = compile_profile(profile, ["Appliance.Control.ToggleX"])
+
+    # Brut : snapshot de début de compilation, figé avant exceptions.
+    assert compiled.abilities == ("Appliance.Control.ToggleX",)
+    # Effectif : après application de l'exception add.
+    assert compiled.effective_abilities == (
+        "Appliance.Control.ElectricityX", "Appliance.Control.ToggleX")
+    assert compiled.abilities_unknown is False
+
+
+def test_effective_abilities_reflect_exception_ignore():
+    data = deepcopy(_mss_v4_profile().data)
+    data["exceptions"] = {"abilities": {"ignore": [{
+        "ability": "Appliance.Control.Electricity", "reason": "fixture"}]}}
+    profile = ProfileMeta(
+        id="meross.mss.v4s", version="1", source="test", digest=None,
+        requires_engine=">=3.4.0", data=data)
+
+    compiled = compile_profile(
+        profile, ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"])
+
+    assert compiled.abilities == (
+        "Appliance.Control.Electricity", "Appliance.Control.ToggleX")
+    assert compiled.effective_abilities == ("Appliance.Control.ToggleX",)
+    assert compiled.abilities_unknown is False
+
+
+def test_abilities_unknown_with_exception_add():
+    data = deepcopy(_mss_v4_profile().data)
+    data["exceptions"] = {"abilities": {"add": [{
+        "ability": "Appliance.Control.ElectricityX", "reason": "fixture"}]}}
+    profile = ProfileMeta(
+        id="meross.mss.v4s", version="1", source="test", digest=None,
+        requires_engine=">=3.4.0", data=data)
+
+    compiled = compile_profile(profile, None)
+
+    # Cas clé : brut vide, effectif non vide, drapeau unknown.
+    assert compiled.abilities == ()
+    assert compiled.abilities_unknown is True
+    assert "Appliance.Control.ElectricityX" in compiled.effective_abilities
+
+
+def test_effective_abilities_set_on_early_engine_error():
+    compiled = compile_profile(
+        _mss_v4_profile(requires_engine=">=99.0"),
+        ["Appliance.Control.ToggleX"])
+
+    assert compiled.errors  # requires_engine non satisfait -> retour précoce
+    assert compiled.abilities == ("Appliance.Control.ToggleX",)
+    assert compiled.effective_abilities == compiled.abilities
+    assert compiled.abilities_unknown is False
