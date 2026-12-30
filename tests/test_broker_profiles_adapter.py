@@ -929,3 +929,203 @@ async def test_startup_digest_seeds_light_state_during_probe():
     assert adapter.summary()["runtime_messages"] == 0
     assert adapter._startup_digests == {}
     await adapter.async_stop()
+
+
+def describe_catalog():
+    """Minimal type-only profile used to observe matching independently."""
+    return {
+        "schema_version": 1,
+        "revision": "abc",
+        "profiles": [{
+            "id": "test.describe",
+            "version": "1",
+            "hash": "describe-fixture",
+            "profile": {
+                "schema_version": 3,
+                "profile": {
+                    "id": "test.describe",
+                    "version": "1",
+                    "requires_engine": ">=2.6",
+                },
+                "match": {"type": ["mss310"]},
+                "payloads": {},
+                "entities": [],
+            },
+        }],
+    }
+
+
+def test_describe_classification_tolerates_legacy_mocks_and_bad_payloads():
+    from custom_components.meross_local_cloud.broker_adapter import (
+        _classify_descriptor,
+    )
+
+    legacy = _classify_descriptor(
+        SimpleNamespace(ability={}), attempts=1, latency_ms=0)
+    assert legacy == {
+        "abilities_state": "abilities_empty",
+        "source": "ability",
+        "attempts": 1,
+        "latency_ms": 0,
+        "error_category": None,
+    }
+    missing = _classify_descriptor(
+        SimpleNamespace(), attempts=1, latency_ms=0)
+    assert missing["error_category"] == "ability_missing"
+
+    class Broken:
+        @property
+        def payload(self):
+            raise ValueError("secret-payload")
+
+    report = _classify_descriptor(Broken(), attempts=1, latency_ms=0)
+    assert report["abilities_state"] == "abilities_failed"
+    assert report["error_category"] == "ability_invalid"
+    assert "secret-payload" not in str(report)
+
+
+async def test_describe_probe_reports_ok_attempts_latency_and_copy(monkeypatch):
+    from custom_components.meross_local_cloud import broker_adapter as module
+
+    ticks = iter([10.0, 10.125])
+    monkeypatch.setattr(
+        module, "time", SimpleNamespace(monotonic=lambda: next(ticks)))
+    frames = []
+
+    class Transport(FakeTransport):
+        async def async_describe(self, device_uuid):
+            frames.extend(("System.All", "System.Ability"))
+            return DeviceDescriptor(MSS310_PAYLOAD)
+
+    adapter = await run_adapter(describe_catalog(), transport=Transport)
+
+    expected = {
+        "abilities_state": "abilities_ok",
+        "source": "ability",
+        "attempts": 1,
+        "latency_ms": 125,
+        "error_category": None,
+    }
+    assert adapter.describe_diagnostics("u1") == expected
+    assert frames == ["System.All", "System.Ability"]
+    assert adapter.descriptors["u1"]["abilities"] == [
+        "Appliance.Control.ToggleX"]
+    assert adapter.summary()["devices_matched"] == 1
+
+    copied = adapter.describe_diagnostics("u1")
+    copied["attempts"] = 99
+    assert adapter.describe_diagnostics("u1") == expected
+
+    await adapter.async_stop()
+    assert adapter.describe_diagnostics("u1") is None
+
+
+async def test_describe_probe_payload_states_keep_current_matching():
+    cases = [
+        ("empty", {}, "abilities_empty", "ability", None, []),
+        ("missing", None, "abilities_failed", None, "ability_missing", []),
+        (
+            "invalid", ["Appliance.Control.ToggleX"], "abilities_failed",
+            None, "ability_invalid", ["Appliance.Control.ToggleX"],
+        ),
+    ]
+    for name, ability, state, source, category, expected_abilities in cases:
+        body = copy.deepcopy(MSS310_PAYLOAD)
+        if ability is None:
+            body.pop("ability", None)
+        else:
+            body["ability"] = ability
+
+        adapter = await run_adapter(
+            describe_catalog(), transport=startup_transport(body))
+        report = adapter.describe_diagnostics("u1")
+
+        assert report["abilities_state"] == state, name
+        assert report["source"] == source, name
+        assert report["error_category"] == category, name
+        assert report["attempts"] == 1, name
+        assert isinstance(report["latency_ms"], int), name
+        assert report["latency_ms"] >= 0, name
+        assert adapter.descriptors["u1"]["abilities"] == expected_abilities, name
+        assert adapter.summary()["devices_matched"] == 1, name
+        await adapter.async_stop()
+
+
+async def test_describe_probe_call_failures_stay_outside_matching():
+    errors = [
+        (TimeoutError("secret-timeout"), "timeout"),
+        (RuntimeError("secret-runtime"), "describe_error"),
+    ]
+    for error, category in errors:
+        calls = []
+
+        class Transport(FakeTransport):
+            async def async_describe(self, device_uuid):
+                calls.append(device_uuid)
+                raise error
+
+        adapter = await run_adapter(describe_catalog(), transport=Transport)
+        report = adapter.describe_diagnostics("u1")
+
+        assert report["abilities_state"] == "abilities_failed"
+        assert report["source"] is None
+        assert report["error_category"] == category
+        assert report["attempts"] == 1
+        assert isinstance(report["latency_ms"], int)
+        assert report["latency_ms"] >= 0
+        assert calls == ["u1"]
+        assert "u1" not in adapter.descriptors
+        assert adapter._undescribed == {"u1"}
+        assert adapter.summary()["devices_matched"] == 0
+        assert adapter.runtimes == {}
+        assert "secret" not in str(report)
+        await adapter.async_stop()
+
+
+async def test_describe_probe_reset_replaces_previous_generation(monkeypatch):
+    from custom_components.meross_local_cloud import broker_adapter as module
+
+    signed = sign_catalog(describe_catalog())
+    adapter = await run_adapter(signed)
+    assert adapter.describe_diagnostics("u1") is not None
+
+    body = copy.deepcopy(MSS310_PAYLOAD)
+    body["ability"] = {}
+    ticks = iter([20.0, 20.25])
+    monkeypatch.setattr(
+        module, "time", SimpleNamespace(monotonic=lambda: next(ticks)))
+
+    with (
+        patch(
+            "custom_components.meross_local_cloud.broker_adapter."
+            "async_list_devices",
+            AsyncMock(return_value=[SimpleNamespace(
+                uuid="u2", dev_name="nouvelle", online=True)]),
+        ),
+        patch(
+            "custom_components.meross_local_cloud.broker_adapter."
+            "BrokerMqttTransport",
+            return_value=startup_transport(body)(),
+        ),
+        patch(
+            "custom_components.meross_local_cloud.broker_adapter."
+            "async_fetch_revision",
+            AsyncMock(return_value={"revision": "abc", "count": 1}),
+        ),
+        patch(
+            "custom_components.meross_local_cloud.broker_adapter."
+            "async_fetch_catalog",
+            AsyncMock(return_value=signed),
+        ),
+    ):
+        await adapter._async_probe()
+
+    assert adapter.describe_diagnostics("u1") is None
+    assert adapter.describe_diagnostics("u2") == {
+        "abilities_state": "abilities_empty",
+        "source": "ability",
+        "attempts": 1,
+        "latency_ms": 250,
+        "error_category": None,
+    }
+    await adapter.async_stop()

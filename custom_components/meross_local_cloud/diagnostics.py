@@ -113,6 +113,18 @@ def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
         clock = get_clock(device.uuid) if get_clock is not None else None
         if clock is not None:
             entry["clock"] = clock
+        # Last describe observation, independent of any compiled runtime.
+        get_describe = getattr(adapter, "describe_diagnostics", None)
+        describe = (
+            get_describe(device.uuid) if get_describe is not None else None)
+        if describe is not None:
+            entry["describe"] = {
+                "abilities_state": str(describe["abilities_state"]),
+                "source": describe.get("source"),
+                "attempts": int(describe["attempts"]),
+                "latency_ms": int(describe["latency_ms"]),
+                "error_category": describe.get("error_category"),
+            }
         # Export already-compiled profile data (raw/effective ability split).
         # "abilities" is the device-reported snapshot taken at compile start,
         # BEFORE profile exceptions add/ignore are applied;

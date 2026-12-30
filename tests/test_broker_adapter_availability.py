@@ -30,6 +30,16 @@ def adapter(state="connected"):
     return instance
 
 
+def describe_report():
+    return {
+        "abilities_state": "abilities_ok",
+        "source": "ability",
+        "attempts": 1,
+        "latency_ms": 12,
+        "error_category": None,
+    }
+
+
 def test_dispatch_passes_the_device_sample_time_to_runtime():
     instance = adapter()
     calls = []
@@ -117,6 +127,7 @@ async def test_forget_device_purges_runtime_and_clock_state(hass):
     instance.schedulers = {}
     instance.runtimes = {"u1": SimpleNamespace(energy_state=object())}
     instance.descriptors = {"u1": {}}
+    instance._describe_reports = {"u1": describe_report()}
     instance.device_online = {"u1": True}
     instance.clock_tracker.observe(
         "u1", {"timestamp": 1_700_000_000}, 1_700_000_000)
@@ -127,6 +138,7 @@ async def test_forget_device_purges_runtime_and_clock_state(hass):
     assert instance.descriptors == {}
     assert instance.device_online == {}
     assert instance.clock_diagnostics("u1") is None
+    assert instance.describe_diagnostics("u1") is None
 
 
 async def test_unbind_removes_device_subdevice_and_entities(hass):
@@ -173,6 +185,7 @@ async def test_unbind_removes_device_subdevice_and_entities(hass):
     instance.runtimes = {"u1": object()}
     instance.schedulers = {}
     instance.descriptors = {"u1": {}}
+    instance._describe_reports = {"u1": describe_report()}
     instance.device_online = {"u1": True}
     hass.data[DOMAIN] = {MISSING_TRACKER: Tracker()}
 
@@ -187,6 +200,28 @@ async def test_unbind_removes_device_subdevice_and_entities(hass):
     assert instance.runtimes == {}
     assert instance.descriptors == {}
     assert instance.device_online == {}
+    assert instance.describe_diagnostics("u1") is None
+
+
+async def test_reconnect_burst_keeps_last_describe_report(monkeypatch):
+    from custom_components.meross_local_cloud import broker_adapter as module
+
+    monkeypatch.setattr(module, "RECONNECT_REFRESH_DELAYS", (0.0,))
+    instance = adapter()
+    assert instance.describe_diagnostics("u1") is None
+    report = describe_report()
+    instance._describe_reports = {"u1": dict(report)}
+    instance._coordinator = SimpleNamespace(
+        async_request_refresh=AsyncMock())
+    instance._transport = SimpleNamespace(async_describe=AsyncMock())
+    instance.schedulers = {}
+    instance._hass = SimpleNamespace(data={})
+
+    await instance._async_reconnect_burst()
+
+    assert instance.describe_diagnostics("u1") == report
+    instance._coordinator.async_request_refresh.assert_awaited_once()
+    instance._transport.async_describe.assert_not_awaited()
 
 
 def test_descriptor_channels_are_normalized():
