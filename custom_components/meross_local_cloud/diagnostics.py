@@ -50,6 +50,51 @@ def _ca_diagnostics(entry: ConfigEntry) -> dict[str, Any]:
     }
 
 
+def _entity_diagnostics(entities: Any) -> dict[str, Any]:
+    """Export compiled quirks/capabilities per entity, omitting empty ones.
+
+    The compiled structure is exported as-is, without derivation. Entities
+    with neither quirks nor capabilities are omitted to keep the diagnostics
+    payload small. getattr() tolerates mocks lacking these attributes, and
+    the explicit list()/dict() normalization keeps the export JSON-safe.
+    """
+    result = {}
+    for key, entity in (entities or {}).items():
+        quirks = tuple(getattr(entity, "quirks", ()) or ())
+        capabilities = getattr(entity, "capabilities", None)
+        details = {}
+        if quirks:
+            details["quirks"] = [dict(quirk) for quirk in quirks]
+        if capabilities:
+            details["capabilities"] = dict(capabilities)
+        if details:
+            result[key] = details
+    return result
+
+
+def _subdevice_diagnostics(compiled: Any) -> dict[str, Any]:
+    """Export compiled subdevice template entities, indexed by template uid.
+
+    Same per-entity format as the top-level export. Templates without rich
+    entities are omitted, as is the whole mapping when empty. The template
+    name is included when available because uids (``subdevice:0``…) are not
+    human-readable.
+    """
+    result = {}
+    for template in (getattr(compiled, "subdevices", ()) or ()):
+        entities = _entity_diagnostics(getattr(template, "entities", {}))
+        uid = getattr(template, "uid", None)
+        if not entities or uid is None:
+            continue
+        details = {}
+        name = getattr(template, "name", None)
+        if name is not None:
+            details["name"] = name
+        details["entities"] = entities
+        result[uid] = details
+    return result
+
+
 def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
     # Compiled runtimes keyed by device uuid, when the adapter exposes them.
     # getattr() tolerates adapters/mocks that do not expose "runtimes".
@@ -76,14 +121,19 @@ def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
         # ("unknown" device facts) apart from "no ability". After
         # CompiledProfile.__post_init__ both ability fields are always tuples;
         # the getattr()/or () normalization only tolerates mocks and never
-        # falls back from effective to raw. Source tuples are converted to
+        # falls back from effective to raw. "modules" lists the compiled
+        # entity modules (name@version). "entities" and "subdevices" export
+        # the compiled quirks/capabilities of each entity (and of hub
+        # subdevice templates, indexed by template uid), only when non-empty:
+        # entities and templates without any are omitted to keep the payload
+        # small (documented sparsity). Source tuples are converted to
         # lists/dicts for JSON-safe serialization.
         runtime = runtimes.get(device.uuid)
         compiled = (
             getattr(runtime, "profile", None) if runtime is not None else None
         )
         if compiled is not None:
-            entry["profile"] = {
+            profile = {
                 "abilities": list(getattr(compiled, "abilities", ()) or ()),
                 "effective_abilities": list(
                     getattr(compiled, "effective_abilities", ()) or ()),
@@ -93,7 +143,18 @@ def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
                     dict(record)
                     for record in (getattr(compiled, "exceptions", ()) or ())
                 ],
+                "modules": [
+                    str(module)
+                    for module in (getattr(compiled, "modules", ()) or ())
+                ],
             }
+            entities = _entity_diagnostics(getattr(compiled, "entities", {}))
+            if entities:
+                profile["entities"] = entities
+            subdevices = _subdevice_diagnostics(compiled)
+            if subdevices:
+                profile["subdevices"] = subdevices
+            entry["profile"] = profile
         devices.append(entry)
     return devices
 
