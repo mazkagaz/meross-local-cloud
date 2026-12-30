@@ -17,9 +17,9 @@ import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from ..clock_diagnostics import parse_header_timestamp
-from .models import CompiledProfile
-from .runtime import DeviceRuntime
+from .clock_diagnostics import parse_header_timestamp
+from .profiles.models import CompiledProfile
+from .profiles.runtime import DeviceRuntime
 
 _LOGGER = logging.getLogger(__name__)
 

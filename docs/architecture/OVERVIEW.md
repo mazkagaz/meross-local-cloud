@@ -16,7 +16,7 @@ appareils en entités Home Assistant. Depuis la 3.0, l’intégration est
 | Transport MQTT | `broker_transport.py` | une connexion applicative, requêtes, ACK, pushes |
 | Client HTTP | `broker_http.py` | enveloppe signée, login, contrats API |
 | Adapter profils | `broker_adapter.py` | catalogue, matching, runtimes, scheduler, réparations |
-| Compilateur | `profiles/` | schéma 3/4, modules, capabilities, `EntityPlan`, chemins, matching, runtime, scheduler |
+| Compilateur | `profiles/` | schéma 3/4, modules, capabilities, `EntityPlan`, chemins, matching, runtime |
 | Entités | `profile_entities.py` | plateformes HA, identités, commandes, disponibilité |
 | Réparations | `missing_devices.py`, `repairs.py` | absence 48 h, Unbind, appareil sans profil |
 | Diagnostics | `diagnostics.py` | état TLS, appareils, catalogue, compteurs |
