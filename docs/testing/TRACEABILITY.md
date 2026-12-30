@@ -10,7 +10,7 @@ Exigences → spécification → décision → code → tests.
 | INT-RUNTIME-001 | Chemins, échelles, dispatch, erreurs | BACKEND-PROFILE | ADR-0001 | `profiles/paths.py`, `profiles/compiler.py`, `profiles/runtime.py` | `test_profile_paths.py`, `test_profile_compiler.py`, `test_profile_runtime.py`, `test_profile_engine_purity.py` | F3, F7 |
 | INT-RUNTIME-002 | Canaux dynamiques et sélection par clé | BACKEND-PROFILE | ADR-0001 | `profiles/compiler.py`, `profiles/runtime.py`, `broker_adapter.py` | `test_profile_compiler.py`, `test_profile_runtime.py`, `test_profile_parity.py`, `test_broker_adapter_availability.py` | F3 |
 | INT-RUNTIME-003 | Mapping booléen (`on_values`), State objet/liste, quirk garage | BACKEND-PROFILE | ADR-0001 | `profiles/compiler.py`, `profiles/runtime.py`, `profile_entities.py` | `test_profile_compiler.py`, `test_profile_runtime.py`, `test_profile_parity.py`, `test_profile_entities.py` | F3 |
-| INT-SCHED-001 | Batching, lazy refresh, ACK unique, backoff | BACKEND-PROFILE | ADR-0003 | `scheduler.py`, `broker_transport.py` | `test_profile_scheduler.py`, `test_broker_d1.py` | F4, F5 |
+| INT-SCHED-001 | Batching, lazy refresh, ACK unique, backoff | BACKEND-PROFILE | ADR-0003 | `scheduler.py`, `broker_transport.py` | `test_scheduler.py`, `test_broker_d1.py` | F4, F5 |
 | INT-ENT-001 | Mapping des plateformes et commandes | ENTITIES-IDENTITY | ADR-0001 | `profile_entities.py` | `test_profile_entities.py`, `test_profile_parity.py` | F3 |
 | INT-ENT-002 | Couleur dépendante de la luminosité (`$brightness`) | BACKEND-PROFILE | ADR-0001 | `profile_entities.py`, `profiles/paths.py`, `profiles/compiler.py` | `test_profile_entities.py`, `test_profile_compiler.py`, `test_profile_paths.py`, `functional/test_simulated_families_functional.py` | validation MSL610 |
 | INT-ID-001 | IDs historiques et migration bêta | ENTITIES-IDENTITY | ADR-0002 | `common.py`, `profile_entities.py`, `__init__.py` | `test_d5_invariants.py`, `test_d5_migration.py`, `test_profile_entities.py` | F2, validation 3.0 |
@@ -36,7 +36,7 @@ The canonical matrix is maintained in the broker repository:
 
 | ID | Requirement | Code | Tests |
 |---|---|---|---|
-| INT-PROF-002 | `content` controls polling policy | `profiles/compiler.py`, `scheduler.py` | `test_profile_compiler.py`, `test_profile_scheduler.py` |
+| INT-PROF-002 | `content` controls polling policy | `profiles/compiler.py`, `scheduler.py` | `test_profile_compiler.py`, `test_scheduler.py` |
 | INT-CLK-001 | Observe device clock without active sync | `clock_diagnostics.py`, `broker_transport.py`, `diagnostics.py` | `test_clock_diagnostics.py`, `test_diagnostics.py`, `test_scheduler_ack_functional.py` |
 | INT-ENERGY-001 | Generic energy accumulation | `profiles/models.py`, `profiles/runtime.py` | `test_profile_runtime.py`, `test_energy_functional.py` |
 | INT-PERSIST-002 | Energy persistence and removal purge | `runtime_store.py`, `broker_adapter.py`, `repairs.py` | `test_runtime_store.py`, `test_broker_adapter_availability.py`, `test_repairs.py` |
