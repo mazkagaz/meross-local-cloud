@@ -34,7 +34,9 @@ Voir `docs/testing/DOCKER-E2E.md`.
 - matrice broker 1.11/2.0 × intégration 5.0/4.1.x ;
 - goldens entités/commandes/`unique_id` par appareil ;
 - diagnostics abilities/exceptions/couverture ;
-- repairs `abilities_failed/empty` et dépréciation ;
+- dépréciation (inchangée par D10) ;
+- repairs `abilities_failed/empty` : propositions hors B3, **non livrées**, à
+  spécifier et tester dans un chantier produit séparé (D8) ;
 - downgrade M1 sans perte, M2/M3 avec profil schéma 3 de repli.
 
 Référence broker :

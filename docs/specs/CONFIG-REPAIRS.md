@@ -46,10 +46,19 @@
 
 ## Schéma 4, abilities et dépréciation
 
-- `abilities_failed` ou `abilities_empty` persistant : réparation
-  « capacités non lues » avec **Réessayer** et **Ouvrir un rapport**.
-- Un appareil matché via `allow_unknown_abilities` : réparation « support
-  partiel ».
+- `abilities_failed` ou `abilities_empty` persistant : la réparation
+  « capacités non lues » est une proposition hors B3, **non livrée**. Son cycle
+  de vie, ses boutons **Réessayer** / **Ouvrir un rapport** et ses tests relèvent
+  d’un chantier produit séparé (D8) ;
+- `allow_unknown_abilities` est différé (D5) : aucune réparation « support
+  partiel » n’est activée. Tout futur déclencheur et cycle de vie devront être
+  spécifiés séparément.
+
+Les notes `MIGRATION-5.0.md` et `MIGRATION-5.0.fr.md` décrivent la guidance
+historique de la 5.0.0 ; pour l’état actuel des repairs abilities, le présent
+document fait foi. Leur éventuelle correction éditoriale sera traitée
+séparément, avec les deux langues et le manifest de traductions.
+
 - Une exception normale ne crée pas de réparation.
 - Une entité désactivée ou retirée reste `unavailable` ; le repair propose
   **Supprimer maintenant** ou **Conserver**.
