@@ -129,7 +129,7 @@ exerce le mécanisme sans étendre ce périmètre de gouvernance.
   Il ne prouve ni support matériel ni activation effective. Repairs,
   namespaces tardifs et recompilation restent hors B3 (D8).
 
-### Diagnostics et couverture
+### Diagnostics et suivi du chantier C
 
 - le diagnostic expose le brut caller et l’effectif, `abilities_unknown` pour
   les profils émis par le compilateur (les constructions manuelles/mocks peuvent
@@ -138,7 +138,15 @@ exerce le mécanisme sans étendre ce périmètre de gouvernance.
   tentatives, latence). Les entités/sous-appareils sont un export parcimonieux
   de quirks/capabilities non vides, pas un inventaire complet ; aucune lecture
   de `adapter.descriptors` n’est ajoutée ;
-- le hash de couverture du manifeste est vérifié ;
+- le résumé `profile_backend` expose `catalog_signature` (statut de
+  vérification) et `catalog_key_fingerprint` (empreinte de la clé) ; ces
+  champs ne prouvent pas une couverture sémantique ;
+- le manifeste produit par le builder du runtime broker actuel est construit
+  sans `coverage_hash` ; aucun hash de couverture n’est calculé ou vérifié
+  dans ce chemin. Le calcul, la
+  vérification et les gates de couverture sémantique restent le chantier C
+  ouvert (A4/S4-7), dont la cible est documentée côté broker dans
+  `COVERAGE-MATRIX.md` ;
 - une exception inutilisée ou un namespace `unknown` est signalé, sans spam.
 
 ## Persistance d’état

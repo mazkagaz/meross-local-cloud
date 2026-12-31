@@ -71,8 +71,10 @@ séparément, avec les deux langues et le manifest de traductions.
 - L’état de l’adapter expose : état, révision, nombre de profils, appareils
   associés/non associés, erreurs de compilation, compteurs runtime/scheduler,
   signature et empreinte de clé.
-- En schéma 4, il expose aussi : état des abilities, exceptions appliquées,
-  modules/capabilities actifs et statut de couverture.
+- En schéma 4, il expose aussi : état des abilities, records d’exceptions,
+  modules compilés et quirks/capabilities non vides ; l’intégration ne
+  calcule ni ne vérifie de couverture sémantique, le chantier C (A4/S4-7)
+  restant ouvert.
 
 ## Critères d’acceptation
 

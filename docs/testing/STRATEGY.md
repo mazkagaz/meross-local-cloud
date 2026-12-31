@@ -33,7 +33,8 @@ Voir `docs/testing/DOCKER-E2E.md`.
 - garde `requires_engine >=3.0` et skip par un ancien moteur ;
 - matrice broker 1.11/2.0 × intégration 5.0/4.1.x ;
 - goldens entités/commandes/`unique_id` par appareil ;
-- diagnostics abilities/exceptions/couverture ;
+- diagnostics abilities/exceptions ; couverture sémantique non livrée,
+  chantier C ouvert (A4/S4-7) ;
 - dépréciation (inchangée par D10) ;
 - repairs `abilities_failed/empty` : propositions hors B3, **non livrées**, à
   spécifier et tester dans un chantier produit séparé (D8) ;

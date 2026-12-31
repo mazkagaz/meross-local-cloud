@@ -28,8 +28,18 @@ Le téléchargement des diagnostics contient :
 - résumé du backend profils et compteurs ;
 - en schéma 4 : brut caller/effectif, `abilities_unknown`, source, tentatives,
   latence, records d’exceptions avec `reason`/`evidence`/`firmware`/`applied`,
-  modules compilés et quirks/capabilities non vides, statut de couverture ;
-- le hash de couverture vérifié et l’état de la signature.
+  modules compilés et quirks/capabilities non vides ;
+- `profile_backend.catalog_signature` et
+  `profile_backend.catalog_key_fingerprint` : statut de signature et empreinte
+  de clé du catalogue, sans preuve de couverture sémantique ;
+- couverture sémantique : non calculée ni vérifiée dans ce chemin ; le
+  manifeste produit par le builder du runtime broker actuel est construit
+  sans `coverage_hash`.
+  Les champs additifs éventuellement recopiés dans
+  `profile_backend.engine_manifest` ne constituent pas une validation. Le
+  chantier C (A4/S4-7) reste ouvert ; la validation de forme et les gates
+  locaux d’un rapport ne comparent pas ce rapport aux sources et ne prouvent
+  pas la couverture ;
 
 ### Observabilité describe (B1 + B2)
 
