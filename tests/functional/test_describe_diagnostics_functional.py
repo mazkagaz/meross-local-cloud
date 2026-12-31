@@ -77,9 +77,10 @@ def signed_catalog():
 class StaticTransport:
     connected = True
 
-    def __init__(self, payload, error=None):
+    def __init__(self, payload, error=None, descriptor=None):
         self.payload = payload
         self.error = error
+        self.descriptor = descriptor
         self.calls = 0
         self.internal_frames = 0
         self.timeouts = []
@@ -96,6 +97,8 @@ class StaticTransport:
         self.timeouts.append(timeout)
         if self.error is not None:
             raise self.error
+        if self.descriptor is not None:
+            return self.descriptor
         return DeviceDescriptor(copy.deepcopy(self.payload))
 
 
@@ -318,5 +321,40 @@ async def test_describe_functional_success_after_retry_is_exported(hass, ca_pem)
     assert report["error_category"] is None
     assert result["profile_backend"]["generation_published"] is True
     assert "secret-retry" not in str(result)
+
+    await adapter.async_stop()
+
+
+@pytest.mark.parametrize("ability", [123, None])
+async def test_describe_functional_non_iterable_returned_ability_is_invalid(
+        hass, ca_pem, ability):
+    payload = copy.deepcopy(PAYLOAD)
+    payload["ability"] = ability
+    descriptor = SimpleNamespace(
+        payload=payload, ability=ability,
+        type="mss310", subType="un", fw_version="3.0.0",
+        macAddress="AA:BB:CC:DD:EE:FF", is_hub=False,
+        channels=(0,), digest={},
+    )
+    transport = StaticTransport(
+        payload=copy.deepcopy(PAYLOAD), descriptor=descriptor)
+
+    adapter, coord = await start_adapter(hass, transport, [device("u1")])
+    result = await export_diagnostics(
+        hass, ca_pem, adapter, coord, [device("u1")])
+
+    exported = result["devices"][0]
+    report = exported["describe"]
+    assert report["abilities_state"] == "abilities_failed"
+    assert report["source"] is None
+    assert report["attempts"] == 1
+    assert isinstance(report["latency_ms"], int)
+    assert report["error_category"] == "ability_invalid"
+    assert "profile" not in exported
+    assert adapter._undescribed == {"u1"}
+    assert adapter.descriptors == {}
+    assert transport.calls == 1
+    assert transport.internal_frames == 2
+    assert transport.timeouts == [15.0]
 
     await adapter.async_stop()

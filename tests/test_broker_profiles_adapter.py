@@ -1316,3 +1316,150 @@ async def test_global_worker_cancellation_preserves_only_completed_reports():
     assert adapter._describe_pending == set()
     assert adapter.descriptors == {}
     assert adapter.runtimes == {}
+
+
+def _adapter_for_returned_descriptor(descriptor):
+    adapter = BrokerProfileAdapter.__new__(BrokerProfileAdapter)
+    adapter._transport = SimpleNamespace(
+        async_describe=AsyncMock(return_value=descriptor))
+    adapter._describe_pending = set()
+    adapter._describe_reports = {}
+    adapter._undescribed = set()
+    adapter.descriptors = {}
+    adapter._startup_digests = {}
+    return adapter
+
+
+async def test_non_iterable_returned_ability_preserves_invalid_classification():
+    for ability in (123, None):
+        descriptor = SimpleNamespace(
+            payload={"ability": ability}, ability=ability,
+            type="mss310", subType="un", fw_version="3.0.0",
+            macAddress="AA:BB:CC:DD:EE:FF", is_hub=False,
+            channels=(0,), digest={},
+        )
+        adapter = _adapter_for_returned_descriptor(descriptor)
+
+        await adapter._async_describe_device(
+            SimpleNamespace(uuid="u1", dev_name="device", online=True))
+
+        report = adapter._describe_reports["u1"]
+        assert report["abilities_state"] == "abilities_failed"
+        assert report["source"] is None
+        assert report["attempts"] == 1
+        assert isinstance(report["latency_ms"], int)
+        assert report["latency_ms"] >= 0
+        assert report["error_category"] == "ability_invalid"
+        assert adapter._undescribed == {"u1"}
+        assert adapter.descriptors == {}
+        assert adapter._describe_pending == set()
+        assert adapter._transport.async_describe.await_count == 1
+
+
+async def test_other_descriptor_construction_errors_remain_describe_error():
+    class BrokenDescriptor:
+        payload = {"ability": {"Appliance.Control.ToggleX": {}}}
+        ability = payload["ability"]
+        subType = "un"
+        fw_version = "3.0.0"
+        macAddress = "AA:BB:CC:DD:EE:FF"
+        is_hub = False
+        channels = (0,)
+        digest = {}
+
+        @property
+        def type(self):
+            raise RuntimeError("broken type")
+
+    adapter = _adapter_for_returned_descriptor(BrokenDescriptor())
+    await adapter._async_describe_device(
+        SimpleNamespace(uuid="u1", dev_name="device", online=True))
+
+    report = adapter._describe_reports["u1"]
+    assert report["abilities_state"] == "abilities_failed"
+    assert report["error_category"] == "describe_error"
+    assert report["attempts"] == 1
+    assert adapter._undescribed == {"u1"}
+    assert adapter.descriptors == {}
+    assert adapter._transport.async_describe.await_count == 1
+
+
+async def test_classification_argument_failure_is_isolated_without_unbound_report():
+    from custom_components.meross_local_cloud import broker_adapter as module
+
+    ability = {"Appliance.Control.ToggleX": {}}
+    descriptor = SimpleNamespace(
+        payload={"ability": ability}, ability=ability,
+        type="mss310", subType="un", fw_version="3.0.0",
+        macAddress="AA:BB:CC:DD:EE:FF", is_hub=False,
+        channels=(0,), digest={},
+    )
+    adapter = _adapter_for_returned_descriptor(descriptor)
+
+    with patch.object(
+            module, "_describe_monotonic",
+            Mock(side_effect=[0.0, RuntimeError("clock failure")])):
+        await adapter._async_describe_device(
+            SimpleNamespace(uuid="u1", dev_name="device", online=True))
+
+    report = adapter._describe_reports["u1"]
+    assert report["error_category"] == "describe_error"
+    assert report["latency_ms"] == 0
+    assert report["attempts"] == 1
+    assert adapter._undescribed == {"u1"}
+    assert adapter._describe_pending == set()
+    assert adapter._transport.async_describe.await_count == 1
+
+
+async def test_independent_construction_error_precedes_invalid_ability_category():
+    class BothBadDescriptor:
+        payload = {"ability": 123}
+        ability = 123
+        subType = "un"
+        fw_version = "3.0.0"
+        macAddress = "AA:BB:CC:DD:EE:FF"
+        is_hub = False
+        channels = (0,)
+        digest = {}
+
+        @property
+        def type(self):
+            raise RuntimeError("independent type failure")
+
+    adapter = _adapter_for_returned_descriptor(BothBadDescriptor())
+    await adapter._async_describe_device(
+        SimpleNamespace(uuid="u1", dev_name="device", online=True))
+
+    report = adapter._describe_reports["u1"]
+    assert report["error_category"] == "describe_error"
+    assert report["error_category"] != "ability_invalid"
+    assert adapter._undescribed == {"u1"}
+    assert adapter.descriptors == {}
+    assert adapter._transport.async_describe.await_count == 1
+
+
+async def test_handler_clock_failure_still_writes_report_and_cleans_pending():
+    from custom_components.meross_local_cloud import broker_adapter as module
+
+    descriptor = SimpleNamespace(
+        payload={"ability": 123}, ability=123,
+        type="mss310", subType="un", fw_version="3.0.0",
+        macAddress="AA:BB:CC:DD:EE:FF", is_hub=False,
+        channels=(0,), digest={},
+    )
+    adapter = _adapter_for_returned_descriptor(descriptor)
+
+    with patch.object(
+            module, "_describe_monotonic",
+            Mock(side_effect=[0.0, 0.1, RuntimeError("handler clock")])):
+        await adapter._async_describe_device(
+            SimpleNamespace(uuid="u1", dev_name="device", online=True))
+
+    report = adapter._describe_reports["u1"]
+    assert report["error_category"] == "ability_invalid"
+    assert report["latency_ms"] == 0
+    assert report["attempts"] == 1
+    assert adapter._undescribed == {"u1"}
+    assert adapter._describe_pending == set()
+    assert adapter.descriptors == {}
+    assert adapter._transport.async_describe.await_count == 1

@@ -788,6 +788,17 @@ class BrokerProfileAdapter:
                     await self._async_describe_backoff(attempt_index)
                     continue
 
+                report = None
+                ability_sort_failed = False
+
+                def sorted_abilities():
+                    nonlocal ability_sort_failed
+                    try:
+                        return sorted(descriptor.ability)
+                    except Exception:
+                        ability_sort_failed = True
+                        raise
+
                 try:
                     report = _classify_descriptor(
                         descriptor, attempts,
@@ -799,7 +810,7 @@ class BrokerProfileAdapter:
                         "subType": descriptor.subType,
                         "firmware": descriptor.fw_version,
                         "hardware": getattr(device, "hardware", None),
-                        "abilities": sorted(descriptor.ability),
+                        "abilities": sorted_abilities(),
                         "mac": descriptor.macAddress,
                         "is_hub": descriptor.is_hub,
                         "channels": _descriptor_channels(descriptor),
@@ -810,9 +821,24 @@ class BrokerProfileAdapter:
                     raise
                 except Exception as err:  # noqa: BLE001 - isolate device
                     self.descriptors.pop(device_uuid, None)
+                    error_category = "describe_error"
+                    if ability_sort_failed and report is not None:
+                        classified_category = report.get("error_category")
+                        if classified_category in (
+                                "ability_missing", "ability_invalid"):
+                            error_category = classified_category
+                    # Only ability sorting preserves its D6 classification.
+                    # Latency is best-effort in this error path: an unknown or
+                    # failed clock read must not prevent report isolation.
+                    latency_ms = 0
+                    if report is not None:
+                        try:
+                            latency_ms = self._describe_latency_ms(started)
+                        except Exception:
+                            latency_ms = 0
                     self._describe_reports[device_uuid] = _describe_report(
                         "abilities_failed", None, attempts,
-                        self._describe_latency_ms(started), "describe_error")
+                        latency_ms, error_category)
                     self._undescribed.add(device_uuid)
                     _LOGGER.warning(
                         "Unable to read descriptor for %s: %s",
