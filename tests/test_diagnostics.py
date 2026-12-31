@@ -331,7 +331,7 @@ async def test_diagnostics_exports_compiled_profile(hass, ca_pem):
     result = await async_get_config_entry_diagnostics(hass, entry)
 
     profile = result["devices"][0]["profile"]
-    # Raw snapshot (compile start) exported as-is.
+    # Raw caller-supplied compiler input exported as-is.
     assert isinstance(profile["abilities"], list)
     assert profile["abilities"] == ["Appliance.Control.ToggleX"]
     # Effective set (after exceptions) exported additively.
@@ -361,6 +361,41 @@ async def test_diagnostics_profile_export_absent_without_compiled_runtime(
         online=True, firmware="7.6.20", hardware="7.0.0")
     coordinator = SimpleNamespace(data={"uuid-1": device})
     adapter = SimpleNamespace(
+        runtimes={},
+        summary=lambda: {"state": "connected"},
+        clock_diagnostics=lambda device_uuid: None,
+    )
+    hass.data[DOMAIN] = {
+        DEVICE_LIST_COORDINATOR: coordinator,
+        BROKER_ADAPTER: adapter,
+    }
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert "profile" not in result["devices"][0]
+
+
+async def test_diagnostics_never_reads_adapter_descriptors(hass, ca_pem):
+    """The deferred unmatched raw export must not read adapter.descriptors."""
+    class Adapter(SimpleNamespace):
+        @property
+        def descriptors(self):
+            raise AssertionError("diagnostics read adapter.descriptors")
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_HTTP_ENDPOINT: "https://10.0.0.5:2004",
+            CONF_CA_PEM: ca_pem,
+            CONF_STORED_CREDS: {"token": "t", "key": "k", "user_id": "1"},
+        },
+    )
+    entry.add_to_hass(hass)
+    device = BrokerDeviceInfo(
+        uuid="uuid-1", name="prise", device_type="mss310",
+        online=True, firmware="7.6.20", hardware="7.0.0")
+    coordinator = SimpleNamespace(data={"uuid-1": device})
+    adapter = Adapter(
         runtimes={},
         summary=lambda: {"state": "connected"},
         clock_diagnostics=lambda device_uuid: None,
@@ -500,7 +535,7 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
 
 
 async def test_diagnostics_export_distinguishes_unknown_abilities(hass, ca_pem):
-    """Empty raw abilities + unknown flag stay distinct from "no ability"."""
+    """A manual mock flag is serialized; it proves no compiler/device origin."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -514,6 +549,7 @@ async def test_diagnostics_export_distinguishes_unknown_abilities(hass, ca_pem):
         uuid="uuid-1", name="prise", device_type="mss310",
         online=True, firmware="7.6.20", hardware="7.0.0")
     coordinator = SimpleNamespace(data={"uuid-1": device})
+    # Manual construction: this proves flag serialization, not its provenance.
     adapter = _adapter_with_compiled_profile(
         abilities=[],
         effective_abilities=["Appliance.Control.ElectricityX"],

@@ -26,9 +26,9 @@ Le téléchargement des diagnostics contient :
 - CA, empreinte, validité, certificat serveur ;
 - appareils issus de `devList` et état ONLINE/OFFLINE ;
 - résumé du backend profils et compteurs ;
-- en schéma 4 : abilities brutes/effectives, source, tentatives, latence,
-  exceptions appliquées avec `reason`/`evidence`/`firmware`, modules et
-  capabilities actifs, statut de couverture ;
+- en schéma 4 : brut caller/effectif, `abilities_unknown`, source, tentatives,
+  latence, records d’exceptions avec `reason`/`evidence`/`firmware`/`applied`,
+  modules compilés et quirks/capabilities non vides, statut de couverture ;
 - le hash de couverture vérifié et l’état de la signature.
 
 ### Observabilité describe (B1 + B2)
@@ -81,6 +81,39 @@ exceptions déjà contenues par les listeners `ready` conservent leur comporteme
 best-effort et ne renseignent pas `last_error`. Une erreur du rejeu de
 sauvegarde est enregistrée comme dégradation `ready` mais ne supprime pas la
 publication `_notify_ready()`.
+
+### Frontière abilities et exceptions (D6/D7)
+
+Le payload actuel est préservé. `profile` n’est présent que lorsqu’un runtime
+compilé existe ; les diagnostics ne lisent pas `adapter.descriptors` et n’ajoutent
+aucune clé. Le brut d’un descripteur stocké mais non matché reste donc non
+exporté dans cet incrément : ce gap est explicitement différé, non résolu.
+
+Pour les profils émis par le compilateur, `abilities_unknown` enregistre que le
+compilateur a reçu `abilities=None`. Les constructions manuelles et mocks
+peuvent fixer ce champ indépendamment ; `__post_init__` ne garantit pas leurs
+types. Le brut est une entrée caller figée avant exceptions, pas nécessairement
+un fait device-reported. L’effectif est l’ensemble utilisé après exceptions.
+
+`exception.applied` commence comme résultat du filtrage firmware. Pour les
+enregistrements `activate` de module traités par `_apply_module_activations()`,
+les activations de capabilities sont ignorées et une validation ultérieure du
+module ou des entités peut passer `applied` à `False`. Cette valeur ne prouve ni
+support matériel ni activation effective. Les exports `entities`/`subdevices`
+restent parcimonieux : seuls les quirks/capabilities non vides sont présents,
+ce qui ne constitue pas un inventaire complet des entités.
+
+Le suivi sécurité séparé devra définir le domaine des items, la sérialisabilité
+JSON, la redaction et la sémantique de présence avant tout nouvel export. Le
+tri actuel de l’adapter ne valide pas les items comme namespaces textuels et
+`async_redact_data()` ne redacterait pas les scalaires d’une liste ; aucune
+redaction value-aware, projection JSON ou grammaire de namespace n’est improvisée
+dans cet incrément. La preuve HA end-to-end et ses limites sont documentées
+dans `BACKEND-PROFILE.md`.
+
+D6/D7 sont livrés dans le périmètre **O3 amendé** : visibilité du `profile`
+compilé et de `describe`, sans interdiction d’activation par exception signée
+ni changement de matching.
 
 `abilities_partial`, le fallback digest et `allow_unknown_abilities` ont été
 arbitrés dans B3 (D1–D10) : le sous-objet `describe` reste limité aux cinq

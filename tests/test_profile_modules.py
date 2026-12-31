@@ -326,6 +326,7 @@ def test_module_runtime_context_receives_effective_abilities():
         profile_id="test.module", version="1", schema_version=2,
         abilities=(TOGGLE_NS,),
         effective_abilities=(TOGGLE_NS, "Appliance.Control.ElectricityX"),
+        abilities_unknown=True,
         module_behaviors=((module, {}),),
     )
 
@@ -335,3 +336,6 @@ def test_module_runtime_context_receives_effective_abilities():
         TOGGLE_NS, "Appliance.Control.ElectricityX")
     assert seen["context"].abilities != compiled.abilities
     assert seen["context"].compiled is compiled
+    # Flag manuel indépendant, préservé sans être déduit du brut/effectif.
+    assert seen["context"].compiled.abilities_unknown is True
+    assert seen["context"].compiled.abilities == (TOGGLE_NS,)

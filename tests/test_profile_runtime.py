@@ -798,6 +798,16 @@ def test_compiled_profile_ability_split_defaults_and_fallback():
     assert raw_only.effective_abilities == ("A",)
     assert raw_only.abilities_unknown is False
 
+    # Construction manuelle : les listes ne sont pas converties en tuples et
+    # le flag fixé indépendamment n'est pas déduit du brut non vide.
+    manual = CompiledProfile(
+        profile_id="test", version="1", schema_version=2,
+        abilities=["A"], abilities_unknown=True)
+    assert isinstance(manual.abilities, list)
+    assert isinstance(manual.effective_abilities, list)
+    assert manual.effective_abilities == ["A"]
+    assert manual.abilities_unknown is True
+
     # Un effectif vide explicite reste vide (pas de fallback) : les exceptions
     # peuvent légitimement retirer toutes les abilities.
     emptied = CompiledProfile(

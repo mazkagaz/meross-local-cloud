@@ -1278,12 +1278,19 @@ def test_requires_filters_optional_entity_and_namespace():
     )
 
     without = compile_profile(meta(data))
+    empty = compile_profile(meta(data), abilities=[])
     with_ability = compile_profile(
         meta(data), abilities={"Appliance.Control.Electricity"})
 
     assert without.entities == {}
     assert without.namespaces == {}
     assert without.errors == []
+    assert empty.entities == without.entities
+    assert empty.namespaces == without.namespaces
+    assert empty.errors == without.errors
+    assert without.abilities_unknown is True
+    assert empty.abilities_unknown is False
+    assert with_ability.abilities_unknown is False
     assert with_ability.entities["optional"].requires == (
         "Appliance.Control.Electricity",)
     assert TOGGLE_NS in with_ability.namespaces

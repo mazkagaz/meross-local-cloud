@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from copy import deepcopy
 
+import pytest
+
 from custom_components.meross_local_cloud.profiles import ProfileMeta, compile_profile
 
 
@@ -453,6 +455,38 @@ def test_optional_module_inactive_reserves_identity_without_missing_error():
                    for error in compiled.errors)
 
 
+@pytest.mark.parametrize(
+    "activate", ["meross.cap.missing", "test.cap.registered"])
+def test_capability_activation_records_are_skipped(activate):
+    """Capability activate records keep their firmware result, used_by absent."""
+    from custom_components.meross_local_cloud.profiles.capabilities import (
+        CapabilityDefinition, CapabilityRegistry)
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        _apply_module_activations)
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        EntityModuleRegistry)
+    from custom_components.meross_local_cloud.profiles.models import (
+        CompiledProfile)
+
+    compiled = CompiledProfile(
+        profile_id="test", version="1", schema_version=4,
+        exceptions=({
+            "kind": "ability", "target": "Appliance.Test", "action": "add",
+            "activate": activate, "entities": ["ghost"], "applied": True,
+            "reason": "firmware match",
+        },))
+    capabilities = CapabilityRegistry([
+        CapabilityDefinition(name="test.cap.registered", version="1")])
+
+    _apply_module_activations(
+        {}, EntityModuleRegistry(), compiled, capabilities)
+
+    assert compiled.errors == []
+    assert compiled.exceptions[0]["applied"] is True
+    assert compiled.exceptions[0]["reason"] == "firmware match"
+    assert "used_by" not in compiled.exceptions[0]
+
+
 def test_optional_module_activation_exception_on_inactive_is_error():
     data = deepcopy(_mss_v4_profile().data)
     data["exceptions"] = {"abilities": {"add": [{
@@ -629,6 +663,9 @@ def test_profile_compiler_preserves_none_and_distinguishes_cache():
     empty = compiler.compile(profile, [])
     assert unknown.errors == []
     assert empty.errors == []
+    assert unknown.abilities_unknown is True
+    assert empty.abilities_unknown is False
+    assert unknown.abilities == empty.abilities == ()
     assert set(unknown.entities) == {
         "power", "voltage", "current", "consumption",
         "energy_total", "energy_today", "energy_hour",

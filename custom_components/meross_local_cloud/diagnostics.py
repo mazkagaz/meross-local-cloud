@@ -126,20 +126,26 @@ def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
                 "error_category": describe.get("error_category"),
             }
         # Export already-compiled profile data (raw/effective ability split).
-        # "abilities" is the device-reported snapshot taken at compile start,
-        # BEFORE profile exceptions add/ignore are applied;
-        # "effective_abilities" is the set used for compilation, AFTER
-        # exceptions. "abilities_unknown" tells an empty "abilities" list
-        # ("unknown" device facts) apart from "no ability". After
-        # CompiledProfile.__post_init__ both ability fields are always tuples;
-        # the getattr()/or () normalization only tolerates mocks and never
-        # falls back from effective to raw. "modules" lists the compiled
-        # entity modules (name@version). "entities" and "subdevices" export
-        # the compiled quirks/capabilities of each entity (and of hub
-        # subdevice templates, indexed by template uid), only when non-empty:
-        # entities and templates without any are omitted to keep the payload
-        # small (documented sparsity). Source tuples are converted to
-        # lists/dicts for JSON-safe serialization.
+        # For compiler-emitted profiles, "abilities" is caller-supplied compiler
+        # input frozen BEFORE exceptions, not necessarily device-reported;
+        # "effective_abilities" is the set used AFTER exceptions.
+        # "abilities_unknown" records compiler input abilities=None; manual
+        # constructions and mocks can set it independently. Compilers emit
+        # tuples; __post_init__ only defaults effective_abilities when None and
+        # does not enforce types for manual constructions. The getattr()/or ()
+        # normalization only tolerates mocks and never falls back from
+        # effective to raw. "profile" is absent without a runtime.
+        # adapter.descriptors is deliberately not read or exported in this
+        # increment; unmatched raw descriptor export remains a separate
+        # security/specification follow-up. "modules" lists compiled entity
+        # modules (name@version). For exceptions, "applied" starts as the
+        # firmware-match result; module "activate" records may later be set to
+        # False by module/entity validation, while capability activations are
+        # skipped. It proves neither hardware support nor effective activation.
+        # "entities" and "subdevices" export compiled quirks/capabilities only
+        # when non-empty (hub templates indexed by uid), not a complete entity
+        # inventory. Source tuples are converted to lists/dicts for JSON-safe
+        # serialization.
         runtime = runtimes.get(device.uuid)
         compiled = (
             getattr(runtime, "profile", None) if runtime is not None else None
