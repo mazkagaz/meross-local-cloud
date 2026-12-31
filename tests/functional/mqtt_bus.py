@@ -27,8 +27,9 @@ class InMemoryMqttBus:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
-        return await self.devices[device_uuid].async_describe(device_uuid)
+    async def async_describe(self, device_uuid, *, timeout=None):
+        return await self.devices[device_uuid].async_describe(
+            device_uuid, timeout=timeout)
 
     async def _delay(self):
         if self.latency:

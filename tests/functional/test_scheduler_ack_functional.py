@@ -46,7 +46,7 @@ class FunctionalTransport:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor(MSS310_PAYLOAD)
 
     def _body(self, namespace):

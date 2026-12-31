@@ -176,11 +176,14 @@ class BrokerMqttTransport:
         finally:
             client.shutdown()
 
-    async def async_describe(self, device_uuid: str) -> DeviceDescriptor:
+    async def async_describe(
+            self, device_uuid: str, *, timeout: float | None = None
+    ) -> DeviceDescriptor:
+        call_timeout = self._timeout if timeout is None else timeout
         client = self._device_client(device_uuid)
         _LOGGER.debug("Requesting System.All/Ability for %s", device_uuid)
         try:
-            descriptor = await client.async_identify(timeout=self._timeout)
+            descriptor = await client.async_identify(timeout=call_timeout)
             _LOGGER.debug("Descriptor received for %s (%s)",
                           device_uuid, descriptor.type)
             return descriptor

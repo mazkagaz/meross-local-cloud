@@ -1,3 +1,4 @@
+import asyncio
 import copy
 import json
 import logging
@@ -101,7 +102,7 @@ class FakeTransport:
     async def async_connect(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor(MSS310_PAYLOAD)
 
     async def async_stop(self):
@@ -131,7 +132,7 @@ def coordinator():
 
 
 class FakeHubTransport(FakeTransport):
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor(HUB_PAYLOAD)
 
 
@@ -155,13 +156,14 @@ async def run_unsigned_adapter(catalog):
     return adapter
 
 
-async def run_adapter(catalog, transport=FakeTransport):
+async def run_adapter(catalog, transport=FakeTransport, devices=None):
     if not isinstance(catalog, dict) or not catalog.get("signature"):
         catalog = sign_catalog(catalog if isinstance(catalog, dict) else {})
+    if devices is None:
+        devices = [SimpleNamespace(uuid="u1")]
     with patch(
             "custom_components.meross_local_cloud.broker_adapter."
-            "async_list_devices", AsyncMock(
-                return_value=[SimpleNamespace(uuid="u1")])), \
+            "async_list_devices", AsyncMock(return_value=devices)), \
             patch(
                 "custom_components.meross_local_cloud.broker_adapter."
             "BrokerMqttTransport", return_value=transport()), \
@@ -359,7 +361,9 @@ async def test_invalid_catalog_signature_is_refused():
 
     summary = adapter.summary()
     assert summary["state"] == "error"
-    assert summary["catalog_signature"] == "invalid"
+    # Rollback clears tentative catalog metadata; last_error keeps the cause.
+    assert summary["catalog_signature"] == "unknown"
+    assert summary["generation_published"] is False
     assert "signature" in adapter.last_error
 
 
@@ -388,7 +392,8 @@ async def test_unsigned_catalog_is_refused():
 
     summary = adapter.summary()
     assert summary["state"] == "error"
-    assert summary["catalog_signature"] == "absent"
+    assert summary["catalog_signature"] == "unknown"
+    assert summary["generation_published"] is False
     assert "not signed" in adapter.last_error
 
 
@@ -837,7 +842,7 @@ def startup_light_payload():
 
 def startup_transport(body):
     class Transport(FakeTransport):
-        async def async_describe(self, device_uuid):
+        async def async_describe(self, device_uuid, *, timeout=None):
             return DeviceDescriptor(body)
     return Transport
 
@@ -993,7 +998,7 @@ async def test_describe_probe_reports_ok_attempts_latency_and_copy(monkeypatch):
     frames = []
 
     class Transport(FakeTransport):
-        async def async_describe(self, device_uuid):
+        async def async_describe(self, device_uuid, *, timeout=None):
             frames.extend(("System.All", "System.Ability"))
             return DeviceDescriptor(MSS310_PAYLOAD)
 
@@ -1052,28 +1057,34 @@ async def test_describe_probe_payload_states_keep_current_matching():
 
 
 async def test_describe_probe_call_failures_stay_outside_matching():
+    from custom_components.meross_local_cloud import broker_adapter as module
+
     errors = [
-        (TimeoutError("secret-timeout"), "timeout"),
-        (RuntimeError("secret-runtime"), "describe_error"),
+        (TimeoutError("secret-timeout"), "timeout", 4),
+        (RuntimeError("secret-runtime"), "describe_error", 1),
     ]
-    for error, category in errors:
+    for error, category, expected_attempts in errors:
         calls = []
 
         class Transport(FakeTransport):
-            async def async_describe(self, device_uuid):
-                calls.append(device_uuid)
+            async def async_describe(self, device_uuid, *, timeout=None):
+                calls.append((device_uuid, timeout))
                 raise error
 
-        adapter = await run_adapter(describe_catalog(), transport=Transport)
+        with patch.object(module, "_describe_sleep", AsyncMock()) as sleep:
+            adapter = await run_adapter(describe_catalog(), transport=Transport)
         report = adapter.describe_diagnostics("u1")
 
         assert report["abilities_state"] == "abilities_failed"
         assert report["source"] is None
         assert report["error_category"] == category
-        assert report["attempts"] == 1
+        assert report["attempts"] == expected_attempts
         assert isinstance(report["latency_ms"], int)
         assert report["latency_ms"] >= 0
-        assert calls == ["u1"]
+        assert calls == [
+            ("u1", timeout) for timeout in (
+                (15.0, 30.0, 30.0, 30.0)[:expected_attempts])]
+        assert sleep.await_count == expected_attempts - 1
         assert "u1" not in adapter.descriptors
         assert adapter._undescribed == {"u1"}
         assert adapter.summary()["devices_matched"] == 0
@@ -1082,50 +1093,226 @@ async def test_describe_probe_call_failures_stay_outside_matching():
         await adapter.async_stop()
 
 
-async def test_describe_probe_reset_replaces_previous_generation(monkeypatch):
+async def test_describe_probe_reprobe_after_publication_is_refused():
+    adapter = await run_adapter(sign_catalog(describe_catalog()))
+    before = adapter.describe_diagnostics("u1")
+    descriptors = dict(adapter.descriptors)
+
+    await adapter.async_start()
+
+    assert adapter.state == "connected"
+    assert adapter._generation_published is True
+    assert adapter.describe_diagnostics("u1") == before
+    assert adapter.descriptors == descriptors
+    assert adapter.describe_diagnostics("u2") is None
+    await adapter.async_stop()
+
+
+def test_describe_timeout_classification_follows_only_cause_chain():
+    from custom_components.meross_local_cloud import broker_adapter as module
+    from custom_components.meross_local_cloud.vendor.merossclient.exceptions import (
+        MerossTransportError,
+    )
+
+    direct = TimeoutError()
+    wrapped = MerossTransportError("wrapped")
+    wrapped.__cause__ = direct
+    context_only = RuntimeError("context only")
+    context_only.__context__ = TimeoutError()
+    cycle_a = RuntimeError("a")
+    cycle_b = TimeoutError("b")
+    cycle_a.__cause__ = cycle_b
+    cycle_b.__cause__ = cycle_a
+
+    assert module._is_timeout_error(direct)
+    assert module._is_timeout_error(wrapped)
+    assert module._is_timeout_error(cycle_a)
+    assert not module._is_timeout_error(context_only)
+    assert not module._is_timeout_error(RuntimeError("other"))
+
+
+def test_describe_budget_uses_unique_device_count_and_never_zero_timeout():
     from custom_components.meross_local_cloud import broker_adapter as module
 
-    signed = sign_catalog(describe_catalog())
-    adapter = await run_adapter(signed)
-    assert adapter.describe_diagnostics("u1") is not None
+    expected = {0: 0.0, 1: 120.6, 4: 120.6, 5: 241.2, 8: 241.2}
+    for count, budget in expected.items():
+        assert abs(module._describe_budget(count) - budget) < 1e-9
 
-    body = copy.deepcopy(MSS310_PAYLOAD)
-    body["ability"] = {}
-    ticks = iter([20.0, 20.25])
-    monkeypatch.setattr(
-        module, "time", SimpleNamespace(monotonic=lambda: next(ticks)))
 
-    with (
-        patch(
-            "custom_components.meross_local_cloud.broker_adapter."
-            "async_list_devices",
-            AsyncMock(return_value=[SimpleNamespace(
-                uuid="u2", dev_name="nouvelle", online=True)]),
-        ),
-        patch(
-            "custom_components.meross_local_cloud.broker_adapter."
-            "BrokerMqttTransport",
-            return_value=startup_transport(body)(),
-        ),
-        patch(
-            "custom_components.meross_local_cloud.broker_adapter."
-            "async_fetch_revision",
-            AsyncMock(return_value={"revision": "abc", "count": 1}),
-        ),
-        patch(
-            "custom_components.meross_local_cloud.broker_adapter."
-            "async_fetch_catalog",
-            AsyncMock(return_value=signed),
-        ),
-    ):
-        await adapter._async_probe()
+async def run_retry_case(random_value, side_effect):
+    from custom_components.meross_local_cloud import broker_adapter as module
 
-    assert adapter.describe_diagnostics("u1") is None
-    assert adapter.describe_diagnostics("u2") == {
-        "abilities_state": "abilities_empty",
+    clock = [1000.0]
+    sleeps = []
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+        clock[0] += delay
+
+    transport = FakeTransport()
+    transport.async_describe = AsyncMock(side_effect=side_effect)
+    with patch.object(module, "_describe_sleep", side_effect=fake_sleep), \
+            patch.object(module, "_describe_random", return_value=random_value), \
+            patch.object(module, "_describe_monotonic", side_effect=lambda: clock[0]):
+        adapter = await run_adapter(describe_catalog(), transport=lambda: transport)
+    return adapter, transport, sleeps
+
+
+async def test_describe_success_after_retry_reports_attempts_and_backoff_latency():
+    adapter, transport, sleeps = await run_retry_case(0.5, [
+        TimeoutError(), DeviceDescriptor(MSS310_PAYLOAD)])
+
+    report = adapter._describe_reports["u1"]
+    assert transport.async_describe.await_count == 2
+    assert [call.kwargs["timeout"]
+            for call in transport.async_describe.await_args_list] == [15.0, 30.0]
+    assert sleeps == [1.0]
+    assert report == {
+        "abilities_state": "abilities_ok",
         "source": "ability",
-        "attempts": 1,
-        "latency_ms": 250,
+        "attempts": 2,
+        "latency_ms": 1000,
         "error_category": None,
     }
-    await adapter.async_stop()
+
+
+async def test_describe_exhaustion_uses_four_calls_and_maximum_jitter():
+    adapter, transport, sleeps = await run_retry_case(1.0, [
+        TimeoutError(), TimeoutError(), TimeoutError(), TimeoutError()])
+
+    report = adapter._describe_reports["u1"]
+    assert transport.async_describe.await_count == 4
+    assert [call.kwargs["timeout"]
+            for call in transport.async_describe.await_args_list] == [
+                15.0, 30.0, 30.0, 30.0]
+    assert len(sleeps) == 3
+    assert all(abs(actual - expected) < 1e-9 for actual, expected in zip(
+        sleeps, [1.2, 3.6, 10.8]))
+    assert report["attempts"] == 4
+    assert report["latency_ms"] == 15600
+    assert report["abilities_state"] == "abilities_failed"
+    assert report["error_category"] == "timeout"
+    assert adapter.descriptors == {}
+
+
+async def test_describe_backoff_honours_minimum_jitter():
+    adapter, transport, sleeps = await run_retry_case(0.0, [
+        TimeoutError(), TimeoutError(), TimeoutError(), TimeoutError()])
+
+    assert transport.async_describe.await_count == 4
+    assert len(sleeps) == 3
+    assert all(abs(actual - expected) < 1e-9 for actual, expected in zip(
+        sleeps, [0.8, 2.4, 7.2]))
+    assert abs(adapter._describe_reports["u1"]["latency_ms"] - 10400) <= 1
+
+
+async def test_describe_deduplicates_first_occurrence_and_includes_offline_devices():
+    first = SimpleNamespace(uuid="u1", dev_name="first", online=False)
+    duplicate = SimpleNamespace(uuid="u1", dev_name="duplicate", online=True)
+    missing_online = SimpleNamespace(uuid="u2", dev_name="second")
+    transport = FakeTransport()
+    transport.async_describe = AsyncMock(
+        side_effect=lambda device_uuid, *, timeout=None: DeviceDescriptor(
+            MSS310_PAYLOAD))
+
+    adapter = await run_adapter(
+        describe_catalog(), transport=lambda: transport,
+        devices=[first, duplicate, missing_online])
+
+    assert transport.async_describe.await_count == 2
+    assert {call.args[0]
+            for call in transport.async_describe.await_args_list} == {"u1", "u2"}
+    assert adapter.descriptors["u1"]["name"] == "first"
+    assert adapter.device_online == {"u1": False, "u2": False}
+    assert set(adapter._describe_reports) == {"u1", "u2"}
+
+
+async def test_describe_worker_pool_is_capped_at_four_and_uuid_attempts_are_sequential():
+    active = 0
+    maximum_active = 0
+    active_by_uuid = {}
+    maximum_by_uuid = {}
+
+    class ConcurrentTransport(FakeTransport):
+        async def async_describe(self, device_uuid, *, timeout=None):
+            nonlocal active, maximum_active
+            active += 1
+            maximum_active = max(maximum_active, active)
+            current = active_by_uuid.get(device_uuid, 0) + 1
+            active_by_uuid[device_uuid] = current
+            maximum_by_uuid[device_uuid] = max(
+                maximum_by_uuid.get(device_uuid, 0), current)
+            await asyncio.sleep(0)
+            active_by_uuid[device_uuid] -= 1
+            active -= 1
+            return DeviceDescriptor(MSS310_PAYLOAD)
+
+    devices = [SimpleNamespace(uuid=f"u{index}") for index in range(10)]
+    adapter = await run_adapter(
+        describe_catalog(), transport=ConcurrentTransport, devices=devices)
+
+    assert maximum_active == 4
+    assert maximum_by_uuid == {f"u{index}": 1 for index in range(10)}
+    assert len(adapter._describe_reports) == 10
+
+
+async def test_describe_cancellation_is_not_retried():
+    from custom_components.meross_local_cloud import broker_adapter as module
+
+    transport = FakeTransport()
+    transport.async_describe = AsyncMock(side_effect=asyncio.CancelledError())
+    with patch.object(module, "_describe_sleep", AsyncMock()) as sleep:
+        try:
+            await run_adapter(describe_catalog(), transport=lambda: transport)
+        except asyncio.CancelledError:
+            pass
+        else:
+            raise AssertionError("cancellation must propagate")
+
+    assert transport.async_describe.await_count == 1
+    sleep.assert_not_awaited()
+
+
+async def test_global_worker_cancellation_preserves_only_completed_reports():
+    adapter = BrokerProfileAdapter(SimpleNamespace(loop=None), coordinator())
+    blocked_started = asyncio.Event()
+
+    class Transport:
+        async def async_describe(self, device_uuid, *, timeout=None):
+            if device_uuid == "u2":
+                blocked_started.set()
+                await asyncio.Event().wait()
+            return DeviceDescriptor(MSS310_PAYLOAD)
+
+        async def async_stop(self):
+            return None
+
+    adapter._transport = Transport()
+    task = asyncio.create_task(adapter._async_describe_devices([
+        SimpleNamespace(uuid="u1", dev_name="done", online=True),
+        SimpleNamespace(uuid="u2", dev_name="blocked", online=True),
+    ]))
+    await blocked_started.wait()
+    for _ in range(20):
+        if "u1" in adapter.descriptors:
+            break
+        await asyncio.sleep(0)
+    assert "u1" in adapter.descriptors
+    assert "u1" in adapter._describe_reports
+
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+    else:
+        raise AssertionError("global cancellation must propagate")
+    assert "u2" in adapter._describe_pending
+    assert "u2" not in adapter._describe_reports
+
+    await adapter._async_rollback_generation(external_stop=False)
+
+    assert set(adapter._describe_reports) == {"u1"}
+    assert adapter._describe_pending == set()
+    assert adapter.descriptors == {}
+    assert adapter.runtimes == {}

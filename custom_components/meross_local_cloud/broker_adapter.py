@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import random
 import time
 from collections.abc import Mapping
 from typing import Any, Dict, Optional
@@ -15,7 +16,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
 from .broker_devices import async_list_devices
-from .broker_http import BrokerHttpClient
+from .broker_http import BrokerHttpClient, BrokerHttpError
 from .broker_profiles import (
     async_fetch_catalog,
     async_fetch_public_key,
@@ -55,8 +56,14 @@ from .startup_digest import apply_startup_digest
 
 _LOGGER = logging.getLogger(__name__)
 
-_DESCRIBE_TIMEOUT = 5
-_TOTAL_BUDGET = 20
+_PRE_DESCRIBE_BUDGET = 20.0
+_POST_DESCRIBE_BUDGET = 20.0
+_DESCRIBE_ATTEMPT_TIMEOUTS = (15.0, 30.0, 30.0, 30.0)
+_DESCRIBE_BACKOFF_DELAYS = (1.0, 3.0, 9.0)
+_DESCRIBE_MAX_WORKERS = 4
+_DESCRIBE_MAX_DEVICE_SECONDS = 120.6
+_DESCRIBE_JITTER_MIN = 0.8
+_DESCRIBE_JITTER_MAX = 1.2
 _MAX_COMPILE_ERRORS = 20
 CATALOG_CHECK_INTERVAL = 60.0
 RECONNECT_REFRESH_DELAYS = (0.0, 5.0, 15.0, 30.0)
@@ -65,6 +72,84 @@ STARTUP_RETRY_DELAYS = (5.0, 15.0, 30.0, 60.0, 120.0)
 
 def _startup_retry_delay(attempt: int) -> float:
     return STARTUP_RETRY_DELAYS[min(attempt, len(STARTUP_RETRY_DELAYS) - 1)]
+
+
+def _phase_timeout(seconds: float):
+    """Return the timeout context, injectable for deterministic tests."""
+    return asyncio.timeout(seconds)
+
+
+def _phase_timeout_expired(context) -> bool:
+    """Distinguish deadline expiration from an operation-raised TimeoutError."""
+    expired = getattr(context, "expired", None)
+    return bool(expired is not None and expired())
+
+
+async def _describe_sleep(seconds: float) -> None:
+    await asyncio.sleep(seconds)
+
+
+def _describe_random() -> float:
+    return random.random()
+
+
+def _describe_monotonic() -> float:
+    return time.monotonic()
+
+
+def _is_timeout_error(err: BaseException) -> bool:
+    """Follow explicit causes only, with a cycle guard."""
+    seen: set[int] = set()
+    current: Optional[BaseException] = err
+    while current is not None and id(current) not in seen:
+        if isinstance(current, TimeoutError):
+            return True
+        seen.add(id(current))
+        current = getattr(current, "__cause__", None)
+    return False
+
+
+def _describe_budget(device_count: int) -> float:
+    if device_count <= 0:
+        return 0.0
+    workers = max(1, _DESCRIBE_MAX_WORKERS)
+    waves = (device_count + workers - 1) // workers
+    return waves * _DESCRIBE_MAX_DEVICE_SECONDS
+
+
+def _start_error_category(err: BaseException) -> str:
+    """Return a stable category without exporting exception text."""
+    if _is_timeout_error(err):
+        return "timeout"
+    if isinstance(err, BrokerHttpError):
+        if err.status is not None:
+            return f"broker HTTP {err.status}"
+        return "broker HTTP error"
+    if isinstance(err, ValueError):
+        text = str(err)
+        if "not signed" in text:
+            return "profile catalog is not signed"
+        if "signature" in text:
+            return "invalid profile catalog signature"
+        return "invalid profile data"
+    return type(err).__name__ or "probe error"
+
+
+class _PhaseTimeout(Exception):
+    """A phase envelope expiration, distinct from a device attempt timeout."""
+
+    def __init__(self, phase: str, budget: float) -> None:
+        self.phase = phase
+        self.budget = float(budget)
+        super().__init__(phase)
+
+    @property
+    def category(self) -> str:
+        return f"timeout after {self.budget:g}s {self.phase}"
+
+
+class _ReprobeRejected(Exception):
+    """Private startup continuation refused after commit or interruption."""
 
 
 def unsupported_device_issue(device_uuid: str) -> str:
@@ -154,6 +239,11 @@ class BrokerProfileAdapter:
         self._watch_task: Optional[asyncio.Task] = None
         self._entry_id = getattr(coordinator, "config_entry_id", None)
         self.state = "idle"
+        self._generation_published = False
+        self._generation_abandoned = False
+        self._rollback_in_progress = False
+        self._start_in_progress = False
+        self._active_start_task: Optional[asyncio.Task] = None
         self.revision: Optional[str] = None
         self.catalog_version: Optional[str] = None
         self.signature_status = "unknown"
@@ -162,6 +252,9 @@ class BrokerProfileAdapter:
         self.profile_count = 0
         self.descriptors: Dict[str, Dict[str, Any]] = {}
         self._describe_reports: Dict[str, Dict[str, Any]] = {}
+        self._describe_pending: set[str] = set()
+        self._describe_worker_tasks: set[asyncio.Task] = set()
+        self._notification_tasks: set[asyncio.Task] = set()
         self._last_firmware: Dict[str, Optional[str]] = {}
         self._last_abilities: Dict[str, Tuple[str, ...]] = {}
         self.last_error: Optional[str] = None
@@ -189,6 +282,7 @@ class BrokerProfileAdapter:
         self._stopping = False
         self._state_store = None
         self._save_task: Optional[asyncio.Task] = None
+        self._save_pending_publication = False
         self._restored_runtime_entities = 0
         self.entities_only = False
         self.clock_tracker = ClockTracker()
@@ -334,7 +428,38 @@ class BrokerProfileAdapter:
             except Exception:  # noqa: BLE001 - entity platforms must not fail
                 _LOGGER.exception("Profile entity listener failed")
 
+    def _reject_reprobe(self) -> bool:
+        if getattr(self, "_rollback_in_progress", False):
+            _LOGGER.warning(
+                "Broker profile backend generation rollback in progress; "
+                "startup call refused")
+            return True
+        if not getattr(self, "_generation_published", False):
+            return False
+        _LOGGER.warning(
+            "Broker profile backend generation already published; "
+            "reload the config entry")
+        return True
+
+    def _reject_concurrent_start(self) -> bool:
+        if not getattr(self, "_start_in_progress", False):
+            return False
+        _LOGGER.warning(
+            "Broker profile backend startup already in progress; call refused")
+        return True
+
+    def _reject_interrupted_start(self) -> bool:
+        """Reject continuation of an in-flight start after stop/rollback."""
+        if (getattr(self, "_stopping", False)
+                or getattr(self, "_generation_abandoned", False)):
+            _LOGGER.warning(
+                "Broker profile backend startup interrupted; continuation refused")
+            return True
+        return self._reject_reprobe()
+
     def start_background(self, hass: HomeAssistant) -> None:
+        if self._reject_reprobe() or self._reject_concurrent_start():
+            return
         if self._stopping:
             return
         if self._retry_task is not None and not self._retry_task.done():
@@ -344,6 +469,8 @@ class BrokerProfileAdapter:
             self._launch_start()
 
     def _launch_start(self) -> None:
+        if self._reject_reprobe() or self._reject_concurrent_start():
+            return
         if self._stopping:
             return
         if self._task is not None and not self._task.done():
@@ -352,6 +479,8 @@ class BrokerProfileAdapter:
 
     def _schedule_retry(self) -> None:
         """Retry a failed startup probe with a bounded backoff."""
+        if self._reject_reprobe():
+            return
         if self._stopping or self.state != "error":
             return
         if self._retry_task is not None and not self._retry_task.done():
@@ -370,6 +499,8 @@ class BrokerProfileAdapter:
                 await asyncio.sleep(delay)
             except asyncio.CancelledError:
                 raise
+            if self._reject_reprobe():
+                return
             self._retry_task = None
             if not self._stopping and self.state == "error":
                 self._launch_start()
@@ -377,35 +508,89 @@ class BrokerProfileAdapter:
         self._retry_task = create(_retry())
 
     async def async_start(self) -> None:
+        if self._reject_reprobe() or self._reject_concurrent_start():
+            return
         if self._stopping:
             return
+        # Taken without an intervening await: only one public startup cycle may
+        # probe, roll back or commit a generation on this adapter at a time.
+        self._active_start_task = asyncio.current_task()
+        self._start_in_progress = True
         self.state = "starting"
         self.last_error = None
+        self._generation_abandoned = False
         try:
-            async with asyncio.timeout(_TOTAL_BUDGET):
-                await self._async_probe()
+            pre_timeout = _phase_timeout(_PRE_DESCRIBE_BUDGET)
+            try:
+                async with pre_timeout:
+                    devices = await self._async_pre_describe()
+            except TimeoutError as err:
+                if not _phase_timeout_expired(pre_timeout):
+                    raise
+                raise _PhaseTimeout(
+                    "pre-describe", _PRE_DESCRIBE_BUDGET) from err
+
+            if self._reject_interrupted_start():
+                raise _ReprobeRejected
+            if devices:
+                budget = _describe_budget(len(devices))
+                describe_timeout = _phase_timeout(budget)
+                try:
+                    async with describe_timeout:
+                        await self._async_describe_devices(devices)
+                except TimeoutError as err:
+                    if not _phase_timeout_expired(describe_timeout):
+                        raise
+                    self._generation_abandoned = True
+                    await self._cancel_describe_workers()
+                    raise _PhaseTimeout("describe", budget) from err
+
+            # _async_probe() closes its post-describe timeout before the
+            # pre-commit effects. Its return is therefore followed directly
+            # by the commit, with no residual context exit or other await.
+            await self._async_probe()
+            self._commit_generation()
+            self._publish_post_commit()
+        except _ReprobeRejected:
+            return
         except asyncio.CancelledError:
+            self._generation_abandoned = True
+            reports = getattr(self, "_describe_reports", None)
+            if reports is not None:
+                reports.clear()
+            self._describe_pending = set()
+            self._save_pending_publication = False
+            if getattr(self, "_generation_published", False):
+                await self._async_cleanup_resources()
+            else:
+                await self._async_rollback_generation(external_stop=True)
             self.state = "stopped"
             self._notify_changed()
             raise
-        except TimeoutError as err:
-            self.last_error = f"timeout after {_TOTAL_BUDGET}s"
-            self.state = "error"
-            _LOGGER.warning("Broker profile backend: %s", self.last_error)
-            await self._async_cleanup_failed_probe()
-        except Exception as err:  # noqa: BLE001 - probe must not break setup
-            self.last_error = str(err)
-            self.state = "error"
-            _LOGGER.warning("Broker profile backend unavailable: %s", err)
-            await self._async_cleanup_failed_probe()
-        else:
-            self.state = "error" if self.last_error else "connected"
-            if self.state == "connected":
-                self._retry_attempt = 0
-                self._notify_ready()
-                self._start_catalog_watch()
-        if self.state == "error":
-            self._schedule_retry()
+        except _PhaseTimeout as err:
+            await self._async_handle_start_failure(err.category, err)
+        except Exception as err:  # noqa: BLE001 - setup must not break HA
+            await self._async_handle_start_failure(
+                _start_error_category(err), err)
+        finally:
+            self._start_in_progress = False
+            if (getattr(self, "_active_start_task", None)
+                    is asyncio.current_task()):
+                self._active_start_task = None
+
+    async def _async_handle_start_failure(
+            self, category: str, err: BaseException) -> None:
+        if getattr(self, "_generation_published", False):
+            self._record_publication_error("changed", err)
+            return
+        await self._async_rollback_generation(external_stop=False)
+        # Assign only after reset so rollback cannot erase the context.
+        self.last_error = category
+        self.state = "error"
+        _LOGGER.warning(
+            "Broker profile backend unavailable: %s (%s)",
+            category, type(err).__name__)
+        self._schedule_retry()
         self._notify_changed()
 
     async def _async_cleanup_failed_probe(self) -> None:
@@ -414,9 +599,13 @@ class BrokerProfileAdapter:
             with contextlib.suppress(Exception):
                 await transport.async_stop()
 
-    async def _async_probe(self) -> None:
-        # Each probe is a new observation generation: never leak stale reports.
+    async def _async_pre_describe(self):
+        """Build the transport and return first-occurrence unique devices."""
+        if self._reject_interrupted_start():
+            raise _ReprobeRejected
+        self._generation_abandoned = False
         self._describe_reports = {}
+        self._describe_pending = set()
         mqtt_host, mqtt_port = self._coordinator.mqtt_address
         await self._async_cleanup_failed_probe()
         await self._async_fetch_profiles()
@@ -437,52 +626,272 @@ class BrokerProfileAdapter:
         if self._http is None:
             raise RuntimeError("Broker HTTP client is not ready")
         devices = await async_list_devices(self._http)
-        self.async_update_devices(devices)
+        unique_devices = []
+        seen: set[str] = set()
         for device in devices:
-            started = time.monotonic()
-            try:
-                async with asyncio.timeout(_DESCRIBE_TIMEOUT):
-                    descriptor = await self._transport.async_describe(
-                        device.uuid)
-            except Exception as err:  # noqa: BLE001 - isolate this device
-                latency_ms = max(
-                    0, int((time.monotonic() - started) * 1000))
-                error_category = (
-                    "timeout" if isinstance(err, TimeoutError)
-                    else "describe_error")
-                self._describe_reports[device.uuid] = _describe_report(
-                    "abilities_failed", None, attempts=1,
-                    latency_ms=latency_ms, error_category=error_category)
-                self._undescribed.add(device.uuid)
-                _LOGGER.warning(
-                    "Unable to describe device %s over MQTT: %s",
-                    device.uuid, err)
+            device_uuid = device.uuid
+            if device_uuid in seen:
                 continue
-            latency_ms = max(
-                0, int((time.monotonic() - started) * 1000))
-            self._describe_reports[device.uuid] = _classify_descriptor(
-                descriptor, attempts=1, latency_ms=latency_ms)
-            self.descriptors[device.uuid] = {
-                "name": getattr(device, "dev_name", device.uuid),
-                "type": descriptor.type,
-                "subType": descriptor.subType,
-                "firmware": descriptor.fw_version,
-                "hardware": getattr(device, "hardware", None),
-                "abilities": sorted(descriptor.ability),
-                "mac": descriptor.macAddress,
-                "is_hub": descriptor.is_hub,
-                "channels": _descriptor_channels(descriptor),
-                "subdevices": _subdevice_descriptors(descriptor),
-            }
-            digest = getattr(descriptor, "digest", None)
-            if digest:
-                self._startup_digests[device.uuid] = digest
+            seen.add(device_uuid)
+            unique_devices.append(device)
+        self.async_update_devices(unique_devices)
+        return unique_devices
+
+    async def _cancel_task(self, task) -> None:
+        if task is None or task is asyncio.current_task():
+            return
+        if not task.done():
+            task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
+
+    async def _cancel_describe_workers(self) -> None:
+        tasks = list(getattr(self, "_describe_worker_tasks", ()))
+        for task in tasks:
+            if task is not asyncio.current_task() and not task.done():
+                task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self._describe_worker_tasks = set()
+
+    async def _async_cleanup_resources(self) -> None:
+        """Stop owned resources without persisting or clearing runtimes."""
+        await self._cancel_describe_workers()
+        for attribute in (
+                "_save_task", "_watch_task", "_reconnect_task", "_retry_task"):
+            task = getattr(self, attribute, None)
+            await self._cancel_task(task)
+            setattr(self, attribute, None)
+        for task in list(getattr(self, "_notification_tasks", ())):
+            await self._cancel_task(task)
+        self._notification_tasks = set()
+        for scheduler in list(getattr(self, "schedulers", {}).values()):
+            with contextlib.suppress(Exception):
+                await scheduler.async_stop()
+        self.schedulers = {}
+        transport, self._transport = getattr(self, "_transport", None), None
+        if transport is not None:
+            with contextlib.suppress(Exception):
+                await transport.async_stop()
+        self._http = None
+
+    async def _async_rollback_generation(self, *, external_stop: bool) -> None:
+        """Rollback adapter memory; never roll back a committed generation."""
+        if getattr(self, "_generation_published", False):
+            raise RuntimeError("rollback forbidden after generation commit")
+        self._rollback_in_progress = True
+        try:
+            # Publish the terminal transition before the first suspension so
+            # observers never see a rolling-back generation as still starting.
+            self._generation_abandoned = True
+            self.state = "stopped" if external_stop else "error"
+            await self._async_cleanup_resources()
+            # No public entry can commit while the rollback guard is set. Keep
+            # this second check as a hard barrier against clearing a generation
+            # committed through an unexpected reentrant path during cleanup.
+            if getattr(self, "_generation_published", False):
+                self._generation_abandoned = False
+                raise RuntimeError("rollback forbidden after generation commit")
+
+            pending = set(getattr(self, "_describe_pending", ()))
+            reports = getattr(self, "_describe_reports", None)
+            if reports is not None:
+                if external_stop:
+                    reports.clear()
+                else:
+                    # Completed reports remain last-attempt observations. Any
+                    # partial entry belonging to an interrupted worker is removed.
+                    for device_uuid in pending:
+                        reports.pop(device_uuid, None)
+            self._describe_pending = set()
+            self._save_pending_publication = False
+
+            self.descriptors = {}
+            self.runtimes = {}
+            self.schedulers = {}
+            self._unmatched = {}
+            self._startup_digests = {}
+            self._undescribed = set()
+            self._last_firmware = {}
+            self._last_abilities = {}
+            self.device_online = {}
+            self.clock_tracker = ClockTracker()
+            self._ever_connected = False
+            self._transport_lost = False
+            self.devices_matched = 0
+            self.devices_unmatched = 0
+            self.subdevices_matched = 0
+            self.subdevices_unmatched = 0
+            self.match_ambiguities = 0
+            self._restored_runtime_entities = 0
+            self.compile_errors = []
+            self.registry = None
+            self.revision = None
+            self.catalog_version = None
+            self.profile_count = 0
+            self.signature_status = "unknown"
+            self.public_key_fingerprint = None
+            self.compiler = ProfileCompiler(
+                modules=getattr(getattr(self, "compiler", None), "modules", None))
+            self.last_error = None
+            self._generation_published = False
+            self._stopping = external_stop
+            self.state = "stopped" if external_stop else "error"
+        finally:
+            self._rollback_in_progress = False
+
+    async def _async_describe_backoff(self, attempt_index: int) -> None:
+        nominal = _DESCRIBE_BACKOFF_DELAYS[attempt_index]
+        random_value = _describe_random()
+        delay = nominal * (
+            _DESCRIBE_JITTER_MIN
+            + (_DESCRIBE_JITTER_MAX - _DESCRIBE_JITTER_MIN) * random_value)
+        await _describe_sleep(delay)
+
+    def _describe_latency_ms(self, started: float) -> int:
+        return max(0, int((_describe_monotonic() - started) * 1000))
+
+    async def _async_describe_device(self, device) -> None:
+        device_uuid = device.uuid
+        self._describe_pending.add(device_uuid)
+        started = _describe_monotonic()
+        attempts = 0
+        last_category = "describe_error"
+        completed = False
+        try:
+            for attempt_index, attempt_timeout in enumerate(
+                    _DESCRIBE_ATTEMPT_TIMEOUTS):
+                attempts += 1
+                try:
+                    async with _phase_timeout(attempt_timeout):
+                        descriptor = await self._transport.async_describe(
+                            device_uuid, timeout=attempt_timeout)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as err:  # noqa: BLE001 - isolate device
+                    last_category = (
+                        "timeout" if _is_timeout_error(err)
+                        else "describe_error")
+                    retryable = _is_timeout_error(err)
+                    if (not retryable
+                            or attempt_index + 1 >= len(
+                                _DESCRIBE_ATTEMPT_TIMEOUTS)):
+                        self._describe_reports[device_uuid] = _describe_report(
+                            "abilities_failed", None, attempts,
+                            self._describe_latency_ms(started), last_category)
+                        self._undescribed.add(device_uuid)
+                        _LOGGER.warning(
+                            "Unable to describe device %s over MQTT: %s",
+                            device_uuid, last_category)
+                        completed = True
+                        return
+                    await self._async_describe_backoff(attempt_index)
+                    continue
+
+                try:
+                    report = _classify_descriptor(
+                        descriptor, attempts,
+                        self._describe_latency_ms(started))
+                    descriptor_data = {
+                        "name": getattr(
+                            device, "dev_name", device_uuid),
+                        "type": descriptor.type,
+                        "subType": descriptor.subType,
+                        "firmware": descriptor.fw_version,
+                        "hardware": getattr(device, "hardware", None),
+                        "abilities": sorted(descriptor.ability),
+                        "mac": descriptor.macAddress,
+                        "is_hub": descriptor.is_hub,
+                        "channels": _descriptor_channels(descriptor),
+                        "subdevices": _subdevice_descriptors(descriptor),
+                    }
+                    digest = getattr(descriptor, "digest", None)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as err:  # noqa: BLE001 - isolate device
+                    self.descriptors.pop(device_uuid, None)
+                    self._describe_reports[device_uuid] = _describe_report(
+                        "abilities_failed", None, attempts,
+                        self._describe_latency_ms(started), "describe_error")
+                    self._undescribed.add(device_uuid)
+                    _LOGGER.warning(
+                        "Unable to read descriptor for %s: %s",
+                        device_uuid, type(err).__name__)
+                    completed = True
+                    return
+
+                self._describe_reports[device_uuid] = report
+                self.descriptors[device_uuid] = descriptor_data
+                if digest:
+                    self._startup_digests[device_uuid] = digest
+                completed = True
+                return
+        finally:
+            # Cancelled workers stay pending so global rollback can remove
+            # any partial entry. Completed workers never leave stale state.
+            if completed:
+                self._describe_pending.discard(device_uuid)
+
+    async def _async_describe_devices(self, devices) -> None:
+        if not devices:
+            return
+        queue: asyncio.Queue = asyncio.Queue()
+        for device in devices:
+            queue.put_nowait(device)
+
+        async def worker() -> None:
+            while True:
+                try:
+                    device = queue.get_nowait()
+                except asyncio.QueueEmpty:
+                    return
+                try:
+                    await self._async_describe_device(device)
+                finally:
+                    queue.task_done()
+
+        worker_count = min(_DESCRIBE_MAX_WORKERS, len(devices))
+        workers = [
+            asyncio.get_running_loop().create_task(worker())
+            for _ in range(worker_count)
+        ]
+        self._describe_worker_tasks = set(workers)
+        try:
+            await asyncio.gather(*workers)
+        finally:
+            for task in workers:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*workers, return_exceptions=True)
+            self._describe_worker_tasks = set()
+
+    async def _async_post_describe(self) -> None:
         self._match_profiles()
         for scheduler in list(self.schedulers.values()):
             await scheduler.async_stop()
         self.schedulers.clear()
         await self._async_restore_state()
         self._apply_startup_digests()
+
+    async def _async_probe(self) -> None:
+        """Run the bounded post phase, then pre-commit external effects."""
+        if self._reject_interrupted_start():
+            raise _ReprobeRejected
+        post_timeout = _phase_timeout(_POST_DESCRIBE_BUDGET)
+        try:
+            async with post_timeout:
+                await self._async_post_describe()
+        except TimeoutError as err:
+            if not _phase_timeout_expired(post_timeout):
+                raise
+            raise _PhaseTimeout(
+                "post-describe", _POST_DESCRIBE_BUDGET) from err
+        if self._reject_interrupted_start():
+            raise _ReprobeRejected
+        # The post timeout has already exited. These three calls remain
+        # pre-commit and outside the measured envelopes. The caller commits
+        # immediately after this coroutine returns, without any await or
+        # residual context exit between that return and the commit.
         self._sync_unsupported_issues()
         self._start_schedulers()
         self._async_sync_profile_updates()
@@ -494,6 +903,59 @@ class BrokerProfileAdapter:
                 (self.revision or "unknown")[:16], self.profile_count,
                 len(self.descriptors), self.devices_matched,
                 self.compiler.cache_size, self.subdevices_matched)
+
+    def _commit_generation(self) -> None:
+        """Commit synchronously before any callback can reenter startup."""
+        if self._reject_interrupted_start():
+            raise _ReprobeRejected
+        self._generation_published = True
+        self.state = "connected"
+        self.last_error = None
+        self._retry_attempt = 0
+
+    def _replay_pending_state_save(self) -> None:
+        if not getattr(self, "_save_pending_publication", False):
+            return
+        # Clear before scheduling: reentrant or repeated notifications must
+        # not replay the same pre-commit request twice.
+        self._save_pending_publication = False
+        self._schedule_state_save()
+
+    def _record_publication_error(self, step: str, err: BaseException) -> None:
+        category = (
+            f"publication degraded after commit: {step}; reload required")
+        if getattr(self, "last_error", None) is None:
+            self.last_error = category
+        _LOGGER.warning(
+            "Broker profile backend %s (%s)", category, type(err).__name__)
+
+    def _publish_post_commit(self) -> None:
+        """Run each post-commit step best-effort, without any await."""
+        def ready() -> None:
+            try:
+                self._replay_pending_state_save()
+            except asyncio.CancelledError:
+                raise
+            except Exception as err:  # noqa: BLE001 - save is best effort
+                # A persistence failure must not suppress entity publication.
+                self._record_publication_error("ready", err)
+            self._notify_ready()
+
+        for step, callback in (
+                ("ready", ready),
+                ("catalog_watch", self._start_catalog_watch),
+                ("changed", self._notify_changed)):
+            try:
+                callback()
+            except asyncio.CancelledError:
+                raise
+            except Exception as err:  # noqa: BLE001 - publication best effort
+                if step == "catalog_watch":
+                    task = getattr(self, "_watch_task", None)
+                    if task is not None and not task.done():
+                        task.cancel()
+                    self._watch_task = None
+                self._record_publication_error(step, err)
 
     def _match_profiles(self) -> None:
         """Match descriptors and compile profiles lazily. No entities, no IO."""
@@ -595,6 +1057,16 @@ class BrokerProfileAdapter:
             self._startup_digests.clear()
 
     def _schedule_state_save(self) -> None:
+        if (getattr(self, "_stopping", False)
+                or getattr(self, "_generation_abandoned", False)):
+            # No listener may recreate save work while stop/rollback cleanup is
+            # in progress, including after the cleanup's cancellation pass.
+            return
+        if not getattr(self, "_generation_published", False):
+            # Coalesce requests until commit; never create a task or store for
+            # a tentative generation.
+            self._save_pending_publication = True
+            return
         hass = getattr(self, "_hass", None)
         if hass is None:
             return
@@ -613,8 +1085,17 @@ class BrokerProfileAdapter:
     async def _async_save_state(self) -> None:
         try:
             await asyncio.sleep(SAVE_DELAY)
+            # The flag may have changed while this task was sleeping. Check
+            # again immediately before the only Store write in this method.
+            if (not getattr(self, "_generation_published", False)
+                    or getattr(self, "_stopping", False)
+                    or getattr(self, "_generation_abandoned", False)):
+                return
             store = self._get_state_store()
-            if store is not None:
+            if (store is not None
+                    and getattr(self, "_generation_published", False)
+                    and not getattr(self, "_stopping", False)
+                    and not getattr(self, "_generation_abandoned", False)):
                 await store.async_save(self.runtimes)
         except asyncio.CancelledError:
             raise
@@ -785,8 +1266,15 @@ class BrokerProfileAdapter:
         except Exception:  # noqa: BLE001 - notifications are best effort
             persistent_notification = None
         if persistent_notification is not None:
-            self._hass.async_create_task(
+            # Match DeviceScheduler.start(): loop creation does not run the
+            # coroutine before the generation commit (HA tasks may eager-start).
+            task = asyncio.get_running_loop().create_task(
                 self._async_sync_notifications(persistent_notification))
+            tasks = getattr(self, "_notification_tasks", None)
+            if tasks is None:
+                tasks = self._notification_tasks = set()
+            tasks.add(task)
+            task.add_done_callback(tasks.discard)
         try:
             async_dispatcher_send(self._hass, PROFILE_CATALOG_SIGNAL)
         except Exception:  # noqa: BLE001 - entity refresh is best effort
@@ -1040,49 +1528,37 @@ class BrokerProfileAdapter:
 
     async def async_stop(self) -> None:
         self._stopping = True
+        self._generation_abandoned = True
         reports = getattr(self, "_describe_reports", None)
         if reports is not None:
             reports.clear()
-        task, self._task = self._task, None
-        if task is not None and not task.done():
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
-        watch_task, self._watch_task = self._watch_task, None
-        if watch_task is not None and not watch_task.done():
-            watch_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await watch_task
-        reconnect_task, self._reconnect_task = self._reconnect_task, None
-        if reconnect_task is not None and not reconnect_task.done():
-            reconnect_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await reconnect_task
-        retry_task, self._retry_task = self._retry_task, None
-        if retry_task is not None and not retry_task.done():
-            retry_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await retry_task
-        for scheduler in self.schedulers.values():
-            await scheduler.async_stop()
-        self.schedulers.clear()
-        save_task, self._save_task = self._save_task, None
-        if save_task is not None and not save_task.done():
-            save_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await save_task
-        store = self._get_state_store()
-        if store is not None:
-            await store.async_save(self.runtimes)
-        if self._transport is not None:
-            await self._transport.async_stop()
-            self._transport = None
+        self._describe_pending = set()
+        # Cancel and await delayed persistence before any other cleanup await or
+        # the stop-time save decision; otherwise it could write during cleanup.
+        save_task, self._save_task = getattr(self, "_save_task", None), None
+        self._save_pending_publication = False
+        task, self._task = getattr(self, "_task", None), None
+        active_start = getattr(self, "_active_start_task", None)
+        await self._cancel_task(save_task)
+        if active_start is not task:
+            await self._cancel_task(active_start)
+        await self._cancel_task(task)
+        if getattr(self, "_generation_published", False):
+            await self._async_cleanup_resources()
+            # Only a committed generation may be persisted at stop.
+            store = self._get_state_store()
+            if store is not None:
+                await store.async_save(self.runtimes)
+        else:
+            await self._async_rollback_generation(external_stop=True)
         self.state = "stopped"
         self._notify_changed()
 
     def summary(self) -> Dict[str, Any]:
         summary = {
             "state": self.state,
+            "generation_published": getattr(
+                self, "_generation_published", False),
             "revision": self.revision,
             "profiles": self.profile_count,
             "devices": len(self.descriptors),

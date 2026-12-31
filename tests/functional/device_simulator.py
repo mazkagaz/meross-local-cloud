@@ -58,7 +58,7 @@ class MRS100Simulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor(MRS100_PAYLOAD)
 
     def _apply_set(self, namespace, payload):
@@ -150,7 +150,7 @@ class MSS310Simulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         payload = {
             "all": {"system": {
                 "hardware": {"type": self.DEVICE_TYPE, "subType": "un",
@@ -229,7 +229,7 @@ class MSS425Simulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "mss425", "subType": "un",
@@ -287,7 +287,7 @@ class MSS425FSimulator(MSS425Simulator):
         self.channels = (0, 1, 2, 3, 4, 5)
         self.onoff = {channel: 1 for channel in self.channels}
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         payload = {
             "all": {"system": {
                 "hardware": {"type": self.DEVICE_TYPE, "subType": "un",
@@ -344,7 +344,7 @@ class HubSimulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         payload = {
             "all": {"system": {
                 "hardware": {"type": "msh300", "subType": "un",
@@ -509,7 +509,7 @@ class MTS200Simulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "mts200", "subType": "un",
@@ -575,7 +575,7 @@ class LightSimulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "msl120", "subType": "un",
@@ -647,7 +647,7 @@ class MSL610Simulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "msl610", "subType": "un",
@@ -731,7 +731,7 @@ class DiffuserSimulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "mod", "subType": "un",
@@ -791,7 +791,7 @@ class MTS300Simulator(MTS200Simulator):
                       "currentTemp": 1770, "targetTemp": 2000,
                       "min": 500, "max": 3500}
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "mts300", "subType": "un",
@@ -823,7 +823,7 @@ class MS600Simulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "ms600", "subType": "un",
@@ -883,7 +883,7 @@ class GarageSimulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "msg", "subType": "un",
@@ -949,7 +949,7 @@ class Map100Simulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "map", "subType": "un",
@@ -1023,7 +1023,7 @@ class EMSimulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "em06", "subType": "eu",
@@ -1084,7 +1084,7 @@ class Msxh0Simulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "msxh0", "subType": "us",
@@ -1157,7 +1157,7 @@ class HP110Simulator:
     async def async_stop(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor({
             "all": {"system": {
                 "hardware": {"type": "hp110ahk", "subType": "un",
