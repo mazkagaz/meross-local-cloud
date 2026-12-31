@@ -1,7 +1,8 @@
 """D5-b/D5-c: availability, discovery and unbind cleanup."""
+import asyncio
 import time
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -317,3 +318,191 @@ async def test_runtime_state_is_restored_before_entities():
     assert instance.runtimes["u1"].entities["cover"].values == {"position": 0}
     assert instance.runtimes["u1"].entities[
         "backlight"].values == {"onoff": 1}
+
+
+async def test_stop_before_commit_never_persists_tentative_runtimes(hass):
+    instance = adapter(state="starting")
+    instance._hass = hass
+    instance._task = None
+    instance.schedulers = {}
+    instance.runtimes = {"u1": object()}
+    instance.descriptors = {"u1": {}}
+    instance._describe_reports = {"u1": describe_report()}
+    instance._describe_pending = set()
+    instance._save_pending_publication = True
+    instance._get_state_store = Mock(
+        side_effect=AssertionError("store must not be opened"))
+
+    await instance.async_stop()
+
+    assert instance.state == "stopped"
+    assert instance._generation_published is False
+    assert instance.runtimes == {}
+    assert instance.descriptors == {}
+    assert instance._describe_reports == {}
+    assert instance._save_pending_publication is False
+    instance._get_state_store.assert_not_called()
+
+
+async def test_stop_after_commit_persists_the_committed_generation_once(hass):
+    instance = adapter(state="connected")
+    instance._hass = hass
+    instance._task = None
+    instance._generation_published = True
+    instance.schedulers = {}
+    instance.runtimes = {"u1": object()}
+    instance.descriptors = {"u1": {}}
+    instance._describe_reports = {"u1": describe_report()}
+    store = SimpleNamespace(async_save=AsyncMock())
+    instance._state_store = store
+
+    await instance.async_stop()
+
+    assert instance.state == "stopped"
+    assert instance._generation_published is True
+    assert instance._describe_reports == {}
+    store.async_save.assert_awaited_once_with(instance.runtimes)
+
+
+async def test_pre_commit_save_requests_coalesce_and_replay_only_once(
+        hass, monkeypatch):
+    from custom_components.meross_local_cloud import broker_adapter as module
+
+    monkeypatch.setattr(module, "SAVE_DELAY", 0.0)
+    instance = adapter(state="starting")
+    instance._hass = hass
+    instance._save_task = None
+    instance.runtimes = {"u1": object()}
+    store = SimpleNamespace(async_save=AsyncMock())
+    instance._get_state_store = Mock(return_value=store)
+
+    instance._schedule_state_save()
+    instance._schedule_state_save()
+
+    assert instance._save_pending_publication is True
+    assert instance._save_task is None
+    instance._get_state_store.assert_not_called()
+    store.async_save.assert_not_awaited()
+
+    instance._generation_published = True
+    instance._replay_pending_state_save()
+    task = instance._save_task
+    instance._replay_pending_state_save()
+    instance._replay_pending_state_save()
+
+    assert instance._save_pending_publication is False
+    assert instance._save_task is task
+    await hass.async_block_till_done()
+    store.async_save.assert_awaited_once_with(instance.runtimes)
+
+
+async def test_delayed_save_rechecks_publication_immediately_before_write(
+        hass, monkeypatch):
+    from custom_components.meross_local_cloud import broker_adapter as module
+
+    monkeypatch.setattr(module, "SAVE_DELAY", 0.01)
+    instance = adapter(state="connected")
+    instance._hass = hass
+    instance._generation_published = True
+    instance.runtimes = {"u1": object()}
+    store = SimpleNamespace(async_save=AsyncMock())
+    instance._state_store = store
+
+    task = asyncio.create_task(instance._async_save_state())
+    await asyncio.sleep(0)
+    instance._generation_published = False
+    await task
+    store.async_save.assert_not_awaited()
+
+    instance._generation_published = True
+    instance._generation_abandoned = False
+    instance._stopping = False
+    task = asyncio.create_task(instance._async_save_state())
+    await asyncio.sleep(0)
+    instance._generation_abandoned = True
+    await task
+    store.async_save.assert_not_awaited()
+
+    monkeypatch.setattr(module, "SAVE_DELAY", 0.0)
+    instance._generation_abandoned = False
+    await instance._async_save_state()
+    store.async_save.assert_awaited_once_with(instance.runtimes)
+
+
+def test_new_instance_defaults_keep_save_and_reprobe_guards_closed():
+    instance = adapter(state="starting")
+    instance._hass = None
+    instance._save_task = None
+
+    assert instance._reject_reprobe() is False
+    assert instance._reject_concurrent_start() is False
+    instance._schedule_state_save()
+    assert instance._save_pending_publication is True
+    assert instance._save_task is None
+
+
+async def test_stop_cancels_delayed_save_before_other_cleanup_and_saves_once(hass):
+    instance = adapter(state="connected")
+    instance._hass = hass
+    instance._task = None
+    instance._generation_published = True
+    instance.schedulers = {}
+    instance.runtimes = {"u1": object()}
+    instance.descriptors = {"u1": {}}
+    instance._describe_reports = {"u1": describe_report()}
+    store = SimpleNamespace(async_save=AsyncMock())
+    instance._state_store = store
+    events = []
+
+    async def delayed_save():
+        try:
+            await asyncio.sleep(30)
+        finally:
+            events.append("save_cancelled")
+
+    async def watch():
+        try:
+            await asyncio.sleep(30)
+        finally:
+            events.append("watch_cancelled")
+            await asyncio.sleep(0)
+
+    instance._save_task = asyncio.create_task(delayed_save())
+    instance._watch_task = asyncio.create_task(watch())
+    await asyncio.sleep(0)
+
+    await instance.async_stop()
+
+    assert events[:2] == ["save_cancelled", "watch_cancelled"]
+    assert instance._save_task is None
+    assert instance._watch_task is None
+    store.async_save.assert_awaited_once_with(instance.runtimes)
+
+
+async def test_stop_rejects_save_requests_emitted_during_cleanup(hass, monkeypatch):
+    from custom_components.meross_local_cloud import broker_adapter as module
+
+    monkeypatch.setattr(module, "SAVE_DELAY", 0.0)
+    instance = adapter(state="connected")
+    instance._hass = hass
+    instance._task = None
+    instance._save_task = None
+    instance._generation_published = True
+    instance.runtimes = {"u1": object()}
+    instance.descriptors = {"u1": {}}
+    instance._describe_reports = {"u1": describe_report()}
+    store = SimpleNamespace(async_save=AsyncMock())
+    instance._state_store = store
+
+    class Scheduler:
+        async def async_stop(self):
+            instance._schedule_state_save()
+            await asyncio.sleep(0)
+
+    instance.schedulers = {"u1": Scheduler()}
+    await instance.async_stop()
+    await hass.async_block_till_done()
+
+    assert instance._save_task is None
+    assert getattr(instance, "_save_pending_publication", False) is False
+    store.async_save.assert_awaited_once_with(instance.runtimes)

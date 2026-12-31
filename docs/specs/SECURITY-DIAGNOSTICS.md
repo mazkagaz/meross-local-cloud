@@ -31,7 +31,7 @@ Le téléchargement des diagnostics contient :
   capabilities actifs, statut de couverture ;
 - le hash de couverture vérifié et l’état de la signature.
 
-### Observabilité describe (B1)
+### Observabilité describe (B1 + B2)
 
 Chaque appareil effectivement probé porte un objet `describe` lorsqu’un
 rapport existe, au même niveau que `clock` et `profile`. Cet export additif est
@@ -45,13 +45,15 @@ L’objet contient exactement cinq champs :
   `empty` exige un mapping `ability` présent et vide, tandis qu’un mapping
   absent ou malformed donne `failed` ;
 - `source` : `ability` si un mapping exploitable est présent, `null` sinon ;
-- `attempts` : nombre d’appels `async_describe` dans le probe courant, reset à
-  chaque probe — en B1, un appel par appareil, sans compter les trames internes
-  System.All/System.Ability de `async_identify()` ;
-- `latency_ms` : durée de l’appel mesurée avec une horloge monotone, en
-  millisecondes entières ;
-- `error_category` : toujours présent, `null` pour ok/empty, sinon `timeout`,
-  `describe_error`, `ability_missing` ou `ability_invalid`.
+- `attempts` : nombre d’appels `async_describe` de haut niveau dans le probe
+  courant, reset à chaque probe — de un à quatre en B2, sans compter les trames
+  internes System.All/System.Ability de `async_identify()` ;
+- `latency_ms` : durée totale du workflow appareil mesurée avec une horloge
+  monotone, retries et attentes de backoff/jitter inclus, en millisecondes
+  entières ;
+- `error_category` : toujours présent, `null` pour ok/empty et après un succès
+  obtenu au retry ; en échec final, catégorie stable du dernier échec :
+  `timeout`, `describe_error`, `ability_missing` ou `ability_invalid`.
 
 Aucun payload MQTT brut ni texte d’exception n’est exporté. L’état failed est
 une observation et ne change pas le matching : un échec de l’appel laisse
@@ -61,11 +63,29 @@ ability absente/malformed conserve son traitement actuel.
 Le rapport est réinitialisé à chaque nouveau probe et supprimé à l’arrêt, au
 forget et à l’unbind. Au reconnect MQTT sans nouveau describe, la dernière
 mesure est conservée : elle décrit la dernière tentative terminée, pas une
-preuve de fraîcheur MQTT.
+preuve de fraîcheur MQTT. Lors d’un rollback global pré-commit, les rapports
+terminés restent disponibles comme dernières observations et les entrées
+incomplètes sont supprimées ; le probe suivant les réinitialise. Un échec final
+ne lance pas de retry individuel infini en arrière-plan : le rapport failed est
+conservé jusqu’au prochain probe et le retry global de startup PR #96 reste
+inchangé.
 
-`abilities_partial`, le retry/timing/parallélisme et le fallback
-digest/`allow_unknown_abilities` ne sont pas livrés par B1 ; leurs exigences
-canoniques restent ouvertes dans `BACKEND-PROFILE.md`.
+Le résumé `profile_backend` expose `generation_published`. Ce booléen signifie
+que le commit de la génération est engagé, pas que tous les callbacks de
+publication ont réussi. Après le commit, une erreur des étapes `ready`,
+`catalog_watch` ou `changed` conserve la génération et ses ressources, laisse
+l’adapter en `connected` dégradé avec la première catégorie stable
+`publication degraded after commit: <step>; reload required`, et ne déclenche
+ni rollback ni retry automatique : un reload de l’entrée est requis. Les
+exceptions déjà contenues par les listeners `ready` conservent leur comportement
+best-effort et ne renseignent pas `last_error`. Une erreur du rejeu de
+sauvegarde est enregistrée comme dégradation `ready` mais ne supprime pas la
+publication `_notify_ready()`.
+
+`abilities_partial` et le fallback digest/`allow_unknown_abilities` restent
+ouverts dans B3 ; leurs exigences canoniques sont dans `BACKEND-PROFILE.md`.
+Le retry/timing/parallélisme B2 est livré et sa politique est détaillée dans ce
+même document.
 
 ## Règles
 

@@ -32,7 +32,7 @@ class FakeTransport:
     async def async_connect(self):
         return None
 
-    async def async_describe(self, device_uuid):
+    async def async_describe(self, device_uuid, *, timeout=None):
         return DeviceDescriptor(PAYLOAD)
 
     async def async_stop(self):
@@ -348,9 +348,9 @@ async def test_adapter_isolates_a_descriptor_failure():
     class FailingTransport(FakeTransport):
         calls = 0
 
-        async def async_describe(self, device_uuid):
+        async def async_describe(self, device_uuid, *, timeout=None):
             FailingTransport.calls += 1
-            raise TimeoutError("GET Appliance.System.All")
+            raise RuntimeError("GET Appliance.System.All")
 
     coordinator = SimpleNamespace(
         credentials=SimpleNamespace(user_id="1", key="key", token="t"),
@@ -446,3 +446,46 @@ def test_profile_sensor_uses_a_compact_summary():
     assert attributes["registry_error_count"] == 1
     assert attributes["skipped_profile_count"] == 1
     assert len(json.dumps(attributes, separators=(",", ":"))) < 16384
+
+
+async def test_describe_transport_propagates_explicit_and_default_timeouts():
+    from custom_components.meross_local_cloud.broker_transport import (
+        BrokerMqttTransport,
+    )
+
+    client = SimpleNamespace(
+        async_identify=AsyncMock(return_value=DeviceDescriptor(PAYLOAD)),
+        shutdown=lambda: None)
+    transport = BrokerMqttTransport(
+        "localhost", 2001, "1", "key", None, None)
+    transport._device_client = lambda device_uuid: client
+
+    await transport.async_describe("u1", timeout=30.0)
+    await transport.async_describe("u1")
+
+    assert [call.kwargs["timeout"]
+            for call in client.async_identify.await_args_list] == [30.0, 15]
+
+
+async def test_vendor_identify_passes_timeout_to_all_and_ability_requests():
+    from custom_components.meross_local_cloud.vendor.merossclient.client import (
+        AbstractClient,
+    )
+    from custom_components.meross_local_cloud.vendor.merossclient.protocol import (
+        namespaces as mn,
+    )
+
+    class Response:
+        def check(self):
+            return SimpleNamespace(payload={})
+
+    request = AsyncMock(side_effect=[Response(), Response()])
+    client = SimpleNamespace(async_request=request)
+
+    descriptor = await AbstractClient.async_identify(client, timeout=30.0)
+
+    assert descriptor.payload == {}
+    assert [call.args[0] for call in request.await_args_list] == [
+        mn.Appliance_System_All, mn.Appliance_System_Ability]
+    assert [call.kwargs["timeout"] for call in request.await_args_list] == [
+        30.0, 30.0]

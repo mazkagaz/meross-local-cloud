@@ -461,8 +461,11 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
         ),
     )
     adapter = _adapter_with_model_profile(compiled)
+    retry_report = _describe_report(
+        abilities_state="abilities_failed", source=None, attempts=4,
+        latency_ms=120600, error_category="timeout")
     adapter.describe_diagnostics = lambda device_uuid: {
-        **_describe_report(),
+        **retry_report,
         "raw_error": secrets["token"],
     }
     hass.data[DOMAIN] = {
@@ -488,7 +491,8 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
     assert profile["subdevices"]["subdevice:0"]["name"] == "mts100"
     assert profile["subdevices"]["subdevice:0"]["entities"]["climate"][
         "capabilities"] == {"mode": {"type": "string"}}
-    assert result["devices"][0]["describe"] == _describe_report()
+    assert result["devices"][0]["describe"] == retry_report
+    assert result["devices"][0]["describe"]["attempts"] == 4
     assert "raw_error" not in result["devices"][0]["describe"]
     # No credential value leaks anywhere in the full payload.
     for value in secrets.values():

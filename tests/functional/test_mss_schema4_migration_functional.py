@@ -28,8 +28,8 @@ class MSS305Simulator(MSS310Simulator):
 class MSS110Simulator(MSS310Simulator):
     DEVICE_TYPE = "mss110"
 
-    async def async_describe(self, device_uuid):
-        descriptor = await super().async_describe(device_uuid)
+    async def async_describe(self, device_uuid, *, timeout=None):
+        descriptor = await super().async_describe(device_uuid, timeout=timeout)
         descriptor.ability.pop("Appliance.Control.Electricity", None)
         return descriptor
 

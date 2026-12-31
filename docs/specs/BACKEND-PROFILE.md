@@ -73,11 +73,27 @@ modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
 
 ### Abilities et exceptions
 
-- describe avec timeout 15 s, 3 tentatives (1/3/9 s, jitter), escalade 30 s
-  pour l’appareil concerné, describes en parallèle borné ;
-- états distincts : `abilities_ok`, `abilities_empty`, `abilities_failed`,
-  `abilities_partial` ;
-- fallback digest, puis `allow_unknown_abilities` opt-in ;
+- B2 livré : le retry est limité à `TimeoutError`, directement ou dans la
+  chaîne explicite `__cause__` avec garde de cycle ; `__context__` n’est pas
+  suivi par défaut. Les autres erreurs, les descripteurs empty/missing/malformed
+  et `CancelledError` ne déclenchent aucun retry ;
+- chaque appareil reçoit au maximum quatre appels de haut niveau, avec timeouts
+  15/30/30/30 s et attentes 1/3/9 s multipliées par un jitter injectable de
+  0,8 à 1,2 (±20 %) ; le timeout couvre la succession complète System.All +
+  System.Ability via `async_identify(timeout=...)` ;
+- la déduplication conserve la première occurrence de chaque UUID avant le
+  calcul du budget et la création des workers ; les appareils hors ligne ou sans
+  attribut `online` restent inclus. Quatre workflows appareil au maximum,
+  backoff inclus, et tentatives strictement séquentielles pour un même UUID ;
+- le budget describe vaut `ceil(N_uniques / 4) × 120,6 s` ; N=0 ne crée aucun
+  worker ni contexte `asyncio.timeout(0)`. Les enveloppes pré-describe et
+  post-describe sont indépendantes, 20 s chacune. Seule l’expiration constatée
+  par `asyncio.timeout.expired()` produit une catégorie d’enveloppe ; un
+  `TimeoutError` levé par l’opération dans un contexte non expiré reste une
+  erreur `timeout` ordinaire, sans fausse catégorie de budget ;
+- états livrés : `abilities_ok`, `abilities_empty`, `abilities_failed` ;
+  `abilities_partial`, le fallback digest et `allow_unknown_abilities` opt-in
+  restent à arbitrer dans B3 ;
 - les exceptions signées du profil sont appliquées avant l’activation ;
 - une ability vide ou un describe échoué ne doit pas être masqué par une
   exception.
@@ -93,7 +109,17 @@ modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
 ## Persistance d’état
 
 - Les valeurs brutes du runtime sont sauvegardées dans le Store HA
-  (`meross_local_cloud.runtime_state`), de façon différée et à l’arrêt propre.
+  (`meross_local_cloud.runtime_state`), de façon différée et à l’arrêt propre,
+  uniquement pour une génération dont le commit est engagé. Aucune écriture
+  Store n’a lieu pour une génération tentative, y compris lors d’un `async_stop`
+  ou d’une sauvegarde différée ; le drapeau est revérifié après `SAVE_DELAY`.
+  Les demandes pré-commit sont coalescées puis rejouées une seule fois après le
+  commit, sans perte ni double rejeu. À l’arrêt, la save différée est annulée et
+  attendue avant tout autre cleanup et avant la décision de persistance. Les
+  drapeaux `stopping` et `generation_abandoned` interdisent également toute
+  nouvelle demande et toute écriture différée pendant le cleanup, y compris
+  depuis un listener ; une erreur de rejeu post-commit est isolée et ne supprime
+  pas `_notify_ready()`.
 - Les champs de `state` et de `movement` sont persistés (moteur 2.6), notamment
   `onoff` pour les lumières dont l’état ON/OFF vient de `ToggleX`.
 - Elles sont restaurées au démarrage avant la création des entités, pour les
@@ -127,6 +153,51 @@ modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
   dispatché deux fois.
 - Les commandes passent par le transport puis rafraîchissent le namespace.
 
+## Génération, commit et publication
+
+- Les phases pré-describe, describe et post-describe ont des enveloppes
+  indépendantes. Les appels `_sync_unsupported_issues()`, `_start_schedulers()`
+  et `_async_sync_profile_updates()` restent pré-commit et hors de l’enveloppe
+  post-describe mesurée. Leur échec produit un rollback mémoire et le retry
+  global PR #96, jamais le chemin dégradé post-commit. Le rollback positionne
+  `state="error"` (ou `stopped` pour un stop) avant son premier `await` ;
+- le rollback D11-A est limité à la mémoire de l’adapter : notifications, MQTT,
+  unbind, issues et callbacks peuvent laisser des résidus externes documentés,
+  sans atomicité externe revendiquée. Les rapports describe terminés survivent
+  au rollback global ordinaire comme dernières observations ; les entrées
+  incomplètes sont retirées et aucun résultat n’est fabriqué pour un worker
+  interrompu. `_start_in_progress`, pris sans `await` à l’entrée d'`async_start()`
+  et relâché dans `finally`, sérialise tout le cycle public de probe, rollback et
+  commit ; `start_background()` et `_launch_start()` respectent la même garde.
+  `_active_start_task` permet à `async_stop()` d’annuler et d’attendre aussi un
+  `async_start()` direct non porté par `_task`. Des contrôles après les phases et
+  dans `_commit_generation()` refusent toute continuation quand `stopping` ou
+  `generation_abandoned` est vrai, même si la cancellation est avalée. Une garde
+  de rollback refuse aussi les appels pendant le cleanup et le drapeau publié est
+  revérifié après l’`await` : un probe déjà autorisé ne peut pas committer pendant
+  le rollback d’un autre cycle, et un rollback commencé avant un commit ne peut
+  jamais effacer la génération nouvellement publiée ;
+- `_async_probe()` sort de son contexte de timeout post-describe avant ces
+  effets pré-commit. Son retour est suivi directement par le commit synchrone,
+  sans `await` ni sortie de contexte résiduelle. Les tâches scheduler et
+  notification créées dans ce segment ne s’exécutent qu’avec
+  `_generation_published=True` ;
+- `_generation_published` est propre à chaque instance, faux à la construction,
+  et signifie « commit engagé », pas « tous les callbacks ont réussi ». Une fois
+  engagé, il n’est jamais repassé à faux : le rollback après commit est interdit,
+  et ni un stop ni un appel refusé ne le réinitialisent ; seul un nouvel adapter
+  créé par le reload de l’entrée repart à faux. Les gardes
+  couvrent `start_background`, `async_start`, `_launch_start` et le callback de
+  retry avant toute mutation ou création de tâche ;
+- après le commit, les exceptions de listeners déjà contenues par
+  `_notify_ready()`/`_notify_changed()` restent best-effort. Toute autre erreur
+  d’une étape `ready`, `catalog_watch` ou `changed` préserve la génération et
+  les ressources, continue les étapes suivantes best-effort, conserve la
+  première catégorie stable et laisse `state="connected"` explicitement dégradé
+  avec `last_error="publication degraded after commit: <step>; reload required"`.
+  Il n’y a ni rollback, ni retry automatique, ni `state="error"` terminal après
+  commit : un reload de l’entrée est requis.
+
 ## États dégradés
 
 | Cas | Comportement |
@@ -141,6 +212,8 @@ modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
 | catalogue indisponible | adapter en `error`, aucune entité |
 | signature invalide | catalogue refusé |
 | MQTT indisponible | adapter en `error` ou entités indisponibles |
+| timeout pré-describe, describe ou post-describe | rollback mémoire pré-commit, nettoyage des tâches/transport et retry global PR #96 |
+| erreur de publication après commit | génération conservée, `connected` dégradé avec catégorie stable, aucun retry automatique ; reload requis |
 | appareil hors ligne | entités indisponibles, retour automatique |
 | nouveau device | reload automatique de l’entrée |
 | reconnexion MQTT | rafale `devList` à 0/5/15/30 s, invalidation P3, refresh schedulers |
