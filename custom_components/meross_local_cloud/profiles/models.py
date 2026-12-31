@@ -278,19 +278,23 @@ class CompiledProfile:
     modules: Tuple[str, ...] = ()
     abilities: Tuple[str, ...] = ()
     module_behaviors: Tuple[Any, ...] = ()
+    # "applied" starts as the firmware-match result. For module "activate"
+    # records processed by _apply_module_activations() (capability activations
+    # are skipped), later module/entity validation may set it to False. It
+    # proves neither hardware support nor effective activation.
     exceptions: Tuple[Dict[str, Any], ...] = ()
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
-    # Raw/effective ability split. "abilities" is the device-reported snapshot
-    # taken at compile start, BEFORE profile exceptions are applied;
-    # "effective_abilities" is the set used for compilation, AFTER
-    # exceptions.abilities add/ignore (firmware-matched). It defaults to None
-    # so that constructions which do not know the split fall back to the raw
-    # snapshot in __post_init__; after construction it is always a tuple, never
-    # None. An explicit empty tuple stays empty: exceptions may legitimately
-    # discard every ability. "abilities_unknown" records that the caller passed
-    # abilities=None (device facts unknown): an empty "abilities" then means
-    # "unknown", not "no ability".
+    # Raw/effective ability split. For compiler-emitted profiles, "abilities"
+    # is the caller-supplied compiler input frozen BEFORE profile exceptions;
+    # it is not necessarily a device-reported runtime fact.
+    # "effective_abilities" is the set used for compilation AFTER exceptions.
+    # It defaults to None so constructions unaware of the split fall back to
+    # the raw snapshot in __post_init__. An explicit empty tuple stays empty.
+    # Compilers emit tuples, but __post_init__ does not enforce types for
+    # manual constructions or mocks. For compiler-emitted profiles,
+    # "abilities_unknown" records that the compiler received abilities=None;
+    # manual constructions and mocks can set the field independently.
     effective_abilities: Optional[Tuple[str, ...]] = None
     abilities_unknown: bool = False
 

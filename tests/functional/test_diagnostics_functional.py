@@ -2,7 +2,8 @@
 
 These exercise the real compilation path (compile_profile on a schema-4
 profile carrying an ability exception) wrapped in a real DeviceRuntime, then
-call async_get_config_entry_diagnostics end to end.
+call async_get_config_entry_diagnostics. The covered chain is compilation →
+DeviceRuntime → diagnostics export, not describe → adapter startup.
 """
 import json
 from pathlib import Path
@@ -62,7 +63,7 @@ def _compiled_runtime(uuid="uuid-1", abilities=("Appliance.Control.ToggleX",)):
 
 
 async def test_diagnostics_exports_real_compiled_profile(hass, ca_pem):
-    """End-to-end: a real compiled runtime is exported in the diagnostics."""
+    """Compilation → DeviceRuntime → diagnostics export of a real runtime."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -90,7 +91,7 @@ async def test_diagnostics_exports_real_compiled_profile(hass, ca_pem):
     result = await async_get_config_entry_diagnostics(hass, entry)
 
     profile = result["devices"][0]["profile"]
-    # abilities = the raw compile-start snapshot (device-reported), as a list.
+    # abilities = the raw caller-supplied compiler input, exported as a list.
     # The exception added ElectricityX: the raw snapshot is unchanged...
     assert isinstance(profile["abilities"], list)
     assert profile["abilities"] == ["Appliance.Control.ToggleX"]
@@ -108,7 +109,7 @@ async def test_diagnostics_exports_real_compiled_profile(hass, ca_pem):
 
 
 async def test_diagnostics_exports_unknown_abilities(hass, ca_pem):
-    """End-to-end: abilities=None exports empty raw + unknown flag + effective."""
+    """Direct compiler input None: compilation → runtime → diagnostics export."""
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={

@@ -84,9 +84,15 @@ def compile_profile(profile: ProfileMeta,
                     firmware: Optional[str] = None) -> CompiledProfile:
     """Compile one profile; entity errors stay isolated.
 
-    ``abilities`` filters declarations carrying a ``requires`` block. The
-    default is an empty set, so optional declarations are omitted when the
-    caller does not provide device facts.
+    For legacy compilation, ``abilities`` filters declarations carrying a
+    ``requires`` block; both None and an empty iterable filter with an empty
+    ability set, but only None sets ``abilities_unknown`` on compiler-emitted
+    profiles. Schema-4 compilation also short-circuits only capability-
+    admission filters based on ``observed_caps`` and/or ``requires_abilities``
+    in ``_candidate_capability``, ``_module_capabilities`` and
+    ``_select_capability``. Legacy ``requires`` checks on effective abilities
+    still apply; unknown does not change other existing controls, and not
+    every path implements all of them.
     """
     ability_set = frozenset(abilities or ())
     abilities_unknown = abilities is None

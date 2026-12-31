@@ -57,13 +57,21 @@ du broker et les descriptors MQTT.
 
 Un profil peut déclarer `optional: true` sur une entrée `modules` ;
 l’optionnalité appartient au profil, pas à la définition du module. Garde :
-moteur 3.4.0+, `profile.requires_engine: ">=3.4.0"`, périmètre v1 limité aux
-modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
+moteur 3.4.0+, `profile.requires_engine: ">=3.4.0"`. Le mécanisme d’admission
+technique accepte les modules à templates liés, notamment `meross.thermostat@3` ;
+le périmètre v1 de **gouvernance d’usage production** reste limité à
+`meross.toggle@3` et `meross.energy@3`. Une fixture thermostat synthétique
+exerce le mécanisme sans étendre ce périmètre de gouvernance.
 
 - le module est actif si tous ses groupes de capabilities sélectionnent un
   candidat ; inactif si au moins un groupe n’en sélectionne aucun ;
-- abilities inconnues (`abilities=None`) : module actif ; il s’agit d’une
-  sémantique de compilation, pas d’une autorisation de fallback runtime (D7) ;
+- pour les profils émis par le compilateur, `abilities_unknown` enregistre
+  `abilities=None`. En schéma 4, `None` court-circuite seulement les filtres
+  d’admission basés sur `observed_caps` et/ou `requires_abilities` dans
+  `_candidate_capability`, `_module_capabilities` et `_select_capability` ;
+  les `requires` legacy sur l’effectif restent appliqués. `unknown` ne modifie
+  pas les autres contrôles existants, sans prétendre que chaque chemin les
+  implémente tous : c’est une sémantique de compilation, pas un fallback runtime ;
 - les erreurs de configuration restent bloquantes, même pour un module
   inactif ;
 - module inactif : identités réservées sans compilation, absence de
@@ -102,18 +110,34 @@ modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
   faute de consommateur et de preuve. Toute observabilité du split
   System.All/System.Ability fera l’objet d’une spec additive et versionnée
   séparée, sans matching ;
-- les exceptions signées du profil sont appliquées avant l’activation ; une
-  ability vide ou un describe échoué ne doit pas être masqué par une exception.
-  Avant d’utiliser les exceptions comme substitut à `allow_unknown_abilities`,
-  le chemin describe empty/failed → matching → compilation
-  (exceptions `add`/`ignore`) → activation doit faire l’objet d’une décision
-  explicite et d’un test end-to-end. Repairs, namespaces tardifs et recompilation restent hors B3 (D8).
+- D6/D7 livrés dans le périmètre **O3 amendé** : les exceptions signées du
+  profil restent appliquées avant l’activation et le matching type-only est
+  inchangé. « Ne pas masquer » signifie visibilité du `profile` compilé et de
+  `describe`, pas interdiction d’activation par exception. La preuve HA
+  end-to-end couvre `async_start → describe → matching → compilation →
+  RuntimeContext/ready → async_add_entities → diagnostics` : empty/missing/
+  invalid matched conservent brut, effectif et `abilities_unknown` visibles ;
+  timeout/describe_error ne créent ni runtime, ni entité HA, ni `profile` ;
+- le brut de `adapter.descriptors` pour un descripteur non matché n’est **pas
+  exporté dans cet incrément**. Ce gap reste ouvert pour un cadrage
+  sécurité/spécification séparé ; les diagnostics ne lisent pas
+  `adapter.descriptors` ;
+- `exception.applied` commence comme résultat du filtrage firmware. Pour les
+  enregistrements `activate` de module traités par
+  `_apply_module_activations()` — activations de capabilities ignorées — une
+  validation ultérieure du module ou des entités peut le passer à `False`.
+  Il ne prouve ni support matériel ni activation effective. Repairs,
+  namespaces tardifs et recompilation restent hors B3 (D8).
 
 ### Diagnostics et couverture
 
-- le diagnostic expose abilities brutes/effectives, source, tentatives,
-  latence, exceptions appliquées, modules/capabilities actifs et statut de
-  couverture ;
+- le diagnostic expose le brut caller et l’effectif, `abilities_unknown` pour
+  les profils émis par le compilateur (les constructions manuelles/mocks peuvent
+  fixer le flag indépendamment), les records d’exceptions avec la sémantique
+  `applied` ci-dessus, les modules compilés et le rapport `describe` (source,
+  tentatives, latence). Les entités/sous-appareils sont un export parcimonieux
+  de quirks/capabilities non vides, pas un inventaire complet ; aucune lecture
+  de `adapter.descriptors` n’est ajoutée ;
 - le hash de couverture du manifeste est vérifié ;
 - une exception inutilisée ou un namespace `unknown` est signalé, sans spam.
 
