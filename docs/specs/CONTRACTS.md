@@ -17,8 +17,13 @@ Référence normative :
 - Le contrat API reste en version **1**.
 - Le catalogue reste en `schema_version: 2` ; les profils schéma 4 sont
   additifs et portent `requires_engine: ">=3.0"`.
-- Le manifeste moteur 3.0 expose modules, capabilities, contrats et hash de
-  couverture ; il est couvert par la signature Ed25519 du catalogue.
+- Le manifeste moteur expose modules et capabilities ; leurs entrées
+  portent un `contract_hash`. Le catalogue, manifeste inclus, est signé
+  Ed25519. Le paramètre optionnel `coverage_hash` n’est pas renseigné par le
+  builder du runtime broker actuel ; les champs additifs reçus et recopiés ne
+  sont pas pour autant validés. La signature prouve l’intégrité du payload
+  signé, pas la couverture sémantique. Le calcul et la vérification de couverture
+  restent la cible du chantier C (A4/S4-7) ;
 - Une intégration 4.1.x saute les profils schéma 4 et continue avec le
   schéma 3.
 - Aucun endpoint nouveau n’est requis en M1.
