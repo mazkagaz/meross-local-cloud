@@ -82,10 +82,17 @@ best-effort et ne renseignent pas `last_error`. Une erreur du rejeu de
 sauvegarde est enregistrée comme dégradation `ready` mais ne supprime pas la
 publication `_notify_ready()`.
 
-`abilities_partial` et le fallback digest/`allow_unknown_abilities` restent
-ouverts dans B3 ; leurs exigences canoniques sont dans `BACKEND-PROFILE.md`.
-Le retry/timing/parallélisme B2 est livré et sa politique est détaillée dans ce
-même document.
+`abilities_partial`, le fallback digest et `allow_unknown_abilities` ont été
+arbitrés dans B3 (D1–D10) : le sous-objet `describe` reste limité aux cinq
+champs et aux trois états documentés ci-dessus ; aucun fallback
+`payload.all.digest` ou `control` n’alimente le matching ou l’activation, et
+`allow_unknown_abilities` est différé. Le describe cloud est propriétaire du
+fait runtime de référence ; la persistance broker conserve ses consommateurs
+matching actuels. Toute observabilité additionnelle du split
+System.All/System.Ability fera l’objet d’une spec additive et versionnée
+séparée, sans matching. Les détails sont dans `BACKEND-PROFILE.md`.
+Le retry/timing/parallélisme B2 est livré et sa politique chiffrée est détaillée
+dans `BACKEND-PROFILE.md`.
 
 ## Règles
 

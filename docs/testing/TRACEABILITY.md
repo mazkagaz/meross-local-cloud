@@ -27,7 +27,12 @@ Exigences → spécification → décision → code → tests.
 | INT-S4-002 | Garde `requires_engine` et skip ancien moteur | BACKEND-PROFILE | ADR-0004 | `profiles/registry.py` | `test_profile_registry.py`, `test_broker_profiles_adapter.py` | F6 |
 | INT-S4-003 | Compatibilité broker 1.11/2.0 et intégration 5.0 | CONTRACTS | ADR-0004 | `broker_profiles.py`, docs | `test_contracts.py`, `test_broker_profiles_adapter.py` | F6, F8 |
 | INT-S4-004 | Diagnostics abilities/exceptions/couverture | SECURITY-DIAGNOSTICS | ADR-0004 | `diagnostics.py`, `broker_adapter.py` | `test_diagnostics.py` | F1 |
-| INT-S4-005 | Repairs abilities et dépréciation | CONFIG-REPAIRS | ADR-0004 | `repairs.py`, `missing_devices.py` | `test_repairs.py` | F7 |
+| INT-S4-005 | Repairs abilities (**propositions D8 non livrées, hors B3**) et dépréciation | CONFIG-REPAIRS | ADR-0004 | `repairs.py`, `missing_devices.py` | `test_repairs.py` | F7 |
+
+Note D8 : pour `INT-S4-005`, le volet repairs abilities n’est pas couvert par
+les colonnes code/tests actuelles et devra être spécifié et testé dans un
+chantier séparé. La partie dépréciation et les autres lignes sont inchangées
+par D10.
 
 ## Profile telemetry
 

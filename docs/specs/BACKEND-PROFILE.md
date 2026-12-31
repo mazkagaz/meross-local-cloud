@@ -62,7 +62,8 @@ modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
 
 - le module est actif si tous ses groupes de capabilities sélectionnent un
   candidat ; inactif si au moins un groupe n’en sélectionne aucun ;
-- abilities inconnues (`abilities=None`) : module actif ;
+- abilities inconnues (`abilities=None`) : module actif ; il s’agit d’une
+  sémantique de compilation, pas d’une autorisation de fallback runtime (D7) ;
 - les erreurs de configuration restent bloquantes, même pour un module
   inactif ;
 - module inactif : identités réservées sans compilation, absence de
@@ -92,11 +93,21 @@ modules à templates liés (`meross.toggle@3`, `meross.energy@3`).
   `TimeoutError` levé par l’opération dans un contexte non expiré reste une
   erreur `timeout` ordinaire, sans fausse catégorie de budget ;
 - états livrés : `abilities_ok`, `abilities_empty`, `abilities_failed` ;
-  `abilities_partial`, le fallback digest et `allow_unknown_abilities` opt-in
-  restent à arbitrer dans B3 ;
-- les exceptions signées du profil sont appliquées avant l’activation ;
-- une ability vide ou un describe échoué ne doit pas être masqué par une
-  exception.
+- B3 arbitré (D1–D10, 2026-12-31) : la référence est la décision C
+  « exceptions signées + diagnostics ». Le describe cloud est propriétaire du
+  fait runtime ; la persistance broker de `System.Ability` reste une observation
+  distincte, avec ses consommateurs matching broker actuels. `abilities_partial` n’est pas acté sans prédicat
+  mesurable et consommateur ; aucun fallback `payload.all.digest`/`control`
+  n’alimente le matching ou l’activation ; `allow_unknown_abilities` est différé
+  faute de consommateur et de preuve. Toute observabilité du split
+  System.All/System.Ability fera l’objet d’une spec additive et versionnée
+  séparée, sans matching ;
+- les exceptions signées du profil sont appliquées avant l’activation ; une
+  ability vide ou un describe échoué ne doit pas être masqué par une exception.
+  Avant d’utiliser les exceptions comme substitut à `allow_unknown_abilities`,
+  le chemin describe empty/failed → matching → compilation
+  (exceptions `add`/`ignore`) → activation doit faire l’objet d’une décision
+  explicite et d’un test end-to-end. Repairs, namespaces tardifs et recompilation restent hors B3 (D8).
 
 ### Diagnostics et couverture
 
