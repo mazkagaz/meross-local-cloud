@@ -375,7 +375,11 @@ async def test_diagnostics_profile_export_absent_without_compiled_runtime(
     assert "profile" not in result["devices"][0]
 
 
-async def test_diagnostics_never_reads_adapter_descriptors(hass, ca_pem):
+@pytest.mark.parametrize(
+    "runtime_present", [False, True],
+    ids=["without-runtime", "with-runtime"])
+async def test_diagnostics_never_reads_adapter_descriptors(
+        hass, ca_pem, runtime_present):
     """The deferred unmatched raw export must not read adapter.descriptors."""
     class Adapter(SimpleNamespace):
         @property
@@ -395,8 +399,16 @@ async def test_diagnostics_never_reads_adapter_descriptors(hass, ca_pem):
         uuid="uuid-1", name="prise", device_type="mss310",
         online=True, firmware="7.6.20", hardware="7.0.0")
     coordinator = SimpleNamespace(data={"uuid-1": device})
+    runtimes = {}
+    if runtime_present:
+        runtimes = {
+            "uuid-1": SimpleNamespace(
+                profile=CompiledProfile(
+                    profile_id="test", version="1", schema_version=4,
+                    abilities=("Appliance.Control.ToggleX",))),
+        }
     adapter = Adapter(
-        runtimes={},
+        runtimes=runtimes,
         summary=lambda: {"state": "connected"},
         clock_diagnostics=lambda device_uuid: None,
     )
@@ -407,7 +419,12 @@ async def test_diagnostics_never_reads_adapter_descriptors(hass, ca_pem):
 
     result = await async_get_config_entry_diagnostics(hass, entry)
 
-    assert "profile" not in result["devices"][0]
+    device_result = result["devices"][0]
+    if runtime_present:
+        assert device_result["profile"]["abilities"] == [
+            "Appliance.Control.ToggleX"]
+    else:
+        assert "profile" not in device_result
 
 
 async def test_diagnostics_profile_export_tolerates_adapter_without_runtimes(
