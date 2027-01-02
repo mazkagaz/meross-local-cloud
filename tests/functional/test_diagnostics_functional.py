@@ -37,8 +37,18 @@ def auto_enable_custom_integrations(enable_custom_integrations):
     yield
 
 
-def _compiled_runtime(uuid="uuid-1", abilities=("Appliance.Control.ToggleX",)):
+def _compiled_runtime(uuid="uuid-1", abilities=("Appliance.Control.ToggleX",),
+                      activate=False):
     """Compile a real schema-4 profile (with an ability exception) and wrap it."""
+    exception = {
+        "ability": "Appliance.Control.ElectricityX",
+        "reason": "fixture",
+        "evidence": {"kind": "test", "id": "x"},
+        "firmware": ">=7.6.20 <8.0",
+    }
+    if activate:
+        exception.update({
+            "activate": "meross.toggle", "entities": ["switch"]})
     profile = ProfileMeta(
         id="test.diag", version="1", source="test", digest=None,
         requires_engine=">=3.3",
@@ -50,12 +60,7 @@ def _compiled_runtime(uuid="uuid-1", abilities=("Appliance.Control.ToggleX",)):
             "entities": [{"key": "switch", "platform": "switch", "channel": 0}],
             "modules": [{"name": "meross.toggle", "version": "2",
                          "options": {"entity": "switch"}}],
-            "exceptions": {"abilities": {"add": [{
-                "ability": "Appliance.Control.ElectricityX",
-                "reason": "fixture",
-                "evidence": {"kind": "test", "id": "x"},
-                "firmware": ">=7.6.20 <8.0",
-            }]}},
+            "exceptions": {"abilities": {"add": [exception]}},
         })
     compiled = compile_profile(profile, abilities, firmware="7.7.0")
     assert compiled.errors == [], compiled.errors
@@ -73,7 +78,7 @@ async def test_diagnostics_exports_real_compiled_profile(hass, ca_pem):
         },
     )
     entry.add_to_hass(hass)
-    runtime = _compiled_runtime("uuid-1")
+    runtime = _compiled_runtime("uuid-1", activate=True)
     device = BrokerDeviceInfo(
         uuid="uuid-1", name="prise", device_type="mss310",
         online=True, firmware="7.7.0", hardware="7.0.0")
@@ -103,9 +108,25 @@ async def test_diagnostics_exports_real_compiled_profile(hass, ca_pem):
     assert isinstance(profile["exceptions"], list)
     assert len(profile["exceptions"]) == 1
     record = profile["exceptions"][0]
-    assert isinstance(record, dict)
-    assert record["target"] == "Appliance.Control.ElectricityX"
-    assert record["applied"] is True
+    assert record == {
+        "kind": "ability",
+        "target": "Appliance.Control.ElectricityX",
+        "action": "add",
+        "firmware": ">=7.6.20 <8.0",
+        "evidence": {"kind": "test", "id": "x"},
+        "activate": "meross.toggle",
+        "entities": ["switch"],
+        "reason": "fixture",
+        "applied": True,
+        "record_version": 2,
+        "module_validation": {
+            "status": "valid",
+            "reason": None,
+            "entities": [{"key": "switch", "status": "present"}],
+        },
+    }
+    assert "used_by" not in record
+    assert profile["modules"] == ["meross.toggle@2"]
 
 
 async def test_diagnostics_exports_unknown_abilities(hass, ca_pem):
@@ -198,6 +219,9 @@ async def test_diagnostics_exports_m3_light_modules_and_exceptions(
     assert "subdevices" not in profile
     records = profile["exceptions"]
     assert len(records) == 5
+    assert all(record["record_version"] == 2 for record in records)
+    assert all("used_by" not in record for record in records)
+    assert all("module_validation" not in record for record in records)
     dummy_x = next(
         r for r in records if r["target"] == "Appliance.Control.DummyX")
     assert dummy_x["applied"] is True

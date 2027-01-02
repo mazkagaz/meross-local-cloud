@@ -491,6 +491,11 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
             "kind": "ability", "target": "Appliance.Control.ElectricityX",
             "action": "add", "reason": "fixture",
             "evidence": {"kind": "test", "id": "x"}, "applied": True,
+            "record_version": 2,
+            "module_validation": {
+                "status": "valid", "reason": None,
+                "entities": [{"key": "cover", "status": "present"}],
+            },
         },),
         entities={
             "cover": EntitySpec(
@@ -535,6 +540,12 @@ async def test_diagnostics_compiled_profile_export_is_json_safe_and_redacted(
         "Appliance.Control.ToggleX", "Appliance.Control.ElectricityX"]
     assert profile["abilities_unknown"] is False
     assert isinstance(profile["exceptions"], list)
+    assert profile["exceptions"][0]["record_version"] == 2
+    assert profile["exceptions"][0]["module_validation"] == {
+        "status": "valid", "reason": None,
+        "entities": [{"key": "cover", "status": "present"}],
+    }
+    assert "used_by" not in profile["exceptions"][0]
     assert profile["modules"] == ["meross.cover@2"]
     assert profile["entities"]["cover"]["quirks"] == [
         {"name": "calibration", "version": "1"}]
@@ -781,3 +792,178 @@ async def test_diagnostics_exports_describe_without_runtime_and_omits_missing(
     assert "describe" not in second_result
     assert "profile" not in second_result
 
+
+
+async def test_d2b_diagnostics_compiled_v2_export_is_additive_and_detached(
+        hass, ca_pem):
+    from custom_components.meross_local_cloud.profiles.compiler import (
+        compile_profile)
+    from custom_components.meross_local_cloud.profiles.models import (
+        ProfileMeta)
+
+    compiled = compile_profile(
+        ProfileMeta(
+            id="test.d2b.diagnostics", version="1", source="test",
+            digest=None, requires_engine=">=3.3",
+            data={
+                "schema_version": 4,
+                "profile": {
+                    "id": "test.d2b.diagnostics", "version": "1",
+                    "requires_engine": ">=3.3",
+                },
+                "match": {"type": ["test"]},
+                "entities": [],
+                "modules": [],
+                "exceptions": {"abilities": {"add": [{
+                    "ability": "Appliance.Test",
+                    "reason": "compiled provenance",
+                    "evidence": {"nested": {"items": [1]}},
+                }]}},
+            }),
+        [], firmware="7.7.0")
+    assert compiled.errors == []
+    source = compiled.exceptions[0]
+
+    exported_profile = await _exported_profile(
+        hass, ca_pem, _adapter_with_model_profile(compiled))
+
+    assert set(exported_profile) == {
+        "abilities", "effective_abilities", "abilities_unknown",
+        "exceptions", "modules",
+    }
+    exported = exported_profile["exceptions"][0]
+    assert exported == source
+    assert exported is not source
+    assert exported["record_version"] == 2
+    assert exported["reason"] == "compiled provenance"
+    assert "used_by" not in exported
+    assert "module_validation" not in exported
+
+    exported["evidence"]["nested"]["items"].append("payload")
+    exported["reason"] = "payload mutation"
+    assert source["evidence"] == {"nested": {"items": [1]}}
+    assert source["reason"] == "compiled provenance"
+
+    source["evidence"]["nested"]["items"].append("source")
+    source["reason"] = "source mutation"
+    assert exported["evidence"] == {
+        "nested": {"items": [1, "payload"]}}
+    assert exported["reason"] == "payload mutation"
+
+
+async def test_d2b_diagnostics_manual_v2_preserves_content_with_deep_copy(
+        hass, ca_pem):
+    source = {
+        "kind": "ability",
+        "target": "Appliance.Manual",
+        "action": "add",
+        "firmware": None,
+        "evidence": {"nested": {"items": [1]}},
+        "activate": None,
+        "entities": ["switch"],
+        "reason": "manual direct",
+        "applied": True,
+        "record_version": 2,
+        "used_by": ["manual.consumer"],
+        "module_validation": {
+            "status": "partial",
+            "reason": "optional_entity_absent",
+            "entities": [{
+                "key": "switch", "status": "present",
+                "extra": {"nested": [2]},
+            }],
+            "extra": {"keep": [3]},
+        },
+    }
+    compiled = CompiledProfile(
+        profile_id="test.manual", version="1", schema_version=4,
+        exceptions=(source,))
+
+    exported_profile = await _exported_profile(
+        hass, ca_pem, _adapter_with_model_profile(compiled))
+    exported = exported_profile["exceptions"][0]
+
+    assert exported == source
+    assert exported is not source
+    assert exported["used_by"] == ["manual.consumer"]
+    assert exported["module_validation"] == source["module_validation"]
+    assert exported["module_validation"] is not source["module_validation"]
+
+    exported["used_by"].append("payload")
+    exported["module_validation"]["entities"][0]["extra"]["nested"].append(4)
+    exported["module_validation"]["extra"]["keep"].append(5)
+    assert source["used_by"] == ["manual.consumer"]
+    assert source["module_validation"]["entities"][0]["extra"] == {
+        "nested": [2]}
+    assert source["module_validation"]["extra"] == {"keep": [3]}
+
+    source["evidence"]["nested"]["items"].append("source")
+    source["module_validation"]["entities"][0]["key"] = "changed"
+    assert exported["evidence"] == {"nested": {"items": [1]}}
+    assert exported["module_validation"]["entities"][0]["key"] == "switch"
+
+
+@pytest.mark.parametrize("version", ["missing", 1, None, "2", 2.0])
+async def test_d2b_diagnostics_legacy_and_unknown_keep_shallow_export(
+        hass, ca_pem, version):
+    record = {
+        "kind": "ability",
+        "target": "Appliance.Manual",
+        "action": "add",
+        "reason": "shallow compatibility",
+        "evidence": {"nested": []},
+        "used_by": ["manual.consumer"],
+        "module_validation": {"status": "valid", "entities": []},
+    }
+    if version != "missing":
+        record["record_version"] = version
+    compiled = CompiledProfile(
+        profile_id="test.shallow", version="1", schema_version=4,
+        exceptions=(record,))
+
+    exported_profile = await _exported_profile(
+        hass, ca_pem, _adapter_with_model_profile(compiled))
+    exported = exported_profile["exceptions"][0]
+
+    assert exported == record
+    assert exported is not record
+    assert exported["evidence"] is record["evidence"]
+    assert exported["used_by"] is record["used_by"]
+    assert exported["module_validation"] is record["module_validation"]
+    if version == "missing":
+        assert "record_version" not in exported
+    else:
+        assert exported["record_version"] == version
+        assert type(exported["record_version"]) is type(version)
+
+    exported["evidence"]["nested"].append("payload")
+    assert record["evidence"]["nested"] == ["payload"]
+
+
+class _D2BDiagnosticsExplodingCopy:
+    def __deepcopy__(self, memo):
+        raise LookupError("d2b diagnostics copy failure")
+
+
+async def test_d2b_diagnostics_deepcopy_failure_propagates_without_payload(
+        hass, ca_pem):
+    exploding = _D2BDiagnosticsExplodingCopy()
+    source = {
+        "record_version": 2,
+        "reason": "manual direct",
+        "evidence": exploding,
+        "used_by": ["preserved"],
+    }
+    compiled = CompiledProfile(
+        profile_id="test.exploding", version="1", schema_version=4,
+        exceptions=(source,))
+    payload = None
+
+    with pytest.raises(LookupError, match="d2b diagnostics copy failure"):
+        payload = await _exported_profile(
+            hass, ca_pem, _adapter_with_model_profile(compiled))
+
+    assert payload is None
+    assert compiled.exceptions == (source,)
+    assert source["evidence"] is exploding
+    assert source["used_by"] == ["preserved"]

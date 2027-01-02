@@ -1,6 +1,7 @@
 """Schema 4 compiler: entity modules + shared capabilities."""
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import replace
 import re
 from typing import Any, Dict, Iterable, Mapping, Optional
@@ -32,6 +33,7 @@ from .entity_modules import (
     ModuleBuild,
 )
 from .models import (
+    EXCEPTION_RECORD_VERSION,
     CommandSpec,
     CompiledProfile,
     EnergyMeter,
@@ -42,6 +44,7 @@ from .models import (
     frozen_uid,
     ProfileMeta,
     StateSpec,
+    exception_record_contract,
 )
 
 
@@ -191,6 +194,24 @@ def _capability_admission(
     return set(capability.requires_abilities).issubset(abilities)
 
 
+def _exception_record(
+        kind: str, target: str, action: str, entry: Mapping[str, Any],
+        matched: bool) -> Dict[str, Any]:
+    """Build one detached V2 record without running late validation."""
+    provenance = deepcopy({
+        key: entry.get(key)
+        for key in ("firmware", "evidence", "activate", "entities", "reason")
+    })
+    return {
+        "kind": kind,
+        "target": target,
+        "action": action,
+        **provenance,
+        "applied": matched,
+        "record_version": EXCEPTION_RECORD_VERSION,
+    }
+
+
 def _namespace_exceptions(
         data: Mapping[str, Any], errors: list,
         firmware: Optional[str] = None,
@@ -219,17 +240,8 @@ def _namespace_exceptions(
                 entry.get("firmware"), firmware, errors=errors,
                 path=f"exceptions.namespaces.{action}[{index}].firmware")
             if records is not None:
-                records.append({
-                    "kind": "namespace",
-                    "target": entry["namespace"],
-                    "action": action,
-                    "firmware": entry.get("firmware"),
-                    "evidence": entry.get("evidence"),
-                    "activate": entry.get("activate"),
-                    "entities": entry.get("entities"),
-                    "reason": entry.get("reason"),
-                    "applied": matched,
-                })
+                records.append(_exception_record(
+                    "namespace", entry["namespace"], action, entry, matched))
             if not matched:
                 continue
             if action == "observe":
@@ -1060,17 +1072,8 @@ def _compile_exceptions(
                 entry.get("firmware"), firmware, errors=errors,
                 path=f"exceptions.abilities.{action}[{index}].firmware")
             if records is not None:
-                records.append({
-                    "kind": "ability",
-                    "target": entry["ability"],
-                    "action": action,
-                    "firmware": entry.get("firmware"),
-                    "evidence": entry.get("evidence"),
-                    "activate": entry.get("activate"),
-                    "entities": entry.get("entities"),
-                    "reason": entry.get("reason"),
-                    "applied": matched,
-                })
+                records.append(_exception_record(
+                    "ability", entry["ability"], action, entry, matched))
             if not matched:
                 continue
             if action == "add":
@@ -1082,6 +1085,130 @@ def _compile_exceptions(
     if not isinstance(namespaces_section, dict):
         errors.append("exceptions.namespaces must be an object")
     return ignored_abilities
+
+
+def _apply_legacy_activation(
+        record: Dict[str, Any], activate: str,
+        declared: Dict[str, EntityModuleDefinition], compiled: CompiledProfile,
+        inactive_modules: Optional[frozenset[str]]) -> None:
+    """Preserve the historical manual/legacy record contract."""
+    module = declared.get(activate)
+    if module is None:
+        compiled.errors.append(
+            f"exception activate: module {activate!r} is not declared")
+        record["applied"] = False
+        record["reason"] = "module not declared"
+        return
+    entities = record.get("entities")
+    if (not isinstance(entities, (list, tuple)) or not entities
+            or not all(isinstance(item, str) for item in entities)):
+        compiled.errors.append(
+            f"exception activate {activate!r}: entities are required")
+        record["applied"] = False
+        record["reason"] = "invalid entities"
+        return
+    templates = {item.key: item for item in module.entities}
+    inactive = activate in (inactive_modules or frozenset())
+    for key in entities:
+        if key not in templates:
+            compiled.errors.append(
+                f"exception activate {activate!r}: entity {key!r} "
+                "is not declared")
+            record["applied"] = False
+            record["reason"] = "entity not declared"
+        elif inactive:
+            compiled.errors.append(
+                f"exception activate {activate!r}: entity {key!r} "
+                "is not active")
+            record["applied"] = False
+            record["reason"] = "entity not active"
+        elif key not in compiled.entities:
+            if templates[key].optional:
+                record["reason"] = "optional entity absent"
+            else:
+                compiled.errors.append(
+                    f"exception activate {activate!r}: entity {key!r} "
+                    "is not active")
+                record["applied"] = False
+                record["reason"] = "entity not active"
+    record["used_by"] = [activate]
+
+
+def _validate_module_activation_v2(
+        record: Dict[str, Any], activate: str,
+        declared: Dict[str, EntityModuleDefinition], compiled: CompiledProfile,
+        inactive_modules: Optional[frozenset[str]]) -> Dict[str, Any]:
+    """Validate late module/entities without mutating root provenance."""
+    module = declared.get(activate)
+    if module is None:
+        compiled.errors.append(
+            f"exception activate: module {activate!r} is not declared")
+        return {
+            "status": "error",
+            "reason": "module_not_declared",
+            "entities": [],
+        }
+    entities = record.get("entities")
+    if (not isinstance(entities, (list, tuple)) or not entities
+            or not all(isinstance(item, str) for item in entities)):
+        compiled.errors.append(
+            f"exception activate {activate!r}: entities are required")
+        return {
+            "status": "error",
+            "reason": "invalid_entities",
+            "entities": [],
+        }
+
+    templates = {item.key: item for item in module.entities}
+    inactive = activate in (inactive_modules or frozenset())
+    results = []
+    first_error = None
+    for key in entities:
+        category = None
+        if key not in templates:
+            status = "not_declared"
+            category = "entity_not_declared"
+        elif inactive:
+            status = "not_active"
+            category = "entity_not_active"
+        elif key not in compiled.entities:
+            if templates[key].optional:
+                status = "optional_absent"
+            else:
+                status = "not_active"
+                category = "entity_not_active"
+        else:
+            status = "present"
+        results.append({"key": key, "status": status})
+        if category is not None and first_error is None:
+            first_error = category
+        if status == "not_declared":
+            compiled.errors.append(
+                f"exception activate {activate!r}: entity {key!r} "
+                "is not declared")
+        elif status == "not_active":
+            compiled.errors.append(
+                f"exception activate {activate!r}: entity {key!r} "
+                "is not active")
+
+    if first_error is not None:
+        status = "error"
+        reason = first_error
+    elif any(item["status"] == "present" for item in results) and any(
+            item["status"] == "optional_absent" for item in results):
+        status = "partial"
+        reason = "optional_entity_absent"
+    elif all(item["status"] == "optional_absent" for item in results):
+        status = "noop"
+        reason = "optional_entity_absent"
+    else:
+        status = "valid"
+        reason = None
+    return {
+        "status": status,
+        "reason": reason,
+        "entities": results,
+    }
 
 
 def _apply_module_activations(
@@ -1100,55 +1227,41 @@ def _apply_module_activations(
             declared[str(name)] = module
     capability_names = {
         item["name"] for item in (capabilities.manifest() if capabilities else ())}
-    records = [dict(item) for item in compiled.exceptions]
-    for record in records:
+
+    # Copy every record before validation or error emission. A deepcopy
+    # failure therefore leaves compiled.errors and compiled.exceptions intact.
+    copied_records = []
+    for item in compiled.exceptions:
+        contract = exception_record_contract(item)
+        if contract == "v2":
+            record = deepcopy(item)
+            record.pop("used_by", None)
+            record.pop("module_validation", None)
+        else:
+            record = dict(item)
+        copied_records.append((contract, record))
+
+    records = []
+    for contract, record in copied_records:
         activate = record.get("activate")
         if (not isinstance(activate, str)
                 or activate.startswith("meross.cap.")
                 or activate in capability_names):
+            records.append(record)
             continue
         if not record.get("applied", True):
+            records.append(record)
             continue
-        module = declared.get(activate)
-        if module is None:
+        if contract == "unknown":
             compiled.errors.append(
-                f"exception activate: module {activate!r} is not declared")
-            record["applied"] = False
-            record["reason"] = "module not declared"
-            continue
-        entities = record.get("entities")
-        if (not isinstance(entities, (list, tuple)) or not entities
-                or not all(isinstance(item, str) for item in entities)):
-            compiled.errors.append(
-                f"exception activate {activate!r}: entities are required")
-            record["applied"] = False
-            record["reason"] = "invalid entities"
-            continue
-        templates = {item.key: item for item in module.entities}
-        inactive = activate in (inactive_modules or frozenset())
-        for key in entities:
-            if key not in templates:
-                compiled.errors.append(
-                    f"exception activate {activate!r}: entity {key!r} "
-                    "is not declared")
-                record["applied"] = False
-                record["reason"] = "entity not declared"
-            elif inactive:
-                compiled.errors.append(
-                    f"exception activate {activate!r}: entity {key!r} "
-                    "is not active")
-                record["applied"] = False
-                record["reason"] = "entity not active"
-            elif key not in compiled.entities:
-                if templates[key].optional:
-                    record["reason"] = "optional entity absent"
-                else:
-                    compiled.errors.append(
-                        f"exception activate {activate!r}: entity {key!r} "
-                        "is not active")
-                    record["applied"] = False
-                    record["reason"] = "entity not active"
-        record["used_by"] = [activate]
+                f"exception activate {activate!r}: unsupported record_version")
+        elif contract == "legacy":
+            _apply_legacy_activation(
+                record, activate, declared, compiled, inactive_modules)
+        else:
+            record["module_validation"] = _validate_module_activation_v2(
+                record, activate, declared, compiled, inactive_modules)
+        records.append(record)
     compiled.exceptions = tuple(records)
 
 

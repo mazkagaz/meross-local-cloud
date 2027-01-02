@@ -134,14 +134,15 @@ exerce le mécanisme sans étendre ce périmètre de gouvernance.
   simple non-correspondance sans erreur de profil. Les index des paths sont
   ceux des listes YAML d’origine et l’ordre abilities puis namespaces, actions
   puis entrées YAML est conservé ;
-- restent ouverts : implémentation de records V2 D2-B et alignement
-  ACT-03-R2, durcissement JSON/redaction D4, arbitrage produit de
+- D2-B records V2 est livré dans le moteur **3.6.0 avec `record_version: 2`,
+  sans second bump** et ACT-03-R2 est aligné : un module déclaré mais inactif
+  reste une erreur, y compris pour une entité optionnelle absente. Restent
+  ouverts : durcissement JSON/redaction D4, arbitrage produit de
   l’interaction `unknown` × `abilities.ignore`, options/priorités des
   compositions directes, agrégation des erreurs/early returns et chantier
-  C couverture/hash. D2-B est arbitré en **3.6.0 avec `record_version: 2`,
-  sans second bump**, avec spec et GO séparés. Aucun nouvel usage production
-  de `activate:` n’est autorisé par D2-A ; les exceptions de sous-appareils
-  sont rejetées par le moteur 3.6.0 ;
+  C couverture/hash. Aucun nouvel usage production de `activate:` n’est
+  autorisé ; les exceptions de sous-appareils sont rejetées par le moteur
+  3.6.0 ;
 - B2 livré : le retry est limité à `TimeoutError`, directement ou dans la
   chaîne explicite `__cause__` avec garde de cycle ; `__context__` n’est pas
   suivi par défaut. Les autres erreurs, les descripteurs empty/missing/malformed
@@ -182,12 +183,59 @@ exerce le mécanisme sans étendre ce périmètre de gouvernance.
   exporté dans cet incrément**. Ce gap reste ouvert pour un cadrage
   sécurité/spécification séparé ; les diagnostics ne lisent pas
   `adapter.descriptors` ;
-- `exception.applied` commence comme résultat du filtrage firmware. Pour les
-  enregistrements `activate` de module traités par
-  `_apply_module_activations()` — activations de capabilities ignorées — une
-  validation ultérieure du module ou des entités peut le passer à `False`.
-  Il ne prouve ni support matériel ni activation effective. Repairs,
-  namespaces tardifs et recompilation restent hors B3 (D8).
+
+### Records d’exception V2 — D2-B livré
+
+- Le compilateur schéma 4 émet les neuf clés historiques `kind`, `target`,
+  `action`, `firmware`, `evidence`, `activate`, `entities`, `reason` et
+  `applied`, auxquelles s’ajoutent `record_version: 2` et, conditionnellement,
+  `module_validation`. Il n’émet jamais `used_by`. Pour ces records, `applied`
+  est exactement le résultat booléen du filtrage firmware : matched = `true` ;
+  spec valide non matchée, firmware absent ou device malformé = `false` sans
+  nouvelle erreur ; spec invalide = `false` avec l’erreur stable existante.
+  `reason`/`evidence` restent la provenance d’entrée et la validation tardive
+  ne modifie aucun champ racine. Repairs, namespaces tardifs et recompilation
+  restent hors B3 (D8) ;
+- `module_validation` contient exactement `status`, `reason` et `entities`.
+  Les statuts sont `error`, `partial`, `noop` et `valid` ; les raisons sont
+  `null`, `module_not_declared`, `invalid_entities`, `entity_not_declared`,
+  `entity_not_active` et `optional_entity_absent`. Les statuts d’entité sont
+  `present`, `not_declared`, `not_active` et `optional_absent`. `error`
+  conserve la première catégorie d’erreur dans l’ordre d’entrée en ignorant
+  les no-ops, ainsi que tous les messages ; `partial` combine au moins une
+  entité `present` et une `optional_absent` sans erreur ; `noop` ne contient
+  que des `optional_absent` ; `valid` a `reason: null`. Une erreur module ou
+  des `entities` invalides produit `entities: []`. Ordre et doublons sont
+  conservés. `present` signifie déjà compilé avant le helper, jamais activé
+  par l’exception, et `valid` est local, pas une garantie de validité globale ;
+- la classification stricte partagée est : clé absente ou entier exact `1` =
+  `legacy` ; entier exact `2` = `v2` ; `None`, booléens, floats, texte et toute
+  autre valeur = `unknown`. Les consommateurs doivent utiliser ce discriminant,
+  pas `== 2` seul ni la présence de `module_validation`. Un `unknown` éligible
+  produit `exception activate '<module>': unsupported record_version` ; sur un
+  chemin skippé, il ne produit aucune erreur. `CompiledProfile.__post_init__`
+  ne classifie, ne migre et ne normalise rien ;
+- la garantie de normalisation est limitée aux records V2 émis par le
+  compilateur et aux records manuels V2 helper-traités **conformes**. Le helper
+  classifie et copie tous les records avant toute validation ou affectation du
+  tuple ; sur les copies V2 il retire `used_by` et tout `module_validation`
+  préexistant, puis applique les gardes. Un skip ne recrée pas
+  `module_validation`. Legacy absent/`1` conserve l’ancien chemin superficiel
+  et ses mutations `applied`/`reason`/`used_by` ; unknown préserve ses champs.
+  Pour un record manuel, `applied` absent utilise le défaut `True` sans
+  synthétiser la clé et les autres valeurs conservent leur vérité Python ; une
+  forme racine non conforme reste hors garantie ;
+- le détachement garanti couvre les valeurs JSON-like (dict/list/tuple et
+  scalaires), sans `MappingProxyType`. Les dicts stockés restent mutables : les
+  consommateurs ne doivent pas modifier directement `CompiledProfile`. Hors de
+  ce domaine, une erreur de `deepcopy` propage le même type et le même message
+  à la création, au helper et aux diagnostics, sans repli silencieux ; le
+  helper ne laisse aucune erreur ou remplacement partiel du tuple et les
+  diagnostics ne retournent aucun payload ;
+- `ENGINE_VERSION` reste **3.6.0** : le discriminant de lecture est
+  `record_version`, pas la seule version du moteur, et aucune migration de cache
+  disque n’est prévue. D2-B n’active aucun module, ne filtre aucune entité et
+  n’autorise aucun nouvel usage production de `activate:`.
 
 ### Sous-appareils — rejet technique en 3.6.0
 
@@ -207,16 +255,17 @@ exerce le mécanisme sans étendre ce périmètre de gouvernance.
   templates sains tout en exposant l’erreur dans `compile_errors`. Ce n’est
   pas un skip de runtime. Le refus amont broker et la resynchronisation du
   moteur partagé sont traités dans le cycle broker séparé ;
-- D2-B reste un chantier distinct, arbitré en **3.6.0 avec
-  `record_version: 2`, sans second bump**. Il n’est pas inclus dans ce
-  cycle 3.6.0 et conserve ses propres spec, tests et GO.
+- D2-B a été livré ensuite dans le même moteur **3.6.0**, sans second bump ;
+  son contrat de records est décrit ci-dessus. Il ne change ni le rejet des
+  exceptions de sous-appareils, ni `requires_engine`, ni le schéma JSON.
 
 ### Diagnostics et suivi du chantier C
 
 - le diagnostic expose le brut caller et l’effectif, `abilities_unknown` pour
   les profils émis par le compilateur (les constructions manuelles/mocks peuvent
-  fixer le flag indépendamment), les records d’exceptions avec la sémantique
-  `applied` ci-dessus, les modules compilés et le rapport `describe` (source,
+  fixer le flag indépendamment), les records d’exceptions avec `record_version`,
+  la sémantique `applied`/`module_validation` ci-dessus, les modules compilés
+  et le rapport `describe` (source,
   tentatives, latence). Les entités/sous-appareils sont un export parcimonieux
   de quirks/capabilities non vides, pas un inventaire complet ; aucune lecture
   de `adapter.descriptors` n’est ajoutée ;

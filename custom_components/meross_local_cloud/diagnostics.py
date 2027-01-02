@@ -1,5 +1,6 @@
 """Diagnostics support for Meross Local Cloud."""
 
+from copy import deepcopy
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -17,6 +18,7 @@ from .common import (
     DEVICE_LIST_COORDINATOR,
     DOMAIN,
 )
+from .profiles.models import exception_record_contract
 from .tls import fingerprint, is_ca, parse_certificate
 from .version import MEROSS_INTEGRATION_VERSION
 
@@ -138,14 +140,22 @@ def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
         # adapter.descriptors is deliberately not read or exported in this
         # increment; unmatched raw descriptor export remains a separate
         # security/specification follow-up. "modules" lists compiled entity
-        # modules (name@version). For exceptions, "applied" starts as the
-        # firmware-match result; module "activate" records may later be set to
-        # False by module/entity validation, while capability activations are
-        # skipped. It proves neither hardware support nor effective activation.
+        # modules (name@version).
         # "entities" and "subdevices" export compiled quirks/capabilities only
         # when non-empty (hub templates indexed by uid), not a complete entity
-        # inventory. Source tuples are converted to lists/dicts for JSON-safe
-        # serialization.
+        # inventory. For compiler-emitted V2 exception records, "applied" is
+        # only the firmware-match result, "reason"/"evidence" remain input
+        # provenance, "module_validation" holds late validation and "used_by"
+        # is omitted. Manual V2 helper-treated records keep their root fields
+        # without root validation; only root-conformant records share these
+        # guarantees, and absence of module_validation then describes only
+        # that helper pass. Export is observational: V2 records are deepcopied
+        # without normalization, while legacy/unknown use dict(record).
+        # Manual direct exports preserve used_by/module_validation; for direct,
+        # legacy, unknown or root-nonconformant records, absence proves nothing.
+        # Deepcopy errors propagate; JSON projection
+        # and redaction are deliberately unchanged in D2-B. Source tuples are
+        # converted to lists/dicts for JSON-safe serialization.
         runtime = runtimes.get(device.uuid)
         compiled = (
             getattr(runtime, "profile", None) if runtime is not None else None
@@ -158,7 +168,9 @@ def _device_diagnostics(coordinator, adapter=None) -> list[dict[str, Any]]:
                 "abilities_unknown": bool(
                     getattr(compiled, "abilities_unknown", False)),
                 "exceptions": [
-                    dict(record)
+                    deepcopy(record)
+                    if exception_record_contract(record) == "v2"
+                    else dict(record)
                     for record in (getattr(compiled, "exceptions", ()) or ())
                 ],
                 "modules": [

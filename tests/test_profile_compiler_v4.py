@@ -543,9 +543,16 @@ def test_optional_module_activation_exception_on_inactive_is_error():
 
     assert any("entity 'consumption' is not active" in error
                for error in compiled.errors)
-    assert compiled.exceptions[0]["reason"] == "entity not active"
-    assert compiled.exceptions[0]["applied"] is False
-    assert compiled.exceptions[0]["reason"] != "optional entity absent"
+    record = compiled.exceptions[0]
+    assert record["applied"] is True
+    assert record["reason"] == "test"
+    assert record["record_version"] == 2
+    assert record["module_validation"] == {
+        "status": "error",
+        "reason": "entity_not_active",
+        "entities": [{"key": "consumption", "status": "not_active"}],
+    }
+    assert "used_by" not in record
 
 
 def test_optional_module_abilities_add_reactivates_it():
@@ -1748,3 +1755,636 @@ def test_subdevice_exception_builder_indexes_are_local_and_not_deduplicated():
     assert len(compiled.subdevices) == 1
     assert compiled.subdevices[0].match == {"type": ["ms100"]}
     assert compiled.exceptions == ()
+
+
+# D2-B records V2: shared helpers and late-validation matrix.
+def _d2b_module():
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        EntityModuleDefinition, EntityTemplate)
+
+    return EntityModuleDefinition(
+        name="test.module", version="1", min_engine=">=3.0",
+        entities=(
+            EntityTemplate(key="present", platform="switch"),
+            EntityTemplate(key="optional", platform="sensor", optional=True),
+            EntityTemplate(key="required", platform="sensor"),
+        ))
+
+
+def _d2b_record(entities, **overrides):
+    record = {
+        "kind": "ability",
+        "target": "Test.Target",
+        "action": "add",
+        "firmware": None,
+        "evidence": {
+            "kind": "document", "id": "d2b", "date": "2027-01-02"},
+        "activate": "test.module",
+        "entities": entities,
+        "reason": "original proof",
+        "applied": True,
+        "record_version": 2,
+    }
+    record.update(overrides)
+    return record
+
+
+def _d2b_apply(record, *, declared=True, inactive=False, capabilities=None):
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        _apply_module_activations)
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        EntityModuleRegistry)
+    from custom_components.meross_local_cloud.profiles.models import (
+        CompiledProfile)
+
+    compiled = CompiledProfile(
+        profile_id="test.d2b", version="1", schema_version=4,
+        entities={"present": object()}, exceptions=(record,))
+    data = {
+        "modules": ([{"name": "test.module", "version": "1"}]
+                    if declared else []),
+    }
+    registry = EntityModuleRegistry([_d2b_module()] if declared else [])
+    _apply_module_activations(
+        data, registry, compiled, capabilities,
+        frozenset({"test.module"} if inactive else ()))
+    return compiled
+
+
+@pytest.mark.parametrize(
+    "entities,expected_status,expected_reason,expected_entities,error_parts",
+    [
+        (["present"], "valid", None, [("present", "present")], []),
+        (["optional"], "noop", "optional_entity_absent",
+         [("optional", "optional_absent")], []),
+        (["optional", "present"], "partial", "optional_entity_absent",
+         [("optional", "optional_absent"), ("present", "present")], []),
+        (["present", "optional"], "partial", "optional_entity_absent",
+         [("present", "present"), ("optional", "optional_absent")], []),
+        (["ghost"], "error", "entity_not_declared",
+         [("ghost", "not_declared")], ["entity 'ghost' is not declared"]),
+        (["required"], "error", "entity_not_active",
+         [("required", "not_active")], ["entity 'required' is not active"]),
+        (["ghost", "optional"], "error", "entity_not_declared",
+         [("ghost", "not_declared"), ("optional", "optional_absent")],
+         ["entity 'ghost' is not declared"]),
+        (["optional", "ghost"], "error", "entity_not_declared",
+         [("optional", "optional_absent"), ("ghost", "not_declared")],
+         ["entity 'ghost' is not declared"]),
+        (["ghost", "required"], "error", "entity_not_declared",
+         [("ghost", "not_declared"), ("required", "not_active")],
+         ["entity 'ghost' is not declared", "entity 'required' is not active"]),
+        (["required", "ghost"], "error", "entity_not_active",
+         [("required", "not_active"), ("ghost", "not_declared")],
+         ["entity 'required' is not active", "entity 'ghost' is not declared"]),
+        (["present", "present"], "valid", None,
+         [("present", "present"), ("present", "present")], []),
+        (["optional", "optional"], "noop", "optional_entity_absent",
+         [("optional", "optional_absent"), ("optional", "optional_absent")], []),
+        (["ghost", "ghost"], "error", "entity_not_declared",
+         [("ghost", "not_declared"), ("ghost", "not_declared")],
+         ["entity 'ghost' is not declared", "entity 'ghost' is not declared"]),
+    ])
+def test_d2b_v2_module_validation_matrix(
+        entities, expected_status, expected_reason, expected_entities,
+        error_parts):
+    compiled = _d2b_apply(_d2b_record(entities))
+
+    record = compiled.exceptions[0]
+    assert record["record_version"] == 2
+    assert record["applied"] is True
+    assert record["reason"] == "original proof"
+    assert record["evidence"] == {
+        "kind": "document", "id": "d2b", "date": "2027-01-02"}
+    assert "used_by" not in record
+    assert record["module_validation"] == {
+        "status": expected_status,
+        "reason": expected_reason,
+        "entities": [
+            {"key": key, "status": status}
+            for key, status in expected_entities
+        ],
+    }
+    assert len(compiled.errors) == len(error_parts)
+    for error, part in zip(compiled.errors, error_parts):
+        assert part in error
+
+
+@pytest.mark.parametrize("entities", [None, [], ["present", 123]])
+def test_d2b_v2_invalid_entities_have_structured_error(entities):
+    compiled = _d2b_apply(_d2b_record(entities))
+
+    record = compiled.exceptions[0]
+    assert record["applied"] is True
+    assert record["reason"] == "original proof"
+    assert record["module_validation"] == {
+        "status": "error", "reason": "invalid_entities", "entities": []}
+    assert "used_by" not in record
+    assert compiled.errors == [
+        "exception activate 'test.module': entities are required"]
+
+
+def test_d2b_v2_missing_module_has_structured_error():
+    compiled = _d2b_apply(_d2b_record(["present"]), declared=False)
+
+    record = compiled.exceptions[0]
+    assert record["applied"] is True
+    assert record["reason"] == "original proof"
+    assert record["module_validation"] == {
+        "status": "error", "reason": "module_not_declared", "entities": []}
+    assert "used_by" not in record
+    assert compiled.errors == [
+        "exception activate: module 'test.module' is not declared"]
+
+
+@pytest.mark.parametrize("entities", [["present"], ["optional"]])
+def test_d2b_v2_inactive_module_is_error_even_for_optional(entities):
+    compiled = _d2b_apply(_d2b_record(entities), inactive=True)
+
+    record = compiled.exceptions[0]
+    assert record["applied"] is True
+    assert record["reason"] == "original proof"
+    assert record["module_validation"]["status"] == "error"
+    assert record["module_validation"]["reason"] == "entity_not_active"
+    assert record["module_validation"]["entities"] == [
+        {"key": entities[0], "status": "not_active"}]
+    assert len(compiled.errors) == 1
+    assert "is not active" in compiled.errors[0]
+
+
+@pytest.mark.parametrize(
+    "activate", ["meross.cap.missing", "test.cap.registered", None])
+def test_d2b_v2_skips_remove_preexisting_fields_only_on_copy(activate):
+    from custom_components.meross_local_cloud.profiles.capabilities import (
+        CapabilityDefinition, CapabilityRegistry)
+
+    old_validation = {
+        "status": "valid", "reason": None,
+        "entities": [{"key": "old", "status": "present"}],
+    }
+    record = _d2b_record(
+        ["ghost"], activate=activate, used_by=["old"],
+        module_validation=old_validation)
+    capabilities = CapabilityRegistry([
+        CapabilityDefinition(name="test.cap.registered", version="1")])
+
+    compiled = _d2b_apply(record, capabilities=capabilities)
+
+    result = compiled.exceptions[0]
+    assert compiled.errors == []
+    assert result["applied"] is True
+    assert result["reason"] == "original proof"
+    assert "used_by" not in result
+    assert "module_validation" not in result
+    assert record["used_by"] == ["old"]
+    assert record["module_validation"] is old_validation
+
+
+def test_d2b_v2_firmware_false_skips_validation_and_removes_fields():
+    old_validation = {"status": "valid", "reason": None, "entities": []}
+    record = _d2b_record(
+        ["ghost"], applied=False, used_by=["old"],
+        module_validation=old_validation)
+
+    compiled = _d2b_apply(record)
+
+    result = compiled.exceptions[0]
+    assert compiled.errors == []
+    assert result["applied"] is False
+    assert result["reason"] == "original proof"
+    assert "used_by" not in result
+    assert "module_validation" not in result
+    assert record["used_by"] == ["old"]
+    assert record["module_validation"] is old_validation
+
+
+def test_d2b_v2_preexisting_validation_is_replaced_after_eligible_error():
+    old_validation = {
+        "status": "valid", "reason": None,
+        "entities": [{"key": "old", "status": "present"}],
+    }
+    record = _d2b_record(
+        ["ghost"], used_by=["old"], module_validation=old_validation)
+
+    compiled = _d2b_apply(record)
+
+    result = compiled.exceptions[0]
+    assert "used_by" not in result
+    assert result["module_validation"] == {
+        "status": "error",
+        "reason": "entity_not_declared",
+        "entities": [{"key": "ghost", "status": "not_declared"}],
+    }
+    assert result["module_validation"] is not old_validation
+    assert record["used_by"] == ["old"]
+    assert record["module_validation"] is old_validation
+
+
+@pytest.mark.parametrize("action", ["observe", "ignore"])
+def test_d2b_v2_namespace_uses_same_module_validation(action):
+    compiled = _d2b_apply(_d2b_record(
+        ["ghost"], kind="namespace", action=action))
+
+    record = compiled.exceptions[0]
+    assert record["kind"] == "namespace"
+    assert record["action"] == action
+    assert record["module_validation"]["status"] == "error"
+    assert record["module_validation"]["reason"] == "entity_not_declared"
+
+
+def test_d2b_v2_helper_detaches_source_and_result_bidirectionally():
+    original = _d2b_record(["present"])
+    before = deepcopy(original)
+
+    compiled = _d2b_apply(original)
+    result = compiled.exceptions[0]
+
+    assert original == before
+    assert result is not original
+    assert result["evidence"] is not original["evidence"]
+    assert result["entities"] is not original["entities"]
+
+    result["evidence"]["id"] = "result-change"
+    result["entities"].append("result-change")
+    result["module_validation"]["entities"][0]["key"] = "result-change"
+    assert original == before
+
+    original["evidence"]["id"] = "source-change"
+    original["entities"].append("source-change")
+    assert result["evidence"]["id"] == "result-change"
+    assert result["entities"] == ["present", "result-change"]
+    assert result["module_validation"]["entities"][0]["key"] == "result-change"
+
+
+@pytest.mark.parametrize("explicit_v1", [False, True])
+def test_d2b_legacy_missing_or_exact_v1_keeps_historical_contract(explicit_v1):
+    record = _d2b_record(["ghost"])
+    if explicit_v1:
+        record["record_version"] = 1
+    else:
+        record.pop("record_version")
+
+    compiled = _d2b_apply(record)
+
+    result = compiled.exceptions[0]
+    assert result["applied"] is False
+    assert result["reason"] == "entity not declared"
+    assert result["used_by"] == ["test.module"]
+    assert "module_validation" not in result
+    assert compiled.errors == [
+        "exception activate 'test.module': entity 'ghost' is not declared"]
+
+
+def test_d2b_legacy_optional_absence_can_mask_error_and_keeps_aliasing():
+    original = _d2b_record(["ghost", "optional"])
+    original.pop("record_version")
+
+    compiled = _d2b_apply(original)
+    result = compiled.exceptions[0]
+
+    assert result["applied"] is False
+    assert result["reason"] == "optional entity absent"
+    assert result["used_by"] == ["test.module"]
+    assert "module_validation" not in result
+    assert len(compiled.errors) == 1
+    assert "entity 'ghost' is not declared" in compiled.errors[0]
+    assert result["evidence"] is original["evidence"]
+    assert result["entities"] is original["entities"]
+
+
+@pytest.mark.parametrize("version", [None, True, False, 2.0, "2", 0, 3])
+def test_d2b_unknown_eligible_version_fails_closed_and_preserves_fields(version):
+    old_validation = {
+        "status": "valid", "reason": None,
+        "entities": [{"key": "old", "status": "present"}],
+    }
+    record = _d2b_record(
+        ["present"], record_version=version, used_by=["old"],
+        module_validation=old_validation)
+
+    compiled = _d2b_apply(record)
+
+    result = compiled.exceptions[0]
+    assert compiled.errors == [
+        "exception activate 'test.module': unsupported record_version"]
+    assert result["applied"] is True
+    assert result["reason"] == "original proof"
+    assert result["record_version"] == version
+    assert type(result["record_version"]) is type(version)
+    assert result["used_by"] == ["old"]
+    assert result["module_validation"] is old_validation
+
+
+@pytest.mark.parametrize("version", [None, True, False, 2.0, "2", 0, 3])
+def test_d2b_unknown_skipped_version_has_no_error_and_preserves_fields(version):
+    old_validation = {"status": "valid", "reason": None, "entities": []}
+    record = _d2b_record(
+        ["present"], activate="meross.cap.missing", record_version=version,
+        used_by=["old"], module_validation=old_validation)
+
+    compiled = _d2b_apply(record)
+
+    result = compiled.exceptions[0]
+    assert compiled.errors == []
+    assert result["used_by"] == ["old"]
+    assert result["module_validation"] is old_validation
+
+
+def test_d2b_manual_v2_missing_applied_defaults_true_without_synthesizing():
+    record = _d2b_record(["present"])
+    record.pop("applied")
+
+    compiled = _d2b_apply(record)
+
+    result = compiled.exceptions[0]
+    assert "applied" not in result
+    assert result["module_validation"] == {
+        "status": "valid",
+        "reason": None,
+        "entities": [{"key": "present", "status": "present"}],
+    }
+
+    skipped = _d2b_record(["present"], activate=None)
+    skipped.pop("applied")
+    skipped_compiled = _d2b_apply(skipped)
+    assert "applied" not in skipped_compiled.exceptions[0]
+    assert "module_validation" not in skipped_compiled.exceptions[0]
+
+
+@pytest.mark.parametrize("value", [False, 0, "", None, [], {}])
+def test_d2b_manual_v2_falsy_applied_skips_and_preserves_root_value(value):
+    old_validation = {"status": "valid", "reason": None, "entities": []}
+    record = _d2b_record(
+        ["present"], applied=value, used_by=["old"],
+        module_validation=old_validation)
+
+    compiled = _d2b_apply(record)
+
+    result = compiled.exceptions[0]
+    assert compiled.errors == []
+    assert result["applied"] == value
+    assert type(result["applied"]) is type(value)
+    assert "used_by" not in result
+    assert "module_validation" not in result
+    assert record["used_by"] == ["old"]
+    assert record["module_validation"] is old_validation
+
+
+@pytest.mark.parametrize("value", [1, "false", [1], {"x": 1}])
+def test_d2b_manual_v2_truthy_non_bool_applied_preserves_root_value(value):
+    record = _d2b_record(["present"], applied=value)
+
+    compiled = _d2b_apply(record)
+
+    result = compiled.exceptions[0]
+    assert result["applied"] == value
+    assert type(result["applied"]) is type(value)
+    assert result["module_validation"]["status"] == "valid"
+    assert "used_by" not in result
+
+
+@pytest.mark.parametrize("value", [1, "false", [1], {"x": 1}])
+def test_d2b_manual_v2_truthy_non_bool_can_skip_on_activate_guard(value):
+    record = _d2b_record(["present"], activate=None, applied=value)
+
+    compiled = _d2b_apply(record)
+
+    result = compiled.exceptions[0]
+    assert compiled.errors == []
+    assert result["applied"] == value
+    assert type(result["applied"]) is type(value)
+    assert "module_validation" not in result
+
+
+class _D2BExplodingCopy:
+    def __deepcopy__(self, memo):
+        raise RuntimeError("d2b copy failure")
+
+
+def test_d2b_deepcopy_failure_precedes_all_helper_side_effects():
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        _apply_module_activations)
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        EntityModuleRegistry)
+    from custom_components.meross_local_cloud.profiles.models import (
+        CompiledProfile)
+
+    first = _d2b_record(["ghost"])
+    second = _d2b_record(["present"], evidence=_D2BExplodingCopy())
+    compiled = CompiledProfile(
+        profile_id="test.d2b.copy", version="1", schema_version=4,
+        entities={"present": object()}, exceptions=(first, second))
+    original_tuple = compiled.exceptions
+    original_errors = list(compiled.errors)
+
+    with pytest.raises(RuntimeError, match="d2b copy failure"):
+        _apply_module_activations(
+            {"modules": [{"name": "test.module", "version": "1"}]},
+            EntityModuleRegistry([_d2b_module()]), compiled)
+
+    assert compiled.errors == original_errors
+    assert compiled.exceptions is original_tuple
+    assert first["reason"] == "original proof"
+    assert first["applied"] is True
+
+
+def test_d2b_exception_factory_detaches_without_late_helper():
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        _exception_record)
+
+    entry = {
+        "firmware": ">=7.0",
+        "evidence": {"nested": {"items": [1, {"value": 2}]}},
+        "activate": "test.module",
+        "entities": ["present", {"nested": [3]}],
+        "reason": "factory proof",
+        "used_by": ["must.not.leak"],
+        "module_validation": {"status": "valid"},
+    }
+
+    record = _exception_record(
+        "ability", "Appliance.A", "add", entry, True)
+
+    assert set(record) == {
+        "kind", "target", "action", "firmware", "evidence", "activate",
+        "entities", "reason", "applied", "record_version",
+    }
+    assert record["record_version"] == 2
+    assert record["applied"] is True
+    assert "used_by" not in record
+    assert "module_validation" not in record
+
+    record["evidence"]["nested"]["items"][1]["value"] = 99
+    record["entities"].append("new")
+    assert entry["evidence"]["nested"]["items"][1]["value"] == 2
+    assert entry["entities"] == ["present", {"nested": [3]}]
+
+    entry["evidence"]["nested"]["items"].append("input")
+    entry["entities"][0] = "changed"
+    assert record["evidence"]["nested"]["items"] == [1, {"value": 99}]
+    assert record["entities"] == ["present", {"nested": [3]}, "new"]
+
+
+def test_d2b_exception_factory_propagates_deepcopy_failure():
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        _exception_record)
+
+    entry = {"evidence": _D2BExplodingCopy()}
+    with pytest.raises(RuntimeError, match="d2b copy failure"):
+        _exception_record("ability", "Appliance.A", "add", entry, True)
+
+
+def test_d2b_full_compile_emits_v2_for_all_four_exception_actions():
+    compiled = _compile_exception_document(
+        {
+            "abilities": {
+                "add": [{
+                    "ability": "Appliance.Add", "firmware": ">=7.0",
+                    "evidence": {"source": "add"}, "reason": "add proof",
+                }],
+                "ignore": [{
+                    "ability": "Appliance.Ignore", "firmware": ">=7.0",
+                    "reason": "ignore proof",
+                }],
+            },
+            "namespaces": {
+                "observe": [{
+                    "namespace": "test.observed", "firmware": ">=7.0",
+                    "reason": "observe proof",
+                }],
+                "ignore": [{
+                    "namespace": "test.ignored", "firmware": ">=7.0",
+                    "reason": "namespace ignore proof",
+                }],
+            },
+        },
+        abilities=("Appliance.Ignore",), firmware="7.7.0")
+
+    assert compiled.errors == []
+    assert [(item["kind"], item["action"]) for item in compiled.exceptions] == [
+        ("ability", "add"), ("ability", "ignore"),
+        ("namespace", "observe"), ("namespace", "ignore"),
+    ]
+    for record in compiled.exceptions:
+        assert set(record) == {
+            "kind", "target", "action", "firmware", "evidence", "activate",
+            "entities", "reason", "applied", "record_version",
+        }
+        assert record["record_version"] == 2
+        assert record["applied"] is True
+        assert "used_by" not in record
+        assert "module_validation" not in record
+    assert compiled.exceptions[0]["evidence"] == {"source": "add"}
+    assert compiled.exceptions[0]["reason"] == "add proof"
+
+
+def _d2b_full_module_compile(exceptions, *, firmware="7.7.0"):
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup, EntityModuleDefinition,
+        EntityTemplate, FieldBinding)
+
+    capability = _optional_capability("test.cap", "Appliance.Present")
+    module = EntityModuleDefinition(
+        name="test.module", version="1", min_engine=">=3.0",
+        entities=tuple(
+            EntityTemplate(
+                key=key, platform=platform, optional=optional,
+                state=(FieldBinding("group", "value", "value"),))
+            for key, platform, optional in (
+                ("present", "switch", False),
+                ("optional", "sensor", True),
+                ("required", "sensor", False))
+        ),
+        composes=(CapabilityGroup(
+            "group", (CapabilityCandidate("test.cap", "^1", 10),)),),
+        options_schema={"type": "object", "additionalProperties": True},
+    )
+    return _compile_custom(
+        [module], [capability],
+        abilities=("Appliance.Present", "Appliance.Ignore"),
+        entities=[
+            {"key": "present", "platform": "switch", "channel": 0},
+            {"key": "optional", "platform": "sensor", "channel": 0},
+            {"key": "required", "platform": "sensor", "channel": 0},
+        ],
+        exceptions=exceptions, firmware=firmware)
+
+
+@pytest.mark.parametrize(
+    ("spec", "firmware", "applied", "expected_errors"),
+    [
+        (">=7.0", "7.7.0", True, [
+            "exception activate 'test.module': entity 'ghost' is not declared"]),
+        (">=8.0", "7.7.0", False, []),
+        ("garbage", "7.7.0", False, [
+            "exceptions.abilities.add[0].firmware: invalid firmware constraint"]),
+        (">=7.0", None, False, []),
+        (">=7.0", "malformed", False, []),
+    ],
+)
+def test_d2b_full_compile_firmware_and_late_validation_boundary(
+        spec, firmware, applied, expected_errors):
+    compiled = _d2b_full_module_compile(
+        {"abilities": {"add": [{
+            "ability": "Appliance.Add", "firmware": spec,
+            "activate": "test.module", "entities": ["ghost"],
+            "reason": "firmware boundary",
+        }]}}, firmware=firmware)
+
+    record = compiled.exceptions[0]
+    assert record["record_version"] == 2
+    assert record["applied"] is applied
+    assert record["reason"] == "firmware boundary"
+    assert "used_by" not in record
+    assert compiled.errors == expected_errors
+    if applied:
+        assert record["module_validation"] == {
+            "status": "error", "reason": "entity_not_declared",
+            "entities": [{"key": "ghost", "status": "not_declared"}],
+        }
+    else:
+        assert "module_validation" not in record
+
+
+def test_d2b_full_compile_matched_module_record_has_structured_validation():
+    compiled = _d2b_full_module_compile(
+        {"abilities": {"add": [{
+            "ability": "Appliance.Add", "activate": "test.module",
+            "entities": ["present", "optional"], "reason": "matched",
+        }]}}, firmware="7.7.0")
+
+    assert compiled.errors == []
+    record = compiled.exceptions[0]
+    assert record["applied"] is True
+    assert record["reason"] == "matched"
+    assert record["module_validation"] == {
+        "status": "valid", "reason": None,
+        "entities": [
+            {"key": "present", "status": "present"},
+            {"key": "optional", "status": "present"},
+        ],
+    }
+    assert "used_by" not in record
+
+
+def test_d2b_malformed_target_has_no_record_and_null_provenance():
+    compiled = _compile_exception_document(
+        {"abilities": {"add": [
+            {"firmware": ">=7.0", "reason": "missing target"},
+            {"ability": 123, "firmware": ">=7.0"},
+            {"ability": "Appliance.Valid", "firmware": ">=7.0"},
+        ]}}, firmware="7.7.0")
+
+    assert len(compiled.exceptions) == 1
+    record = compiled.exceptions[0]
+    assert record["target"] == "Appliance.Valid"
+    assert record["firmware"] == ">=7.0"
+    assert record["evidence"] is None
+    assert record["activate"] is None
+    assert record["entities"] is None
+    assert record["reason"] is None
+    assert record["record_version"] == 2
+    assert compiled.errors == [
+        "exceptions.abilities.add: ability is required",
+        "exceptions.abilities.add: ability is required",
+    ]

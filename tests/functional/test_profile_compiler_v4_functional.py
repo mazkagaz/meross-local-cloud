@@ -279,7 +279,24 @@ async def test_module_activation_is_recorded_in_ha_context(hass):
         None, capabilities=CapabilityRegistry(),
         entity_modules=EntityModuleRegistry([module]))
     assert compiled.errors == []
-    assert compiled.exceptions[0]["used_by"] == ["test.activate"]
+    assert compiled.exceptions[0] == {
+        "kind": "ability",
+        "target": "Appliance.Test",
+        "action": "add",
+        "firmware": None,
+        "evidence": {"kind": "test", "id": "x", "date": "2026-12-13"},
+        "activate": "test.activate",
+        "entities": ["switch"],
+        "reason": "test",
+        "applied": True,
+        "record_version": 2,
+        "module_validation": {
+            "status": "valid",
+            "reason": None,
+            "entities": [{"key": "switch", "status": "present"}],
+        },
+    }
+    assert "used_by" not in compiled.exceptions[0]
 
 
 async def test_unknown_schema_version_is_rejected_in_ha_context(hass):
