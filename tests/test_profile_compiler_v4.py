@@ -1426,3 +1426,52 @@ def test_select_capability_early_return_when_a_becomes_observed(order):
         assert error not in compiled.errors
     else:
         assert error in compiled.errors
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_ignored_observe_is_excluded_from_observed_caps(grouped):
+    capability = _optional_capability(
+        "test.cap", "Appliance.A", consumes_namespaces=("test.ns",))
+    observe = _observe("test.cap", namespace="test.ignored")
+    control = _compile_single_capability(
+        capability, grouped=grouped, abilities=[],
+        exceptions={"namespaces": {"observe": [observe]}})
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=[],
+        exceptions={"namespaces": {
+            "observe": [observe],
+            "ignore": [{"namespace": "test.ignored"}],
+        }})
+
+    # Sans ignore, observe active bien la capability malgré l'ability absente.
+    assert control.errors == []
+    assert "switch" in control.entities
+    # Le namespace consommé est différent : aucun veto d’admission n’explique
+    # le refus. Seule la provenance observed_caps est filtrée.
+    assert compiled.entities == {}
+    assert compiled.errors == []
+    assert "test.ns" in compiled.namespaces
+    assert "test.ignored" not in compiled.namespaces
+    assert [item["applied"] for item in compiled.exceptions] == [True, True]
+
+
+def test_direct_select_capability_enforces_ignored_namespace():
+    capability = _optional_capability(
+        "test.cap", "Appliance.A", consumes_namespaces=("test.ns",))
+    baseline = _compile_single_capability(
+        capability, grouped=False, abilities=["Appliance.A"],
+        optional=False, bound=False)
+    compiled = _compile_single_capability(
+        capability, grouped=False, abilities=["Appliance.A"],
+        exceptions={"namespaces": {"ignore": [{"namespace": "test.ns"}]}},
+        optional=False, bound=False)
+
+    # Le sous-ensemble d'abilities suffirait sans le veto namespace direct.
+    assert baseline.errors == []
+    assert "switch" in baseline.entities
+    assert compiled.entities == {}
+    assert "test.ns" not in compiled.namespaces
+    assert compiled.errors == [
+        "test.cap: ignored namespace 'test.ns' is required",
+        "test.module: no capability selected for 'switch'",
+    ]
