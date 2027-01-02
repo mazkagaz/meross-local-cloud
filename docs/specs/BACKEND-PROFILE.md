@@ -134,12 +134,14 @@ exerce le mécanisme sans étendre ce périmètre de gouvernance.
   simple non-correspondance sans erreur de profil. Les index des paths sont
   ceux des listes YAML d’origine et l’ordre abilities puis namespaces, actions
   puis entrées YAML est conservé ;
-- restent ouverts : records V2 D2-B et alignement ACT-03-R2, durcissement
-  JSON/redaction D4, rejet technique des `subdevices[].exceptions`, arbitrage
-  produit de l’interaction `unknown` × `abilities.ignore`, options/priorités
-  des compositions directes, agrégation des erreurs/early returns et chantier
-  C couverture/hash. Aucun nouvel usage production de `activate:` ou des
-  exceptions de sous-appareils n’est autorisé par D2-A ;
+- restent ouverts : implémentation de records V2 D2-B et alignement
+  ACT-03-R2, durcissement JSON/redaction D4, arbitrage produit de
+  l’interaction `unknown` × `abilities.ignore`, options/priorités des
+  compositions directes, agrégation des erreurs/early returns et chantier
+  C couverture/hash. D2-B est arbitré en **3.6.0 avec `record_version: 2`,
+  sans second bump**, avec spec et GO séparés. Aucun nouvel usage production
+  de `activate:` n’est autorisé par D2-A ; les exceptions de sous-appareils
+  sont rejetées par le moteur 3.6.0 ;
 - B2 livré : le retry est limité à `TimeoutError`, directement ou dans la
   chaîne explicite `__cause__` avec garde de cycle ; `__context__` n’est pas
   suivi par défaut. Les autres erreurs, les descripteurs empty/missing/malformed
@@ -186,6 +188,28 @@ exerce le mécanisme sans étendre ce périmètre de gouvernance.
   validation ultérieure du module ou des entités peut le passer à `False`.
   Il ne prouve ni support matériel ni activation effective. Repairs,
   namespaces tardifs et recompilation restent hors B3 (D8).
+
+### Sous-appareils — rejet technique en 3.6.0
+
+- toute présence de la clé exacte `exceptions` dans un template
+  `subdevices[]` de schéma 4 est rejetée, y compris `{}`, `null` ou une
+  valeur malformée, avec l’erreur stable
+  `"<profile_id>: subdevice[<index>].exceptions is not supported"`. Le garde
+  est placé après le contrôle `dict` et avant `requires` et les autres
+  early-continue ; seul le template fautif est ignoré ;
+- un `Mapping` non-`dict` conserve `malformed template`. L’index racine est
+  celui de la liste YAML ; chaque appel builder utilise son index local, avec
+  émission des modules puis de la racine. Les chaînes identiques ne sont pas
+  dédupliquées. Les exceptions racine, les clés `x-…` et le legacy direct
+  conservent leur comportement ;
+- `broker_adapter.py` est inchangé : sur un ancien catalogue ou une entrée
+  directe, le cloud peut créer un runtime avec les entités racine et les
+  templates sains tout en exposant l’erreur dans `compile_errors`. Ce n’est
+  pas un skip de runtime. Le refus amont broker et la resynchronisation du
+  moteur partagé sont traités dans le cycle broker séparé ;
+- D2-B reste un chantier distinct, arbitré en **3.6.0 avec
+  `record_version: 2`, sans second bump**. Il n’est pas inclus dans ce
+  cycle 3.6.0 et conserve ses propres spec, tests et GO.
 
 ### Diagnostics et suivi du chantier C
 

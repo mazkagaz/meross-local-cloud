@@ -1523,3 +1523,32 @@ def test_unknown_schema_version_reports_ability_fields():
     assert compiled.abilities == ("Appliance.Control.ToggleX",)
     assert compiled.effective_abilities == ("Appliance.Control.ToggleX",)
     assert compiled.abilities_unknown is False
+
+
+def test_legacy_subdevice_exceptions_key_remains_ignored():
+    template = subdevice(
+        entities=[sub_entity()], payloads=subdevice_payloads())
+    template["exceptions"] = {"abilities": {"add": [{
+        "ability": "Test.Legacy.Marker", "reason": "legacy control",
+    }]}}
+
+    compiled = compile_profile(meta(hub_doc([template])), [])
+
+    assert compiled.errors == []
+    assert len(compiled.subdevices) == 1
+    assert compiled.exceptions == ()
+    assert "Test.Legacy.Marker" not in compiled.effective_abilities
+
+
+def test_legacy_subdevice_non_dict_mapping_remains_malformed():
+    from collections import UserDict
+
+    template = UserDict(subdevice())
+    template["exceptions"] = {}
+
+    compiled = compile_profile(meta(hub_doc([template])), [])
+
+    assert compiled.subdevices == ()
+    assert any("malformed template" in error for error in compiled.errors)
+    assert not any("subdevice[0].exceptions" in error
+                   for error in compiled.errors)

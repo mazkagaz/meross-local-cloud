@@ -1463,3 +1463,30 @@ async def test_handler_clock_failure_still_writes_report_and_cleans_pending():
     assert adapter._describe_pending == set()
     assert adapter.descriptors == {}
     assert adapter._transport.async_describe.await_count == 1
+
+
+async def test_subdevice_exception_keeps_cloud_runtime_with_healthy_templates():
+    entry = profile_entry("msh300_v4")
+    entry["profile"]["subdevices"][2]["exceptions"] = {}
+
+    adapter = await run_adapter({
+        "schema_version": 1,
+        "revision": "abc",
+        "profiles": [entry],
+    }, FakeHubTransport)
+
+    summary = adapter.summary()
+    expected = (f"{entry['id']}: subdevice[2]"
+                ".exceptions is not supported")
+    assert summary["state"] == "connected"
+    assert summary["devices_matched"] == 1
+    assert summary["compile_errors"] == [expected]
+    assert summary["subdevices_matched"] == 1
+    assert summary["subdevices_unmatched"] == 0
+    assert "u1" in adapter.runtimes
+
+    runtime = adapter.runtimes["u1"]
+    assert "online" in runtime.profile.entities
+    assert len(runtime.profile.subdevices) == 6
+    assert "subdevice:2" not in {
+        template.uid for template in runtime.profile.subdevices}

@@ -1,6 +1,10 @@
 """Functional harness check for the schema 4 pilot compiler."""
 import hashlib
 import json
+from copy import deepcopy
+from pathlib import Path
+
+import yaml
 
 from custom_components.meross_local_cloud.profiles import (
     CapabilityRegistry,
@@ -409,3 +413,31 @@ async def test_observe_and_ignore_admission_in_ha_context(hass):
     assert unknown.abilities_unknown is True
     assert not any("explicitly ignored ability" in error
                    for error in unknown.errors)
+
+
+async def test_subdevice_exception_rejection_in_ha_context(hass):
+    fixture = (Path(__file__).parent.parent / "fixtures" / "profiles" /
+               "msh300_v4.yaml")
+
+    def compile_data(data):
+        profile = data["profile"]
+        return compile_profile(ProfileMeta(
+            id=profile["id"], version=profile["version"], source="test",
+            digest=None, requires_engine=profile["requires_engine"],
+            data=data), [])
+
+    data = yaml.safe_load(fixture.read_text(encoding="utf-8"))
+    healthy = compile_data(data)
+    assert healthy.errors == []
+    assert len(healthy.subdevices) == 7
+
+    variant = deepcopy(data)
+    variant["subdevices"][3]["exceptions"] = {}
+    compiled = compile_data(variant)
+
+    expected = (f"{variant['profile']['id']}: subdevice[3]"
+                ".exceptions is not supported")
+    assert compiled.errors == [expected]
+    assert len(compiled.subdevices) == 6
+    assert set(compiled.entities) == {"online"}
+    assert compiled.exceptions == ()

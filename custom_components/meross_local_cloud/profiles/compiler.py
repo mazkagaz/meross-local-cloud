@@ -666,6 +666,10 @@ def _compile_subdevices(profile_id: str, data: Dict[str, Any],
         if not isinstance(raw, dict):
             compiled.errors.append(f"{uid}: malformed template")
             continue
+        if compiled.schema_version == 4 and "exceptions" in raw:
+            compiled.errors.append(
+                f"{profile_id}: subdevice[{index}].exceptions is not supported")
+            continue
         requires = _compile_requires(uid, raw, compiled)
         if requires is None or not _requires_satisfied(requires, abilities):
             continue
