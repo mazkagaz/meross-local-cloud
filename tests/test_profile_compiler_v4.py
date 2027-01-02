@@ -154,15 +154,18 @@ def _mss_v4_profile(*, requires_engine=">=3.4.0", optional=True):
     )
 
 
-def _optional_capability(name, ability=None, priority=10):
+def _optional_capability(name, ability=None, priority=10, *,
+                         consumes_namespaces=(), options_schema=None):
     from custom_components.meross_local_cloud.profiles.capabilities import (
         CapabilityDefinition)
     return CapabilityDefinition(
         name=name, version="1.0.0", priority=priority,
         requires_abilities=(ability,) if ability else (),
+        consumes_namespaces=tuple(consumes_namespaces),
         fields={"value": {"type": "number"}},
         state={"namespace": "test.ns", "fields": {"value": "value"}},
-        options_schema={"type": "object", "additionalProperties": True},
+        options_schema=(options_schema if options_schema is not None else {
+            "type": "object", "additionalProperties": True}),
     )
 
 
@@ -186,7 +189,7 @@ def _bound_module(name, capability, *, optional=False, extra_groups=(),
 
 
 def _compile_custom(modules, capabilities, *, abilities, entities=None,
-                    module_entries=None, exceptions=None):
+                    module_entries=None, exceptions=None, firmware=None):
     from custom_components.meross_local_cloud.profiles.capabilities import (
         CapabilityRegistry)
     from custom_components.meross_local_cloud.profiles.compiler_v4 import (
@@ -214,6 +217,7 @@ def _compile_custom(modules, capabilities, *, abilities, entities=None,
         abilities,
         capabilities=CapabilityRegistry(capabilities),
         entity_modules=EntityModuleRegistry(modules),
+        firmware=firmware,
     )
 
 
@@ -737,3 +741,688 @@ def test_effective_abilities_set_on_early_engine_error():
     assert compiled.abilities == ("Appliance.Control.ToggleX",)
     assert compiled.effective_abilities == compiled.abilities
     assert compiled.abilities_unknown is False
+
+
+def _compile_exception_document(exceptions, *, firmware=None, abilities=(),
+                                requires_engine=">=3.4.0"):
+    data = {
+        "schema_version": 4,
+        "profile": {
+            "id": "test.exceptions", "version": "1",
+            "requires_engine": requires_engine,
+        },
+        "match": {"type": ["test"]},
+        "entities": [],
+        "modules": [],
+        "exceptions": exceptions,
+    }
+    return compile_profile(
+        ProfileMeta(
+            id="test.exceptions", version="1", source="test", digest=None,
+            requires_engine=requires_engine, data=data),
+        abilities, firmware=firmware)
+
+
+@pytest.mark.parametrize(
+    "spec", [None, "", "*", " * ", " \t\n\r\v\f"])
+@pytest.mark.parametrize("firmware", [None, "7.7.0", "malformed"])
+def test_firmware_absent_constraint_matches_without_reading_device(
+        spec, firmware):
+    compiled = _compile_exception_document(
+        {"abilities": {"add": [{
+            "ability": "Appliance.A", "firmware": spec}]}},
+        firmware=firmware)
+
+    assert compiled.errors == []
+    assert compiled.effective_abilities == ("Appliance.A",)
+    assert compiled.exceptions[0]["applied"] is True
+
+
+@pytest.mark.parametrize(
+    ("spec", "firmware", "applied"),
+    [
+        (">=7.6.20", "7.6.20", True),
+        (">=7.6.20", "7.6.19", False),
+        ("<=7.6.20", "7.6.20", True),
+        ("<=7.6.20", "7.6.21", False),
+        ("==7.7.0", "7.7.0", True),
+        ("==7.7.0", "7.7.1", False),
+        (">7.6.20", "7.6.21", True),
+        (">7.6.20", "7.6.20", False),
+        ("<8.0", "7.7.0", True),
+        ("<8.0", "8.0", False),
+        ("7.7.0", "7.7.0", True),
+        ("7.7.0", "7.7.1", False),
+        (">=7.6.20 <8.0", "7.7.0", True),
+        (">=7.6.20\t<8.0", "7.7.0", True),
+        (">=7.6.20 <8.0", "8.1.0", False),
+        (">=8.0 <7.0", "8.0", False),
+    ],
+)
+def test_firmware_operators_boundaries_and_conjunction(
+        spec, firmware, applied):
+    compiled = _compile_exception_document(
+        {"abilities": {"add": [{
+            "ability": "Appliance.A", "firmware": spec}]}},
+        firmware=firmware)
+
+    assert compiled.errors == []
+    assert compiled.exceptions[0]["applied"] is applied
+    assert ("Appliance.A" in compiled.effective_abilities) is applied
+
+
+@pytest.mark.parametrize(
+    ("spec", "firmware"),
+    [
+        ("123", "123"),
+        ("1!2.0", "1!2.0"),
+        ("1.0+local", "1.0+local"),
+        ("1.0rc1", "1.0rc1"),
+    ],
+)
+def test_firmware_accepts_packaging_version_forms(spec, firmware):
+    compiled = _compile_exception_document(
+        {"abilities": {"add": [{
+            "ability": "Appliance.A", "firmware": spec}]}},
+        firmware=firmware)
+
+    assert compiled.errors == []
+    assert compiled.exceptions[0]["applied"] is True
+    assert compiled.effective_abilities == ("Appliance.A",)
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        123,
+        ["7.7.0"],
+        True,
+        "\u00a0",
+        "1.0\u00a0",
+        "1.0\u2003",
+        ">=7.6.20\u00a0 <8.0",
+        "garbage",
+        ">=7.6.20 trailing-garbage",
+        ">= 7.6.20",
+        ">=",
+        "7..7",
+        "v1.0",
+        "=7.7.0",
+        "=",
+        ">=7.6.20\u00a0<8.0",
+    ],
+)
+def test_firmware_invalid_constraint_is_stable_and_fail_closed(spec):
+    compiled = _compile_exception_document(
+        {"abilities": {"add": [{
+            "ability": "Appliance.A", "firmware": spec}]}},
+        firmware="7.7.0")
+
+    assert compiled.errors == [
+        "exceptions.abilities.add[0].firmware: invalid firmware constraint"]
+    assert str(spec) not in compiled.errors[0]
+    assert "7.7.0" not in compiled.errors[0]
+    assert compiled.exceptions[0]["applied"] is False
+    assert compiled.effective_abilities == ()
+
+
+def test_firmware_invalid_spec_is_an_error_even_without_device_firmware():
+    compiled = _compile_exception_document(
+        {"abilities": {"add": [{
+            "ability": "Appliance.A", "firmware": "garbage"}]}},
+        firmware=None)
+
+    assert compiled.errors == [
+        "exceptions.abilities.add[0].firmware: invalid firmware constraint"]
+    assert compiled.exceptions[0]["applied"] is False
+
+
+@pytest.mark.parametrize("firmware", [None, "malformed"])
+def test_firmware_valid_spec_with_bad_device_is_not_a_profile_error(firmware):
+    compiled = _compile_exception_document(
+        {"abilities": {"add": [{
+            "ability": "Appliance.A", "firmware": ">=7.6.20"}]}},
+        firmware=firmware)
+
+    assert compiled.errors == []
+    assert compiled.exceptions[0]["applied"] is False
+    assert compiled.effective_abilities == ()
+
+
+def test_firmware_structure_precedes_spec_and_preserves_yaml_index():
+    compiled = _compile_exception_document(
+        {"abilities": {"add": [
+            {"firmware": "garbage"},
+            {"ability": 123, "firmware": "garbage"},
+            {"ability": "Appliance.Valid", "firmware": "garbage"},
+        ]}},
+        firmware="7.7.0")
+
+    assert compiled.errors == [
+        "exceptions.abilities.add: ability is required",
+        "exceptions.abilities.add: ability is required",
+        "exceptions.abilities.add[2].firmware: invalid firmware constraint",
+    ]
+    assert len(compiled.exceptions) == 1
+    assert compiled.exceptions[0]["target"] == "Appliance.Valid"
+    assert compiled.exceptions[0]["applied"] is False
+
+
+def test_firmware_error_order_follows_actions_then_yaml_order():
+    compiled = _compile_exception_document(
+        {
+            "namespaces": {
+                "ignore": [{"namespace": "N", "firmware": "bad-ns-ignore"}],
+                "observe": [{"namespace": "O", "firmware": "bad-ns-observe"}],
+            },
+            "abilities": {
+                "ignore": [{"ability": "I", "firmware": "bad-ab-ignore"}],
+                "add": [{"ability": "A", "firmware": "bad-ab-add"}],
+            },
+        },
+        firmware="7.7.0")
+
+    assert compiled.errors == [
+        "exceptions.abilities.add[0].firmware: invalid firmware constraint",
+        "exceptions.abilities.ignore[0].firmware: invalid firmware constraint",
+        "exceptions.namespaces.observe[0].firmware: invalid firmware constraint",
+        "exceptions.namespaces.ignore[0].firmware: invalid firmware constraint",
+    ]
+    assert [(item["kind"], item["action"])
+            for item in compiled.exceptions] == [
+        ("ability", "add"), ("ability", "ignore"),
+        ("namespace", "observe"), ("namespace", "ignore"),
+    ]
+    assert all(item["applied"] is False for item in compiled.exceptions)
+    assert all("bad-" not in error for error in compiled.errors)
+
+
+@pytest.mark.parametrize(
+    ("section", "action", "target_key", "target", "path"),
+    [
+        ("abilities", "add", "ability", "Appliance.Add",
+         "exceptions.abilities.add[0].firmware"),
+        ("abilities", "ignore", "ability", "Appliance.Ignore",
+         "exceptions.abilities.ignore[0].firmware"),
+        ("namespaces", "observe", "namespace", "test.observed",
+         "exceptions.namespaces.observe[0].firmware"),
+        ("namespaces", "ignore", "namespace", "test.ignored",
+         "exceptions.namespaces.ignore[0].firmware"),
+    ],
+)
+@pytest.mark.parametrize(
+    "spec",
+    ["garbage", "1.0\u00a0", "1.0\u2003", ">=7.6.20\u00a0 <8.0"])
+def test_firmware_invalid_constraint_on_all_four_actions(
+        section, action, target_key, target, path, spec):
+    entry = {target_key: target, "firmware": spec}
+    if action == "observe":
+        entry["activate"] = "test.cap"
+    compiled = _compile_exception_document(
+        {section: {action: [entry]}},
+        abilities=("Appliance.Ignore",), firmware="7.7.0")
+
+    assert compiled.errors == [f"{path}: invalid firmware constraint"]
+    assert compiled.exceptions[0]["applied"] is False
+    assert str(spec) not in compiled.errors[0]
+    if action == "add":
+        assert "Appliance.Add" not in compiled.effective_abilities
+    elif action == "ignore":
+        assert "Appliance.Ignore" in compiled.effective_abilities
+    elif action == "observe":
+        assert "test.observed" not in compiled.namespaces
+
+
+def test_firmware_grammar_does_not_change_engine_requirement_grammar():
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        _optional_requires_engine_ok)
+    from custom_components.meross_local_cloud.profiles.registry import (
+        engine_satisfies)
+
+    assert engine_satisfies(">= 3.4.0") is True
+    assert _optional_requires_engine_ok(">= 3.4.0") is True
+    assert engine_satisfies("> =3.4.0") is False
+    assert _optional_requires_engine_ok("> =3.4.0") is False
+
+    profile = _mss_v4_profile(requires_engine=">= 3.4.0")
+    compiled = compile_profile(
+        profile,
+        ["Appliance.Control.ToggleX", "Appliance.Control.Electricity"])
+    assert not any("requires_engine" in error for error in compiled.errors)
+
+
+def _composition_module(name, compositions, *, bound=True):
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityGroup, EntityModuleDefinition, EntityTemplate, FieldBinding)
+    first = compositions[0]
+    key = first.group if isinstance(first, CapabilityGroup) else first.name
+    template = EntityTemplate(
+        key="switch", platform="switch",
+        state=(FieldBinding(key, "value", "value"),) if bound else ())
+    return EntityModuleDefinition(
+        name=name, version="1", min_engine=">=3.0",
+        entities=(template,), composes=tuple(compositions),
+        options_schema={"type": "object", "additionalProperties": True})
+
+
+def _compile_single_capability(capability, *, grouped=False, abilities=(),
+                               exceptions=None, optional=True, options=None,
+                               firmware=None, bound=True):
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup)
+    candidate = CapabilityCandidate(capability.name, "^1", 10)
+    composition = (CapabilityGroup("group", (candidate,))
+                   if grouped else candidate)
+    module = _composition_module(
+        "test.module", (composition,), bound=bound)
+    entry = {
+        "name": module.name, "version": module.version,
+        "options": options or {},
+    }
+    if optional:
+        entry["optional"] = True
+    return _compile_custom(
+        [module], [capability], abilities=abilities,
+        module_entries=[entry], exceptions=exceptions, firmware=firmware)
+
+
+def _observe(capability_name, *, namespace="test.ns", firmware=None):
+    entry = {"namespace": namespace, "activate": capability_name}
+    if firmware is not None:
+        entry["firmware"] = firmware
+    return entry
+
+
+def _ability_action(action, ability, *, activate=None, firmware=None):
+    entry = {"ability": ability}
+    if activate is not None:
+        entry["activate"] = activate
+    if firmware is not None:
+        entry["firmware"] = firmware
+    return entry
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_invalid_ignore_constraints_do_not_feed_admission_vetoes(grouped):
+    capability = _optional_capability(
+        "test.cap", "Appliance.A", consumes_namespaces=("test.ns",))
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=["Appliance.A"],
+        exceptions={
+            "abilities": {"ignore": [
+                _ability_action("ignore", "Appliance.A", firmware="garbage")]},
+            "namespaces": {"ignore": [{
+                "namespace": "test.ns", "firmware": "garbage"}]},
+        },
+        firmware="7.7.0")
+
+    assert "switch" in compiled.entities
+    assert compiled.errors == [
+        "exceptions.abilities.ignore[0].firmware: invalid firmware constraint",
+        "exceptions.namespaces.ignore[0].firmware: invalid firmware constraint",
+    ]
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_invalid_observe_does_not_activate_capability_or_namespace(grouped):
+    capability = _optional_capability("test.cap", "Appliance.A")
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=[],
+        exceptions={"namespaces": {"observe": [
+            _observe("test.cap", namespace="test.observed",
+                     firmware="garbage")]}},
+        firmware="7.7.0")
+
+    assert compiled.entities == {}
+    assert "test.observed" not in compiled.namespaces
+    assert compiled.errors == [
+        "exceptions.namespaces.observe[0].firmware: invalid firmware constraint"]
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_observe_alone_preserves_selection_with_simple_ability_absence(grouped):
+    capability = _optional_capability("test.cap", "Appliance.A")
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=[],
+        exceptions={"namespaces": {"observe": [_observe("test.cap")]}})
+
+    assert compiled.errors == []
+    assert "switch" in compiled.entities
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_observe_with_unmatched_firmware_does_not_activate(grouped):
+    capability = _optional_capability("test.cap", "Appliance.A")
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=[],
+        exceptions={"namespaces": {"observe": [
+            _observe("test.cap", namespace="test.observed",
+                     firmware=">=7.6.20 <8.0")]}},
+        firmware="8.1.0")
+
+    assert compiled.errors == []
+    assert compiled.entities == {}
+    assert "test.observed" not in compiled.namespaces
+    assert compiled.exceptions[0]["applied"] is False
+
+
+@pytest.mark.parametrize("action", ["add", "ignore"])
+@pytest.mark.parametrize("grouped", [False, True])
+def test_ability_activate_records_are_not_observed_capabilities(
+        action, grouped):
+    capability = _optional_capability("test.cap", "Appliance.A")
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=[],
+        exceptions={"abilities": {action: [
+            _ability_action(action, "Appliance.Other",
+                            activate="test.cap")]}})
+
+    assert compiled.errors == []
+    assert compiled.entities == {}
+    assert compiled.exceptions[0]["applied"] is True
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_optional_module_becomes_inactive_by_matched_ignore_veto(grouped):
+    capability = _optional_capability("test.cap", "Appliance.A")
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=["Appliance.A"],
+        exceptions={
+            "abilities": {"ignore": [_ability_action("ignore", "Appliance.A")]},
+            "namespaces": {"observe": [_observe("test.cap")]},
+        })
+
+    assert compiled.entities == {}
+    assert compiled.modules == ()
+    assert compiled.errors == [
+        "test.cap: explicitly ignored ability 'Appliance.A' is required"]
+    assert compiled.effective_abilities == ()
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_unmatched_ignore_does_not_veto_and_observe_is_preserved(grouped):
+    capability = _optional_capability("test.cap", "Appliance.A")
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=[],
+        exceptions={
+            "abilities": {"ignore": [
+                _ability_action("ignore", "Appliance.A",
+                                firmware=">=7.6.20 <8.0")]},
+            "namespaces": {"observe": [_observe("test.cap")]},
+        },
+        firmware="8.1.0")
+
+    assert compiled.errors == []
+    assert "switch" in compiled.entities
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_ignore_without_observe_keeps_downstream_selection_error(grouped):
+    capability = _optional_capability("test.cap", "Appliance.A")
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=["Appliance.A"],
+        exceptions={"abilities": {"ignore": [
+            _ability_action("ignore", "Appliance.A")]}},
+        optional=False, bound=False)
+
+    assert compiled.entities == {}
+    assert ("test.cap: explicitly ignored ability 'Appliance.A' is required"
+            in compiled.errors)
+    assert any("no capability selected" in error
+               for error in compiled.errors)
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_unknown_abilities_keep_optimistic_ignore_observe_behavior(grouped):
+    capability = _optional_capability("test.cap", "Appliance.A")
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=None,
+        exceptions={
+            "abilities": {"ignore": [_ability_action("ignore", "Appliance.A")]},
+            "namespaces": {"observe": [_observe("test.cap")]},
+        })
+
+    assert "switch" in compiled.entities
+    assert compiled.abilities_unknown is True
+    assert not any("explicitly ignored ability" in error
+                   for error in compiled.errors)
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_unknown_abilities_still_enforce_namespace_veto(grouped):
+    capability = _optional_capability(
+        "test.cap", "Appliance.A", consumes_namespaces=("test.ns",))
+    compiled = _compile_single_capability(
+        capability, grouped=grouped, abilities=None,
+        exceptions={"namespaces": {
+            "observe": [_observe("test.cap")],
+            "ignore": [{"namespace": "test.ns"}],
+        }})
+
+    assert compiled.entities == {}
+    assert "test.ns" not in compiled.namespaces
+    assert compiled.errors == [
+        "test.cap: ignored namespace 'test.ns' is required"]
+
+
+def test_grouped_admission_precedes_option_validation():
+    capability = _optional_capability(
+        "test.cap", "Appliance.A",
+        options_schema={
+            "type": "object",
+            "properties": {
+                "payload_shape": {"type": "string", "enum": ["object"]},
+            },
+            "additionalProperties": False,
+        })
+    compiled = _compile_single_capability(
+        capability, grouped=True, abilities=["Appliance.A"],
+        exceptions={"abilities": {"ignore": [
+            _ability_action("ignore", "Appliance.A")]}},
+        options={"capabilities": {"group": {
+            "options": {"payload_shape": "invalid"}}}})
+
+    assert compiled.entities == {}
+    assert ("test.cap: explicitly ignored ability 'Appliance.A' is required"
+            in compiled.errors)
+    assert not any("options" in error for error in compiled.errors)
+
+
+@pytest.mark.parametrize(
+    ("electricityx_total", "electricity_total"),
+    [(40, 20), (20, 40)],
+)
+def test_grouped_ignore_error_is_emitted_on_either_side_of_winner(
+        electricityx_total, electricity_total):
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup)
+    candidate_priority = 5
+    profile_priority = 10
+    electricityx = _optional_capability(
+        "electricityx", "Appliance.Ignored",
+        priority=electricityx_total - candidate_priority - profile_priority)
+    electricity = _optional_capability(
+        "electricity", "Appliance.Keep",
+        priority=electricity_total - candidate_priority - profile_priority)
+    assert (candidate_priority + electricityx.priority + profile_priority
+            == electricityx_total)
+    assert (candidate_priority + electricity.priority + profile_priority
+            == electricity_total)
+    module = _composition_module(
+        "test.priority",
+        (CapabilityGroup("group", (
+            CapabilityCandidate("electricityx", "^1", candidate_priority),
+            CapabilityCandidate("electricity", "^1", candidate_priority),
+        )),))
+    compiled = _compile_custom(
+        [module], [electricityx, electricity],
+        abilities=["Appliance.Ignored", "Appliance.Keep"],
+        module_entries=[{
+            "name": module.name, "version": module.version,
+            "options": {"capabilities": {"group": {
+                "priority": profile_priority}}},
+        }],
+        exceptions={
+            "abilities": {"ignore": [
+                _ability_action("ignore", "Appliance.Ignored")]},
+            "namespaces": {"observe": [_observe("electricityx")]},
+        })
+
+    assert compiled.entities["switch"].requires == ("Appliance.Keep",)
+    assert ("electricityx: explicitly ignored ability "
+            "'Appliance.Ignored' is required") in compiled.errors
+    assert not any("priority tie" in error for error in compiled.errors)
+
+
+@pytest.mark.parametrize("exclusion", ["enabled", "select"])
+def test_grouped_candidate_excluded_before_admission_has_no_ignore_error(
+        exclusion):
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup)
+    electricityx = _optional_capability("electricityx", "Appliance.Ignored")
+    electricity = _optional_capability("electricity", "Appliance.Keep")
+    module = _composition_module(
+        "test.excluded",
+        (CapabilityGroup("group", (
+            CapabilityCandidate("electricityx", "^1", 10),
+            CapabilityCandidate("electricity", "^1", 10),
+        )),))
+    group_options = ({"enabled": False} if exclusion == "enabled"
+                     else {"select": "electricity"})
+    compiled = _compile_custom(
+        [module], [electricityx, electricity], abilities=["Appliance.Keep"],
+        module_entries=[{
+            "name": module.name, "version": module.version,
+            "optional": True,
+            "options": {"capabilities": {"group": group_options}},
+        }],
+        exceptions={"abilities": {"ignore": [
+            _ability_action("ignore", "Appliance.Ignored")]}})
+
+    assert not any("explicitly ignored ability" in error
+                   for error in compiled.errors)
+    if exclusion == "enabled":
+        assert compiled.entities == {}
+    else:
+        assert compiled.entities["switch"].requires == ("Appliance.Keep",)
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_optional_module_already_inactive_still_reports_evaluated_ignore(
+        grouped):
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate, CapabilityGroup)
+    missing = _optional_capability("test.missing", "Appliance.Missing")
+    ignored = _optional_capability("test.ignored", "Appliance.Ignored")
+    if grouped:
+        compositions = (
+            CapabilityGroup("missing", (
+                CapabilityCandidate("test.missing", "^1", 10),)),
+            CapabilityGroup("ignored", (
+                CapabilityCandidate("test.ignored", "^1", 10),)),
+        )
+    else:
+        compositions = (
+            CapabilityCandidate("test.missing", "^1", 10),
+            CapabilityCandidate("test.ignored", "^1", 10),
+        )
+    module = _composition_module("test.optional", compositions)
+    compiled = _compile_custom(
+        [module], [missing, ignored], abilities=[],
+        module_entries=[{
+            "name": module.name, "version": module.version,
+            "optional": True, "options": {},
+        }],
+        exceptions={
+            "abilities": {"ignore": [
+                _ability_action("ignore", "Appliance.Ignored")]},
+            "namespaces": {"observe": [_observe("test.ignored")]},
+        })
+
+    assert compiled.entities == {}
+    assert compiled.modules == ()
+    assert ("test.ignored: explicitly ignored ability "
+            "'Appliance.Ignored' is required") in compiled.errors
+    assert not any("test.missing: explicitly ignored ability" in error
+                   for error in compiled.errors)
+
+
+@pytest.mark.parametrize(
+    "order",
+    [("test.cap.a", "test.cap.b"), ("test.cap.b", "test.cap.a")],
+)
+def test_select_capability_early_return_when_a_becomes_refused(order):
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate)
+    cap_a = _optional_capability("test.cap.a", "Appliance.Ignored")
+    cap_b = _optional_capability("test.cap.b", "Appliance.Keep")
+    module = _composition_module(
+        "test.legacy",
+        tuple(CapabilityCandidate(name, "^1", 10) for name in order),
+        bound=False)
+    entries = [{
+        "name": module.name, "version": module.version, "options": {},
+    }]
+    baseline = _compile_custom(
+        [module], [cap_a, cap_b],
+        abilities=["Appliance.Ignored", "Appliance.Keep"],
+        module_entries=entries)
+    expected_baseline = ("Appliance.Ignored" if order[0] == "test.cap.a"
+                         else "Appliance.Keep")
+    assert baseline.errors == []
+    assert baseline.entities["switch"].requires == (expected_baseline,)
+
+    compiled = _compile_custom(
+        [module], [cap_a, cap_b],
+        abilities=["Appliance.Ignored", "Appliance.Keep"],
+        module_entries=entries,
+        exceptions={"abilities": {"ignore": [
+            _ability_action("ignore", "Appliance.Ignored")]}})
+
+    assert compiled.entities["switch"].requires == ("Appliance.Keep",)
+    error = ("test.cap.a: explicitly ignored ability "
+             "'Appliance.Ignored' is required")
+    if order[0] == "test.cap.a":
+        assert error in compiled.errors
+    else:
+        assert error not in compiled.errors
+
+
+@pytest.mark.parametrize(
+    "order",
+    [("test.cap.a", "test.cap.b"), ("test.cap.b", "test.cap.a")],
+)
+def test_select_capability_early_return_when_a_becomes_observed(order):
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        CapabilityCandidate)
+    cap_a = _optional_capability("test.cap.a", "Appliance.A")
+    cap_b = _optional_capability("test.cap.b", "Appliance.Ignored")
+    module = _composition_module(
+        "test.legacy",
+        tuple(CapabilityCandidate(name, "^1", 10) for name in order),
+        bound=False)
+    entries = [{
+        "name": module.name, "version": module.version, "options": {},
+    }]
+    ignore = {"abilities": {"ignore": [
+        _ability_action("ignore", "Appliance.Ignored")]}}
+    baseline = _compile_custom(
+        [module], [cap_a, cap_b], abilities=["Appliance.Ignored"],
+        module_entries=entries, exceptions=ignore)
+    assert baseline.entities == {}
+
+    compiled = _compile_custom(
+        [module], [cap_a, cap_b], abilities=["Appliance.Ignored"],
+        module_entries=entries,
+        exceptions={
+            "abilities": ignore["abilities"],
+            "namespaces": {"observe": [_observe("test.cap.a")]},
+        })
+
+    assert compiled.entities["switch"].requires == ("Appliance.A",)
+    error = ("test.cap.b: explicitly ignored ability "
+             "'Appliance.Ignored' is required")
+    if order[0] == "test.cap.a":
+        assert error not in compiled.errors
+    else:
+        assert error in compiled.errors

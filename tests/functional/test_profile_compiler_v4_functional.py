@@ -337,3 +337,75 @@ async def test_optional_energy_module_is_compiled_only_with_electricity(hass):
     assert with_electricity.errors == []
     assert "energy_total" in with_electricity.entities
     assert with_electricity.energy is not None
+
+
+async def test_invalid_exception_firmware_is_stable_in_ha_context(hass):
+    profile = ProfileMeta(
+        id="test.invalid.firmware", version="1", source="test", digest=None,
+        requires_engine=">=3.3",
+        data={
+            "schema_version": 4,
+            "profile": {
+                "id": "test.invalid.firmware", "version": "1",
+                "requires_engine": ">=3.3",
+            },
+            "match": {"type": ["test"]},
+            "entities": [],
+            "modules": [],
+            "exceptions": {"abilities": {"add": [{
+                "ability": "Appliance.Control.ToggleX",
+                "firmware": "garbage",
+            }]}},
+        })
+
+    compiled = compile_profile(profile, [], firmware=None)
+
+    assert compiled.errors == [
+        "exceptions.abilities.add[0].firmware: invalid firmware constraint"]
+    assert compiled.exceptions[0]["applied"] is False
+    assert compiled.effective_abilities == ()
+
+
+async def test_observe_and_ignore_admission_in_ha_context(hass):
+    def make_profile(with_ignore):
+        exceptions = {"namespaces": {"observe": [{
+            "namespace": "Appliance.Control.ToggleX",
+            "activate": "meross.cap.onoff.togglex",
+        }]}}
+        if with_ignore:
+            exceptions["abilities"] = {"ignore": [{
+                "ability": "Appliance.Control.ToggleX",
+            }]}
+        return ProfileMeta(
+            id="test.observe.ignore", version="1", source="test", digest=None,
+            requires_engine=">=3.3",
+            data={
+                "schema_version": 4,
+                "profile": {
+                    "id": "test.observe.ignore", "version": "1",
+                    "requires_engine": ">=3.3",
+                },
+                "match": {"type": ["test"]},
+                "entities": [{
+                    "key": "switch", "platform": "switch", "channel": 0,
+                }],
+                "modules": [{
+                    "name": "meross.toggle", "version": "2",
+                    "options": {"entity": "switch"},
+                }],
+                "exceptions": exceptions,
+            })
+
+    observed = compile_profile(make_profile(False), [])
+    vetoed = compile_profile(make_profile(True), [])
+    unknown = compile_profile(make_profile(True), None)
+
+    assert observed.errors == []
+    assert "switch" in observed.entities
+    assert "switch" not in vetoed.entities
+    assert ("meross.cap.onoff.togglex: explicitly ignored ability "
+            "'Appliance.Control.ToggleX' is required") in vetoed.errors
+    assert "switch" in unknown.entities
+    assert unknown.abilities_unknown is True
+    assert not any("explicitly ignored ability" in error
+                   for error in unknown.errors)
