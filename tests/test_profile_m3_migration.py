@@ -1,6 +1,7 @@
 """Schema 3 / schema 4 parity for the M3 family fixtures."""
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import asdict
 from pathlib import Path
 
@@ -315,3 +316,76 @@ def test_effective_abilities_are_stored_after_exceptions():
     assert unknown.abilities == ("Appliance.Control.ToggleX",)
     assert unknown.effective_abilities == ("Appliance.Control.ToggleX",)
     assert unknown.abilities_unknown is False
+
+
+def test_m3_real_family_is_unchanged_by_unmatched_exception_firmware():
+    data = yaml.safe_load((FIXTURES / "msl610_v4.yaml").read_text(
+        encoding="utf-8"))
+    abilities = ["Appliance.Control.Light", "Appliance.Control.ToggleX"]
+
+    def compile_with(current_data, firmware):
+        return compile_profile(
+            ProfileMeta(
+                id=current_data["profile"]["id"],
+                version=current_data["profile"].get("version"),
+                source="test", digest=None,
+                requires_engine=current_data["profile"].get("requires_engine"),
+                data=current_data),
+            abilities, firmware=firmware)
+
+    baseline = compile_with(deepcopy(data), "8.1.0")
+    data["exceptions"] = {"abilities": {"add": [{
+        "ability": "Appliance.Control.DummyX",
+        "firmware": ">=7.6.20 <8.0",
+    }]}}
+    unmatched = compile_with(deepcopy(data), "8.1.0")
+    matched = compile_with(deepcopy(data), "7.7.0")
+
+    assert baseline.errors == []
+    assert unmatched.errors == []
+    assert matched.errors == []
+    assert unmatched.exceptions[0]["applied"] is False
+    assert matched.exceptions[0]["applied"] is True
+    assert unmatched.effective_abilities == baseline.effective_abilities
+    assert _entities(unmatched) == _entities(baseline)
+    assert _unique_ids(unmatched) == _unique_ids(baseline)
+    assert "Appliance.Control.DummyX" not in unmatched.effective_abilities
+    assert "Appliance.Control.DummyX" in matched.effective_abilities
+
+
+def test_unmatched_ability_activate_record_does_not_activate_energy():
+    data = yaml.safe_load((FIXTURES / "mss310_v4s.yaml").read_text(
+        encoding="utf-8"))
+    data["profile"]["requires_engine"] = ">=3.4.0"
+    data["modules"][1]["optional"] = True
+    data["exceptions"] = {"abilities": {"add": [{
+        "ability": "Appliance.Control.Electricity",
+        "activate": "meross.cap.energy.electricity",
+        "firmware": ">=7.6.20 <8.0",
+    }]}}
+
+    def compile_with(firmware):
+        current = deepcopy(data)
+        return compile_profile(
+            ProfileMeta(
+                id=current["profile"]["id"],
+                version=current["profile"].get("version"),
+                source="test", digest=None,
+                requires_engine=current["profile"]["requires_engine"],
+                data=current),
+            ["Appliance.Control.ToggleX"], firmware=firmware)
+
+    unmatched = compile_with("8.1.0")
+    matched = compile_with("7.7.0")
+
+    assert unmatched.errors == []
+    assert unmatched.exceptions[0]["applied"] is False
+    assert "meross.energy@3" not in unmatched.modules
+    assert unmatched.energy is None
+    assert "energy_total" not in unmatched.entities
+
+    assert matched.errors == []
+    assert matched.exceptions[0]["applied"] is True
+    assert "meross.energy@3" in matched.modules
+    assert matched.energy is not None
+    assert "energy_total" in matched.entities

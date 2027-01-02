@@ -90,9 +90,11 @@ def compile_profile(profile: ProfileMeta,
     profiles. Schema-4 compilation also short-circuits only capability-
     admission filters based on ``observed_caps`` and/or ``requires_abilities``
     in ``_candidate_capability``, ``_module_capabilities`` and
-    ``_select_capability``. Legacy ``requires`` checks on effective abilities
-    still apply; unknown does not change other existing controls, and not
-    every path implements all of them.
+    ``_select_capability``; this includes the ``abilities.ignore`` veto based
+    on ``requires_abilities``. It does not short-circuit ``ignored_namespaces``
+    vetoes or legacy ``requires`` checks on effective abilities. Selection,
+    options and priority controls can still differ between direct and grouped
+    paths.
     """
     ability_set = frozenset(abilities or ())
     abilities_unknown = abilities is None

@@ -45,6 +45,15 @@ du broker et les descriptors MQTT.
   - `enabled: false` le retire ;
   - `priority` départage les candidats automatiques ;
   - une égalité de priorité est une erreur.
+- Pour un groupe, la précédence est `enabled`/`select`, résolution dans le
+  registre, admission commune, validation des options, puis priorité et
+  détection d’égalité. Une candidate exclue avant l’admission ou refusée à
+  l’admission ne reçoit pas les contrôles suivants. Les différences des
+  compositions directes sur `enabled`, `select`, les options et les priorités
+  restent un suivi ouvert ;
+- l’admission commune porte sur le prédicat d’une capability résolue
+  effectivement évaluée, pas sur l’uniformisation des algorithmes de
+  sélection ou de l’agrégation de `compiled.errors`.
 - Il assemble un `EntityPlan` avec provenance, détecte les collisions de
   champs/commandes/entités, puis produit l’`EntitySpec` existant.
 - Une capability ne crée jamais d’entité ; un module ne crée que les entités
@@ -66,14 +75,19 @@ exerce le mécanisme sans étendre ce périmètre de gouvernance.
 - le module est actif si tous ses groupes de capabilities sélectionnent un
   candidat ; inactif si au moins un groupe n’en sélectionne aucun ;
 - pour les profils émis par le compilateur, `abilities_unknown` enregistre
-  `abilities=None`. En schéma 4, `None` court-circuite seulement les filtres
+  `abilities=None`. En schéma 4, `None` court-circuite les filtres
   d’admission basés sur `observed_caps` et/ou `requires_abilities` dans
-  `_candidate_capability`, `_module_capabilities` et `_select_capability` ;
-  les `requires` legacy sur l’effectif restent appliqués. `unknown` ne modifie
-  pas les autres contrôles existants, sans prétendre que chaque chemin les
-  implémente tous : c’est une sémantique de compilation, pas un fallback runtime ;
+  `_candidate_capability`, `_module_capabilities` et `_select_capability`, y
+  compris le veto `abilities.ignore` basé sur `requires_abilities`. Il ne
+  court-circuite ni les vetos `ignored_namespaces` ni les `requires` legacy
+  sur l’effectif. Les contrôles de sélection, options et priorités peuvent
+  encore différer entre chemins direct et groupé : c’est une sémantique de
+  compilation, pas un fallback runtime ;
 - les erreurs de configuration restent bloquantes, même pour un module
-  inactif ;
+  inactif, pour toute candidate effectivement évaluée. Une simple absence
+  sans ignore explicite reste silencieuse ; une candidate non résolue, exclue
+  par `enabled`/`select` ou non atteinte par un early return ne reçoit aucune
+  évaluation ajoutée ;
 - module inactif : identités réservées sans compilation, absence de
   `compiled.modules`, de `module_behaviors` et du runtime, aucune entité ni
   énergie dérivée ; une exception `activate` sur ses entités est une erreur ;
@@ -82,6 +96,50 @@ exerce le mécanisme sans étendre ce périmètre de gouvernance.
 
 ### Abilities et exceptions
 
+- D2-A livre le moteur **3.5.0**. `observed_caps` est alimenté uniquement par
+  un `namespaces.observe` dont la contrainte firmware est valide et matche,
+  portant un `activate` textuel et dont le namespace n’est pas ignoré. Les
+  records `abilities.add`/`ignore`, même avec `activate`, ne sont plus une
+  source d’admission ; leur traitement d’activation de module existant est
+  inchangé ;
+- `ignored_abilities` contient les cibles de tous les `abilities.ignore`
+  matchés, présente ou non dans le brut. L’ordre `add` puis `ignore` est
+  conservé. Pour une capability résolue, l’admission applique dans l’ordre :
+  veto d’un namespace ignoré requis avec erreur, y compris en `unknown` ;
+  acceptation optimiste en `unknown` ; veto d’une ability requise
+  explicitement ignorée avec erreur lorsque les abilities sont connues ;
+  acceptation d’une capability observée ; sinon acceptation si toutes les
+  `requires_abilities` sont effectives. Les catégories stables sont
+  `"<capability>: ignored namespace '<namespace>' is required"` et
+  `"<capability>: explicitly ignored ability '<ability>' is required"` ;
+- l’erreur ability-ignore est émise pour toute candidate effectivement
+  évaluée, même si une autre candidate est sélectionnée ou si le module
+  optionnel est déjà/devient inactif. Les early returns ne sont pas modifiés
+  et aucune passe exhaustive n’est ajoutée : l’ensemble dynamique des
+  candidates évaluées et `compiled.errors` peut donc différer selon les formes
+  et les ordres. Seuls le prédicat d’admission direct/groupé est unifié ;
+- la grammaire de `exceptions.*.firmware` est fail-closed et limitée à ce
+  champ, sans changer `requires_engine` ni `min_engine`. Seuls les six
+  whitespace ASCII espace, tabulation, LF, CR, tabulation verticale et saut de
+  page servent de strip/séparateurs. `None`, vide ou `*` après strip ASCII est
+  absent et matche sans lire le firmware device. Les clauses acceptent
+  `>=`, `<=`, `==`, `>`, `<` ou l’égalité sans opérateur, sans espace entre
+  opérateur et version ; le token commence par un chiffre et est validé par
+  `packaging.Version`. Les clauses sont combinées par ET et consommées
+  intégralement ; `=` simple et tout trailing garbage sont rejetés ;
+- pour une entrée structurellement valide, une spec firmware invalide produit
+  `applied: false` et `"<path>: invalid firmware constraint"`, sans recopier
+  la spec ou le firmware brut. La structure est validée avant la spec, puis le
+  firmware device : une spec valide avec device absent/malformed est une
+  simple non-correspondance sans erreur de profil. Les index des paths sont
+  ceux des listes YAML d’origine et l’ordre abilities puis namespaces, actions
+  puis entrées YAML est conservé ;
+- restent ouverts : records V2 D2-B et alignement ACT-03-R2, durcissement
+  JSON/redaction D4, rejet technique des `subdevices[].exceptions`, arbitrage
+  produit de l’interaction `unknown` × `abilities.ignore`, options/priorités
+  des compositions directes, agrégation des erreurs/early returns et chantier
+  C couverture/hash. Aucun nouvel usage production de `activate:` ou des
+  exceptions de sous-appareils n’est autorisé par D2-A ;
 - B2 livré : le retry est limité à `TimeoutError`, directement ou dans la
   chaîne explicite `__cause__` avec garde de cycle ; `__context__` n’est pas
   suivi par défaut. Les autres erreurs, les descripteurs empty/missing/malformed

@@ -107,22 +107,45 @@ def _option_errors(schema: Mapping[str, Any], options: Mapping[str, Any],
     return not found
 
 
-def _firmware_matches(spec: Any, firmware: Optional[str]) -> bool:
-    if spec in (None, "", "*"):
+_FIRMWARE_WHITESPACE = " \t\n\r\v\f"
+_FIRMWARE_SEPARATOR_RE = re.compile(r"[ \t\n\r\v\f]+")
+_FIRMWARE_CLAUSE_RE = re.compile(
+    r"(>=|<=|==|>|<)?([0-9]\S*)", re.ASCII)
+
+
+def _firmware_matches(
+        spec: Any, firmware: Optional[str], *, errors: list, path: str) -> bool:
+    if spec is None:
         return True
-    if not isinstance(spec, str) or firmware is None:
+    if not isinstance(spec, str):
+        errors.append(f"{path}: invalid firmware constraint")
+        return False
+    text = spec.strip(_FIRMWARE_WHITESPACE)
+    if any(char.isspace() and char not in _FIRMWARE_WHITESPACE
+           for char in text):
+        errors.append(f"{path}: invalid firmware constraint")
+        return False
+    if text in ("", "*"):
+        return True
+    parsed = []
+    for clause in _FIRMWARE_SEPARATOR_RE.split(text):
+        match = _FIRMWARE_CLAUSE_RE.fullmatch(clause)
+        if match is None:
+            errors.append(f"{path}: invalid firmware constraint")
+            return False
+        try:
+            required = Version(match.group(2))
+        except InvalidVersion:
+            errors.append(f"{path}: invalid firmware constraint")
+            return False
+        parsed.append((match.group(1) or "==", required))
+    if firmware is None:
         return False
     try:
         current = Version(str(firmware))
     except InvalidVersion:
         return False
-    for match in re.finditer(
-            r"(>=|<=|>|<|=)?\s*([0-9][0-9A-Za-z.\-]*)", spec):
-        operator = match.group(1) or "=="
-        try:
-            required = Version(match.group(2))
-        except InvalidVersion:
-            return False
+    for operator, required in parsed:
         if operator == ">=" and not current >= required:
             return False
         if operator == "<=" and not current <= required:
@@ -134,6 +157,38 @@ def _firmware_matches(spec: Any, firmware: Optional[str]) -> bool:
         if operator == "==" and current != required:
             return False
     return True
+
+
+def _capability_admission(
+        capability: CapabilityDefinition, *,
+        abilities: frozenset[str],
+        unknown_abilities: bool = False,
+        observed_caps: frozenset[str] = frozenset(),
+        ignored_namespaces: frozenset[str] = frozenset(),
+        ignored_abilities: frozenset[str] = frozenset(),
+        errors: Optional[list] = None,
+) -> bool:
+    namespaces = sorted(
+        set(capability.consumes_namespaces) & ignored_namespaces)
+    if namespaces:
+        if errors is not None:
+            errors.append(
+                f"{capability.name}: ignored namespace {namespaces[0]!r} "
+                "is required")
+        return False
+    if unknown_abilities:
+        return True
+    ignored = sorted(
+        set(capability.requires_abilities) & ignored_abilities)
+    if ignored:
+        if errors is not None:
+            errors.append(
+                f"{capability.name}: explicitly ignored ability "
+                f"{ignored[0]!r} is required")
+        return False
+    if capability.name in observed_caps:
+        return True
+    return set(capability.requires_abilities).issubset(abilities)
 
 
 def _namespace_exceptions(
@@ -154,13 +209,15 @@ def _namespace_exceptions(
         if not isinstance(entries, list):
             errors.append(f"exceptions.namespaces.{action} must be a list")
             continue
-        for entry in entries:
+        for index, entry in enumerate(entries):
             if not isinstance(entry, dict) or not isinstance(
                     entry.get("namespace"), str):
                 errors.append(
                     f"exceptions.namespaces.{action}: namespace is required")
                 continue
-            matched = _firmware_matches(entry.get("firmware"), firmware)
+            matched = _firmware_matches(
+                entry.get("firmware"), firmware, errors=errors,
+                path=f"exceptions.namespaces.{action}[{index}].firmware")
             if records is not None:
                 records.append({
                     "kind": "namespace",
@@ -191,6 +248,7 @@ def _candidate_capability(
         errors: Optional[list] = None,
         observed_caps: frozenset[str] = frozenset(),
         ignored_namespaces: frozenset[str] = frozenset(),
+        ignored_abilities: frozenset[str] = frozenset(),
 ) -> Optional[CapabilityDefinition]:
     if options.get("enabled") is False:
         return None
@@ -209,17 +267,12 @@ def _candidate_capability(
         capability = capabilities.find(candidate.name, candidate.range)
         if capability is None:
             continue
-        if set(capability.consumes_namespaces) & ignored_namespaces:
-            if errors is not None:
-                errors.append(
-                    f"{capability.name}: ignored namespace "
-                    f"{sorted(set(capability.consumes_namespaces) & ignored_namespaces)[0]!r} "
-                    "is required")
-            continue
-        if (not unknown_abilities
-                and capability.name not in observed_caps
-                and not set(capability.requires_abilities).issubset(
-                    abilities)):
+        if not _capability_admission(
+                capability, abilities=abilities,
+                unknown_abilities=unknown_abilities,
+                observed_caps=observed_caps,
+                ignored_namespaces=ignored_namespaces,
+                ignored_abilities=ignored_abilities, errors=errors):
             continue
         cap_options = options.get("options") or {}
         if errors is not None and not _option_errors(
@@ -299,6 +352,7 @@ def _module_capabilities(
         errors: Optional[list] = None,
         observed_caps: frozenset[str] = frozenset(),
         ignored_namespaces: frozenset[str] = frozenset(),
+        ignored_abilities: frozenset[str] = frozenset(),
 ) -> Dict[str, CapabilityDefinition]:
     selected: Dict[str, CapabilityDefinition] = {}
     for composition in module.composes:
@@ -308,21 +362,18 @@ def _module_capabilities(
             capability = _candidate_capability(
                 composition, group_options, abilities, capabilities,
                 unknown_abilities, errors, observed_caps,
-                ignored_namespaces)
+                ignored_namespaces, ignored_abilities)
             if capability is not None:
                 selected[composition.group] = capability
         else:
             capability = capabilities.find(
                 composition.name, composition.range)
-            if capability is not None and set(
-                    capability.consumes_namespaces) & ignored_namespaces:
-                if errors is not None:
-                    errors.append(
-                        f"{capability.name}: ignored namespace is required")
-            elif capability is not None and (
-                    unknown_abilities
-                    or composition.name in observed_caps
-                    or set(capability.requires_abilities).issubset(abilities)):
+            if capability is not None and _capability_admission(
+                    capability, abilities=abilities,
+                    unknown_abilities=unknown_abilities,
+                    observed_caps=observed_caps,
+                    ignored_namespaces=ignored_namespaces,
+                    ignored_abilities=ignored_abilities, errors=errors):
                 selected[composition.name] = capability
     return selected
 
@@ -953,6 +1004,7 @@ def _select_capability(
         errors: Optional[list] = None,
         observed_caps: frozenset[str] = frozenset(),
         ignored_namespaces: frozenset[str] = frozenset(),
+        ignored_abilities: frozenset[str] = frozenset(),
 ) -> Optional[CapabilityDefinition]:
     for composition in module.composes:
         if isinstance(composition, CapabilityGroup):
@@ -961,15 +1013,18 @@ def _select_capability(
             capability = _candidate_capability(
                 composition, group_options, abilities, capabilities,
                 unknown_abilities, errors, observed_caps,
-                ignored_namespaces)
+                ignored_namespaces, ignored_abilities)
             if capability is not None:
                 return capability
         else:
             capability = capabilities.find(
                 composition.name, composition.range)
-            if capability is not None and (
-                    unknown_abilities
-                    or set(capability.requires_abilities).issubset(abilities)):
+            if capability is not None and _capability_admission(
+                    capability, abilities=abilities,
+                    unknown_abilities=unknown_abilities,
+                    observed_caps=observed_caps,
+                    ignored_namespaces=ignored_namespaces,
+                    ignored_abilities=ignored_abilities, errors=errors):
                 return capability
     return None
 
@@ -978,29 +1033,32 @@ def _compile_exceptions(
         data: Mapping[str, Any], abilities: set[str], errors: list,
         firmware: Optional[str] = None,
         records: Optional[list] = None,
-) -> None:
+) -> set[str]:
     exceptions = data.get("exceptions")
     if exceptions is None:
-        return
+        return set()
     if not isinstance(exceptions, dict):
         errors.append("exceptions must be an object")
-        return
+        return set()
     abilities_section = exceptions.get("abilities") or {}
     if not isinstance(abilities_section, dict):
         errors.append("exceptions.abilities must be an object")
-        return
+        return set()
+    ignored_abilities = set()
     for action in ("add", "ignore"):
         entries = abilities_section.get(action) or []
         if not isinstance(entries, list):
             errors.append(f"exceptions.abilities.{action} must be a list")
             continue
-        for entry in entries:
+        for index, entry in enumerate(entries):
             if not isinstance(entry, dict) or not isinstance(
                     entry.get("ability"), str):
                 errors.append(
                     f"exceptions.abilities.{action}: ability is required")
                 continue
-            matched = _firmware_matches(entry.get("firmware"), firmware)
+            matched = _firmware_matches(
+                entry.get("firmware"), firmware, errors=errors,
+                path=f"exceptions.abilities.{action}[{index}].firmware")
             if records is not None:
                 records.append({
                     "kind": "ability",
@@ -1019,9 +1077,11 @@ def _compile_exceptions(
                 abilities.add(entry["ability"])
             else:
                 abilities.discard(entry["ability"])
+                ignored_abilities.add(entry["ability"])
     namespaces_section = exceptions.get("namespaces") or {}
     if not isinstance(namespaces_section, dict):
         errors.append("exceptions.namespaces must be an object")
+    return ignored_abilities
 
 
 def _apply_module_activations(
@@ -1128,15 +1188,17 @@ def compile_profile_v4(
                 f"{profile.id}: optional modules require "
                 "requires_engine >=3.4.0")
     exception_records = []
-    _compile_exceptions(
+    ignored_abilities = _compile_exceptions(
         data, ability_set, compiled.errors, firmware, exception_records)
     observed_entries, ignored_namespaces = _namespace_exceptions(
         data, compiled.errors, firmware, exception_records)
     compiled.exceptions = tuple(exception_records)
-    observed_caps = frozenset(
-        entry.get("activate") for entry in exception_records
-        if isinstance(entry.get("activate"), str))
     ignored_namespaces = frozenset(ignored_namespaces)
+    ignored_abilities = frozenset(ignored_abilities)
+    observed_caps = frozenset(
+        entry.get("activate") for entry in observed_entries
+        if isinstance(entry.get("activate"), str)
+        and entry["namespace"] not in ignored_namespaces)
     effective_abilities = frozenset(ability_set)
     compiled.effective_abilities = tuple(sorted(effective_abilities))
     compiled.namespaces = _compile_namespaces(
@@ -1211,7 +1273,7 @@ def compile_profile_v4(
             selected_caps = _module_capabilities(
                 module, options, ability_set, cap_registry,
                 abilities_unknown, compiled.errors,
-                observed_caps, ignored_namespaces)
+                observed_caps, ignored_namespaces, ignored_abilities)
             if optional and not _module_is_active(module, selected_caps):
                 _reserve_inactive_identities(
                     module, options, identities, compiled, claimed, reserved)
@@ -1286,7 +1348,7 @@ def compile_profile_v4(
                 selected = _select_capability(
                     module, options, ability_set, cap_registry,
                     abilities_unknown, compiled.errors,
-                    observed_caps, ignored_namespaces)
+                    observed_caps, ignored_namespaces, ignored_abilities)
             if selected is None:
                 compiled.errors.append(
                     f"{module.name}: no capability selected for {key!r}")
