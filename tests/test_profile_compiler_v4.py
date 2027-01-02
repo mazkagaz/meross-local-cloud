@@ -1,9 +1,12 @@
 """Tests for the schema 4 pilot compiler."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from copy import deepcopy
+from pathlib import Path
 
 import pytest
+import yaml
 
 from custom_components.meross_local_cloud.profiles import ProfileMeta, compile_profile
 
@@ -35,6 +38,39 @@ def _profile(data=None, **overrides):
     return ProfileMeta(
         id="meross.mss310", version="1", source="test", digest=None,
         requires_engine=">=3.0", data=data)
+
+
+HUB_V4_FIXTURE = (
+    Path(__file__).parent / "fixtures" / "profiles" / "msh300_v4.yaml")
+
+
+def _hub_v4_data():
+    return yaml.safe_load(HUB_V4_FIXTURE.read_text(encoding="utf-8"))
+
+
+def _hub_v4_meta(data):
+    profile = data["profile"]
+    return ProfileMeta(
+        id=profile["id"], version=profile["version"], source="test",
+        digest=None, requires_engine=profile["requires_engine"], data=data)
+
+
+def _compile_hub_v4(data, abilities=()):
+    return compile_profile(_hub_v4_meta(data), abilities)
+
+
+def _subdevice_exception(ability="Test.Subdevice.Marker"):
+    return {"abilities": {"add": [{
+        "ability": ability,
+        "reason": "subdevice test",
+        "evidence": {"kind": "test", "id": "subdevice",
+                     "date": "2027-01-02"},
+    }]}}
+
+
+def _subdevice_error(data, index):
+    return (f"{data['profile']['id']}: subdevice[{index}]"
+            ".exceptions is not supported")
 
 
 def test_schema4_compiles_toggle_entity():
@@ -1475,3 +1511,240 @@ def test_direct_select_capability_enforces_ignored_namespace():
         "test.cap: ignored namespace 'test.ns' is required",
         "test.module: no capability selected for 'switch'",
     ]
+
+
+def test_subdevice_exception_free_hub_is_healthy_witness():
+    data = _hub_v4_data()
+
+    compiled = _compile_hub_v4(data)
+
+    assert compiled.errors == []
+    assert len(compiled.subdevices) == 7
+    assert set(compiled.entities) == {"online"}
+    assert compiled.exceptions == ()
+
+
+@pytest.mark.parametrize("value", [
+    _subdevice_exception(),
+    {},
+    None,
+    123,
+    {"abilities": 123},
+    {"abilities": {"add": [{"reason": "missing ability"}]}},
+])
+def test_subdevice_exceptions_presence_is_rejected_before_compilation(value):
+    data = _hub_v4_data()
+    data["subdevices"][2]["exceptions"] = deepcopy(value)
+
+    compiled = _compile_hub_v4(data)
+
+    assert compiled.errors == [_subdevice_error(data, 2)]
+    assert [template.uid for template in compiled.subdevices] == [
+        "subdevice:0", "subdevice:1", "subdevice:3",
+        "subdevice:4", "subdevice:5", "subdevice:6",
+    ]
+    assert set(compiled.entities) == {"online"}
+    assert compiled.exceptions == ()
+    assert "Test.Subdevice.Marker" not in compiled.effective_abilities
+
+
+def test_subdevice_exception_indexes_and_order_are_stable():
+    data = _hub_v4_data()
+    for index, value in ((1, {}), (4, None), (6, _subdevice_exception())):
+        data["subdevices"][index]["exceptions"] = value
+
+    compiled = _compile_hub_v4(data)
+
+    assert compiled.errors == [
+        _subdevice_error(data, 1),
+        _subdevice_error(data, 4),
+        _subdevice_error(data, 6),
+    ]
+    assert [template.uid for template in compiled.subdevices] == [
+        "subdevice:0", "subdevice:2", "subdevice:3", "subdevice:5",
+    ]
+    assert compiled.exceptions == ()
+
+
+@pytest.mark.parametrize("field", ["requires", "match"])
+def test_subdevice_exception_guard_precedes_early_continue(field):
+    data = _hub_v4_data()
+    template = data["subdevices"][0]
+    template["exceptions"] = {}
+    if field == "requires":
+        template["requires"] = {"abilities": ["Appliance.Not.Granted"]}
+    else:
+        template["match"] = {"type": []}
+
+    compiled = _compile_hub_v4(data)
+
+    assert compiled.errors == [_subdevice_error(data, 0)]
+    assert len(compiled.subdevices) == 6
+
+
+def test_subdevice_exception_does_not_replace_requires_engine_error():
+    data = _hub_v4_data()
+    data["profile"]["requires_engine"] = ">=99.0"
+    data["subdevices"][0]["exceptions"] = {}
+
+    compiled = _compile_hub_v4(data)
+
+    assert len(compiled.errors) == 1
+    assert compiled.errors[0].startswith(
+        f"{data['profile']['id']}: requires_engine ")
+    assert not any("subdevice[" in error for error in compiled.errors)
+    assert compiled.subdevices == ()
+
+
+def test_subdevice_non_dict_items_keep_malformed_template():
+    class MappingTemplate(Mapping):
+        def __init__(self, raw):
+            self.raw = raw
+
+        def __getitem__(self, key):
+            return self.raw[key]
+
+        def __iter__(self):
+            return iter(self.raw)
+
+        def __len__(self):
+            return len(self.raw)
+
+    data = _hub_v4_data()
+    data["subdevices"][0] = "nope"
+    data["subdevices"][1] = MappingTemplate({
+        "match": {"type": ["ms130"]},
+        "entities": [],
+        "exceptions": {},
+    })
+    data["subdevices"][2]["exceptions"] = {}
+
+    compiled = _compile_hub_v4(data)
+
+    assert compiled.errors == [
+        "subdevice:0: malformed template",
+        "subdevice:1: malformed template",
+        _subdevice_error(data, 2),
+    ]
+    assert not any(error == _subdevice_error(data, 1)
+                   for error in compiled.errors)
+    assert len(compiled.subdevices) == 4
+
+
+def test_root_effects_and_errors_coexist_with_subdevice_rejection():
+    baseline_data = _hub_v4_data()
+    baseline_data["exceptions"] = _subdevice_exception("Test.Root.Marker")
+    baseline = _compile_hub_v4(baseline_data)
+    assert baseline.errors == []
+
+    data = deepcopy(baseline_data)
+    data["entities"].append({
+        "key": "broken_root", "platform": "sensor", "raw": True,
+        "state": {"namespace": "Appliance.Unknown",
+                  "fields": {"value": "value"}},
+    })
+    data["subdevices"][0]["exceptions"] = {}
+    data["subdevices"][1]["match"] = {"type": []}
+
+    compiled = _compile_hub_v4(data)
+
+    assert _subdevice_error(data, 0) in compiled.errors
+    assert any("subdevice:1: match.type" in error
+               for error in compiled.errors)
+    assert any("unknown state namespace" in error
+               for error in compiled.errors)
+    assert compiled.abilities == baseline.abilities
+    assert compiled.effective_abilities == baseline.effective_abilities
+    assert compiled.abilities_unknown == baseline.abilities_unknown
+    assert compiled.exceptions == baseline.exceptions
+    assert "Test.Root.Marker" in compiled.effective_abilities
+    assert len(compiled.module_behaviors) == len(baseline.module_behaviors)
+    for (adapter, options), (base_adapter, base_options) in zip(
+            compiled.module_behaviors, baseline.module_behaviors):
+        assert type(adapter) is type(base_adapter)
+        assert adapter._factory == base_adapter._factory
+        assert options == base_options
+
+
+def test_root_exceptions_and_extension_keys_are_preserved():
+    data = _hub_v4_data()
+    data["exceptions"] = _subdevice_exception("Test.Root.Marker")
+    data["x-root"] = _subdevice_exception("Test.RootExtension.Marker")
+    data["subdevices"][0]["x-exceptions"] = _subdevice_exception(
+        "Test.SubdeviceExtension.Marker")
+
+    compiled = _compile_hub_v4(data)
+
+    assert compiled.errors == []
+    assert len(compiled.subdevices) == 7
+    assert len(compiled.exceptions) == 1
+    assert compiled.exceptions[0]["target"] == "Test.Root.Marker"
+    assert "Test.Root.Marker" in compiled.effective_abilities
+    assert "Test.RootExtension.Marker" not in compiled.effective_abilities
+    assert "Test.SubdeviceExtension.Marker" not in compiled.effective_abilities
+
+
+def test_subdevice_exception_builder_indexes_are_local_and_not_deduplicated():
+    from custom_components.meross_local_cloud.profiles.capabilities import (
+        CapabilityRegistry)
+    from custom_components.meross_local_cloud.profiles.compiler_v4 import (
+        compile_profile_v4)
+    from custom_components.meross_local_cloud.profiles.entity_modules import (
+        EntityModuleDefinition, EntityModuleRegistry, ModuleBuild)
+
+    calls = []
+
+    def make_module(name, subdevices):
+        def builder(context):
+            calls.append(name)
+            return ModuleBuild(subdevices=deepcopy(subdevices))
+
+        return EntityModuleDefinition(
+            name=name, version="1", min_engine=">=3.0", entities=(),
+            options_schema={"type": "object", "additionalProperties": True},
+            builder=builder)
+
+    first = make_module("test.builder.a", (
+        {"match": {"type": ["ms100"]}, "entities": []},
+        {"match": {"type": ["ms130"]}, "entities": [], "exceptions": {}},
+    ))
+    second = make_module("test.builder.b", (
+        {"match": {"type": ["ms200"]}, "entities": [], "exceptions": None},
+    ))
+    data = {
+        "schema_version": 4,
+        "profile": {
+            "id": "test.subdevice.builders", "version": "1",
+            "requires_engine": ">=3.4.0",
+        },
+        "match": {"kind": "hub", "type": ["test"]},
+        "payloads": {},
+        "entities": [],
+        "modules": [
+            {"name": "test.builder.a", "version": "1", "options": {}},
+            {"name": "test.builder.b", "version": "1", "options": {}},
+        ],
+        "subdevices": [{
+            "match": {"type": ["ms400"]}, "entities": [], "exceptions": {},
+        }],
+    }
+    profile = ProfileMeta(
+        id="test.subdevice.builders", version="1", source="test",
+        digest=None, requires_engine=">=3.4.0", data=data)
+
+    compiled = compile_profile_v4(
+        profile, [], capabilities=CapabilityRegistry(),
+        entity_modules=EntityModuleRegistry([first, second]))
+
+    repeated = _subdevice_error(data, 0)
+    assert calls == ["test.builder.a", "test.builder.b"]
+    assert compiled.errors == [
+        _subdevice_error(data, 1),
+        repeated,
+        repeated,
+    ]
+    assert compiled.errors.count(repeated) == 2
+    assert compiled.modules == ("test.builder.a@1", "test.builder.b@1")
+    assert len(compiled.subdevices) == 1
+    assert compiled.subdevices[0].match == {"type": ["ms100"]}
+    assert compiled.exceptions == ()
