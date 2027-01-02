@@ -28,7 +28,8 @@ Le téléchargement des diagnostics contient :
 - résumé du backend profils et compteurs ;
 - en schéma 4 : brut caller/effectif, `abilities_unknown`, source, tentatives,
   latence, records d’exceptions avec `reason`/`evidence`/`firmware`/`applied`,
-  modules compilés et quirks/capabilities non vides ;
+  `record_version` et `module_validation` conditionnel, modules compilés et
+  quirks/capabilities non vides ;
 - `profile_backend.catalog_signature` et
   `profile_backend.catalog_key_fingerprint` : statut de signature et empreinte
   de clé du catalogue, sans preuve de couverture sémantique ;
@@ -94,10 +95,11 @@ publication `_notify_ready()`.
 
 ### Frontière abilities et exceptions (D6/D7)
 
-Le payload actuel est préservé. `profile` n’est présent que lorsqu’un runtime
-compilé existe ; les diagnostics ne lisent pas `adapter.descriptors` et n’ajoutent
-aucune clé. Le brut d’un descripteur stocké mais non matché reste donc non
-exporté dans cet incrément : ce gap est explicitement différé, non résolu.
+Le payload A2/D6/D7 est préservé additivement. `profile` n’est présent que
+lorsqu’un runtime compilé existe ; les diagnostics ne lisent pas
+`adapter.descriptors` et n’ajoutent aucune clé de descripteur brut. Le brut
+d’un descripteur stocké mais non matché reste donc non exporté dans cet
+incrément : ce gap est explicitement différé, non résolu.
 
 Pour les profils émis par le compilateur, `abilities_unknown` enregistre que le
 compilateur a reçu `abilities=None`. Les constructions manuelles et mocks
@@ -105,13 +107,43 @@ peuvent fixer ce champ indépendamment ; `__post_init__` ne garantit pas leurs
 types. Le brut est une entrée caller figée avant exceptions, pas nécessairement
 un fait device-reported. L’effectif est l’ensemble utilisé après exceptions.
 
-`exception.applied` commence comme résultat du filtrage firmware. Pour les
-enregistrements `activate` de module traités par `_apply_module_activations()`,
-les activations de capabilities sont ignorées et une validation ultérieure du
-module ou des entités peut passer `applied` à `False`. Cette valeur ne prouve ni
-support matériel ni activation effective. Les exports `entities`/`subdevices`
-restent parcimonieux : seuls les quirks/capabilities non vides sont présents,
-ce qui ne constitue pas un inventaire complet des entités.
+**Records V2 (D2-B).** Les records émis par le compilateur contiennent les neuf
+clés historiques, `record_version: 2` et conditionnellement
+`module_validation`, jamais `used_by`. Pour ces records, `applied` est uniquement
+le résultat du filtrage firmware ; `reason`/`evidence` restent la provenance
+d’entrée et la validation tardive ne modifie pas les champs racine.
+`module_validation` contient exactement `status`, `reason` et `entities`, avec
+les statuts `error`/`partial`/`noop`/`valid` et les statuts d’entité
+`present`/`not_declared`/`not_active`/`optional_absent`. Son agrégation, ses
+raisons et ses limites sont normées dans `BACKEND-PROFILE.md` : il décrit une
+validation locale, ni un support matériel, ni une activation effective, ni la
+validité globale du profil.
+
+Les consommateurs classifient strictement le record : clé absente ou entier
+exact `1` = legacy, entier exact `2` = V2, toute autre valeur = unknown. Ils ne
+doivent utiliser ni `== 2` seul ni la présence de `module_validation` comme
+discriminant. `ENGINE_VERSION` reste **3.6.0**, sans second bump ; le
+discriminant de lecture est `record_version` et aucune migration de cache n’est
+prévue. ACT-03-R2 est aligné : un module inactif reste une erreur, y compris
+pour une entité optionnelle absente, sans activation réelle ni filtrage.
+
+L’export diagnostics est observationnel et préserve le contenu. Pour un record
+manuel V2 exporté directement, un `used_by` ou un `module_validation`
+préexistant est donc conservé : sa présence ne prouve ni producteur ni
+conformité. La garantie de normalisation couvre seulement les V2 compilés et
+les manuels V2 helper-traités conformes ; pour un export direct, legacy,
+unknown ou une forme racine non conforme, l’absence de `module_validation` ne
+permet aucune inférence. Les V2 sont copiés en profondeur, tandis que
+legacy/unknown conservent l’export superficiel `dict(record)` et son aliasing de
+compatibilité. Ce détachement couvre les valeurs JSON-like ; il ne rend pas les
+dicts stockés immuables et aucune mutation depuis le payload n’est autorisée.
+Une erreur de `deepcopy` propage le même type/message et aucun payload n’est
+retourné. D4 reste ouvert : aucune projection JSON ou redaction value-aware
+n’est ajoutée ici.
+
+Les exports `entities`/`subdevices` restent parcimonieux : seuls les
+quirks/capabilities non vides sont présents, ce qui ne constitue pas un
+inventaire complet des entités.
 
 Le suivi sécurité séparé devra définir le domaine des items, la sérialisabilité
 JSON, la redaction et la sémantique de présence avant tout nouvel export. Le
@@ -139,8 +171,9 @@ dans `BACKEND-PROFILE.md`.
 
 ## Règles
 
-- Aucune donnée d’un appareil ou d’un profil ne doit être modifiable depuis les
-  diagnostics.
+- Aucune donnée d’un appareil ou d’un profil ne doit être modifiée depuis les
+  diagnostics. Le détachement V2 et l’aliasing superficiel legacy/unknown ne
+  sont pas une autorisation de mutation du payload ou de `CompiledProfile`.
 - Les erreurs de catalogue ne doivent jamais exposer la clé privée de signature.
 - Les réparations ne contiennent que nom, UUID et type d’appareil.
 

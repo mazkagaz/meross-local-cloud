@@ -9,6 +9,7 @@ ALLOWED_IMPORTS = {
     "__future__",
     "asyncio",
     "contextlib",
+    "copy",
     "dataclasses",
     "datetime",
     "hashlib",
@@ -20,6 +21,7 @@ ALLOWED_IMPORTS = {
     "time",
     "typing",
 }
+
 FORBIDDEN_CALLS = {
     "open",
     "eval",
@@ -29,6 +31,11 @@ FORBIDDEN_CALLS = {
     "getattr",
     "setattr",
 }
+
+
+def test_exception_record_detachment_import_is_allowed():
+    """D2-B records use standard-library deepcopy at V2 boundaries."""
+    assert "copy" in ALLOWED_IMPORTS
 
 
 def modules():

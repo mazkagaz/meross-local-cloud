@@ -650,3 +650,77 @@ def test_no_test_masks_uid_in_parity_normalisation():
         if pattern.search(path.read_text(encoding="utf-8")):
             offenders.append(path.name)
     assert offenders == []
+
+
+def test_d2b_exception_record_version_constant_and_missing_classification():
+    from custom_components.meross_local_cloud.profiles.models import (
+        EXCEPTION_RECORD_VERSION, exception_record_contract)
+
+    assert EXCEPTION_RECORD_VERSION == 2
+    assert exception_record_contract({}) == "legacy"
+    assert exception_record_contract({"reason": "manual"}) == "legacy"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (None, "unknown"),
+        (True, "unknown"),
+        (False, "unknown"),
+        (1, "legacy"),
+        (1.0, "unknown"),
+        (2, "v2"),
+        (2.0, "unknown"),
+        ("1", "unknown"),
+        ("2", "unknown"),
+        (0, "unknown"),
+        (3, "unknown"),
+    ],
+)
+def test_d2b_exception_record_classification_is_strict(value, expected):
+    from custom_components.meross_local_cloud.profiles.models import (
+        exception_record_contract)
+
+    record = {
+        "record_version": value,
+        "used_by": ["manual"],
+        "module_validation": {"status": "valid", "entities": []},
+    }
+    original_type = type(value)
+
+    assert exception_record_contract(record) == expected
+    assert type(record["record_version"]) is original_type
+    assert record["record_version"] == value
+    assert record["used_by"] == ["manual"]
+    assert record["module_validation"] == {
+        "status": "valid", "entities": []}
+
+
+def test_d2b_compiled_profile_post_init_does_not_migrate_records():
+    from copy import deepcopy
+    from custom_components.meross_local_cloud.profiles.models import (
+        CompiledProfile)
+
+    records = (
+        {"reason": "legacy", "used_by": ["manual"]},
+        {
+            "record_version": 2,
+            "used_by": ["manual"],
+            "module_validation": {
+                "status": "valid", "reason": None,
+                "entities": [{"key": "switch", "status": "present"}],
+            },
+        },
+        {"record_version": None, "reason": "unknown"},
+    )
+    snapshot = deepcopy(records)
+
+    compiled = CompiledProfile(
+        profile_id="test.manual", version="1", schema_version=4,
+        exceptions=records)
+
+    assert compiled.exceptions is records
+    assert compiled.exceptions == snapshot
+    assert compiled.exceptions[0]["used_by"] == ["manual"]
+    assert compiled.exceptions[1]["module_validation"]["status"] == "valid"
+    assert compiled.exceptions[2]["record_version"] is None

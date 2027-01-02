@@ -240,7 +240,18 @@ def test_module_activation_records_provenance():
         None, capabilities=CapabilityRegistry(),
         entity_modules=EntityModuleRegistry([module]))
     assert compiled.errors == []
-    assert compiled.exceptions[0]["used_by"] == ["test.activate"]
+    record = compiled.exceptions[0]
+    assert record["record_version"] == 2
+    assert record["applied"] is True
+    assert record["reason"] == "test"
+    assert record["evidence"] == {
+        "kind": "test", "id": "x", "date": "2026-12-13"}
+    assert record["module_validation"] == {
+        "status": "valid",
+        "reason": None,
+        "entities": [{"key": "switch", "status": "present"}],
+    }
+    assert "used_by" not in record
 
 
 def test_capability_consumes_must_exist():

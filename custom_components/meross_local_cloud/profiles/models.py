@@ -262,6 +262,30 @@ class SubDeviceTemplate:
     entities: Dict[str, EntitySpec] = field(default_factory=dict)
 
 
+EXCEPTION_RECORD_VERSION = 2
+_LEGACY_EXCEPTION_RECORD_VERSION = 1
+_MISSING_EXCEPTION_RECORD_VERSION = object()
+
+
+def exception_record_contract(record: Dict[str, Any]) -> str:
+    """Classify an exception record without coercing its declared version.
+
+    Missing and exact integer 1 are legacy, exact integer 2 is V2, and every
+    other value is unknown. In particular, bool, float, str and None never
+    compare as valid versions here. Manual records are not migrated by this
+    helper; callers decide how to handle each contract at their boundary.
+    """
+    value = record.get("record_version", _MISSING_EXCEPTION_RECORD_VERSION)
+    if value is _MISSING_EXCEPTION_RECORD_VERSION:
+        return "legacy"
+    if type(value) is int:
+        if value == _LEGACY_EXCEPTION_RECORD_VERSION:
+            return "legacy"
+        if value == EXCEPTION_RECORD_VERSION:
+            return "v2"
+    return "unknown"
+
+
 @dataclass
 class CompiledProfile:
     """Compilation result; entity errors are isolated."""
@@ -278,10 +302,19 @@ class CompiledProfile:
     modules: Tuple[str, ...] = ()
     abilities: Tuple[str, ...] = ()
     module_behaviors: Tuple[Any, ...] = ()
-    # "applied" starts as the firmware-match result. For module "activate"
-    # records processed by _apply_module_activations() (capability activations
-    # are skipped), later module/entity validation may set it to False. It
-    # proves neither hardware support nor effective activation.
+    # Compiler-emitted schema-4 records use record_version=2. For those
+    # records, "applied" is only the firmware-match result, "reason" and
+    # "evidence" remain input provenance, late module/entity validation is
+    # stored in "module_validation", and "used_by" is omitted. The helper V2
+    # removes pre-existing used_by/module_validation before applying its
+    # guards. Manual V2 records are not root-validated: they must already be
+    # conformant to share these guarantees.
+    # Missing/exact integer 1 records keep the legacy helper behavior. Any
+    # other declared version is unknown. __post_init__ never classifies,
+    # migrates or normalizes records, and absence of module_validation on a
+    # manual/legacy/unknown record proves nothing. Dicts remain mutable:
+    # detachment at creation/helper/diagnostics boundaries is not absolute
+    # immutability against consumers that mutate CompiledProfile directly.
     exceptions: Tuple[Dict[str, Any], ...] = ()
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)

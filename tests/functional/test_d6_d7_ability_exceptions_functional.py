@@ -354,9 +354,15 @@ async def test_d6_d7_ability_exceptions_end_to_end(hass, ca_pem, case):
             assert record["target"] == MODE
             assert record["action"] == "add"
             assert record["applied"] is True
+            assert record["record_version"] == 2
+            assert record["firmware"] is None
+            assert record["activate"] is None
+            assert record["entities"] is None
             assert record["reason"] == (
                 "diagnostics fixture: optional thermostat end-to-end")
             assert record["evidence"] == {"kind": "test", "id": "diagnostics"}
+            assert "used_by" not in record
+            assert "module_validation" not in record
 
             assert runtime.profile.abilities == case.raw
             assert runtime.profile.effective_abilities == case.effective
